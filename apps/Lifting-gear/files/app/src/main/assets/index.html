@@ -107,7 +107,7 @@ function cellsOf(tr) { const out = []; kids(tr, 'tc').forEach(tc => { const tcPr
 const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /* ---------- report ---------- */
-function setCellText(doc, tc, text) {
+function setCellText(doc, tc, text, size) {
   let ps = kids(tc, 'p'); let p = ps[0];
   if (!p) { p = doc.createElementNS(WNS, 'w:p'); tc.appendChild(p); }
   ps.slice(1).forEach(x => tc.removeChild(x));
@@ -117,13 +117,20 @@ function setCellText(doc, tc, text) {
   const r = doc.createElementNS(WNS, 'w:r');
   const rPr = doc.createElementNS(WNS, 'w:rPr');
   const f = doc.createElementNS(WNS, 'w:rFonts'); f.setAttributeNS(WNS, 'w:ascii', 'Cambria'); f.setAttributeNS(WNS, 'w:hAnsi', 'Cambria'); rPr.appendChild(f);
-  const sz = doc.createElementNS(WNS, 'w:sz'); sz.setAttributeNS(WNS, 'w:val', '16'); rPr.appendChild(sz);
-  const szc = doc.createElementNS(WNS, 'w:szCs'); szc.setAttributeNS(WNS, 'w:val', '16'); rPr.appendChild(szc);
+  const sz = doc.createElementNS(WNS, 'w:sz'); sz.setAttributeNS(WNS, 'w:val', String(size || 16)); rPr.appendChild(sz);
+  const szc = doc.createElementNS(WNS, 'w:szCs'); szc.setAttributeNS(WNS, 'w:val', String(size || 16)); rPr.appendChild(szc);
   r.appendChild(rPr);
   const t = doc.createElementNS(WNS, 'w:t'); t.setAttributeNS(XNS, 'xml:space', 'preserve'); t.textContent = text; r.appendChild(t);
   p.appendChild(r);
 }
 const XNS = 'http://www.w3.org/XML/1998/namespace';
+function setRowHeight(doc, tr, h) {
+  let trPr = kids(tr, 'trPr')[0];
+  if (!trPr) { trPr = doc.createElementNS(WNS, 'w:trPr'); tr.insertBefore(trPr, tr.firstChild && tr.firstChild.localName === 'tblPrEx' ? tr.firstChild.nextSibling : tr.firstChild); }
+  let th = kids(trPr, 'trHeight')[0];
+  if (!th) { th = doc.createElementNS(WNS, 'w:trHeight'); trPr.appendChild(th); }
+  th.setAttributeNS(WNS, 'w:val', String(h));
+}
 function setRunsText(p, test, fn) { Array.from(p.getElementsByTagNameNS(WNS, 't')).forEach(t => { if (test.test(t.textContent)) { t.textContent = fn(t.textContent); t.setAttributeNS(XNS, 'xml:space', 'preserve'); } }); }
 
 const SEC_KEYS = [/CHAIN BLOCK/, /WIRE SLING/, /^INVENTORY OF STROPS/, /LADDER/, /HARNESS/, /FALL ARREST/, /RECOVERY|HANGING/, /HOISTING SLING/, /PALLET/, /RESCUE TRIPOD/, /RESCUE DAVIT/];
@@ -508,8 +515,12 @@ async function buildDocx() {
     const tbl = tables[si]; if (!tbl) return;
     const items = S.items.filter(it => it.s === si && inForm(it));
     let rows = kids(tbl, 'tr');
+    const tplRows = rows.length - 1;
+    // Как в эталоне: каждый раздел на своей странице. Если позиций больше, чем строк в бланке, строки ниже и шрифт мельче.
+    const crowd = items.length > tplRows ? tplRows / items.length : 1;
+    const size = crowd < 0.75 ? 13 : crowd < 1 ? 14 : 16;
     while (rows.length - 1 < items.length) { const c = rows[rows.length - 1].cloneNode(true); tbl.appendChild(c); rows = kids(tbl, 'tr'); }
-    items.forEach((it, i) => { cellsOf(rows[i + 1]).forEach((tc, ci) => setCellText(doc, tc, cellValue(it, ci))); });
+    items.forEach((it, i) => { cellsOf(rows[i + 1]).forEach((tc, ci) => setCellText(doc, tc, cellValue(it, ci), size)); if (crowd < 1) setRowHeight(doc, rows[i + 1], Math.max(220, Math.floor(504 * crowd))); });
     const keep = Math.max(items.length, KEEP_ROWS[si] != null ? KEEP_ROWS[si] : rows.length - 1);
     for (let i = rows.length - 1; i > keep; i--) tbl.removeChild(rows[i]);
     rows = kids(tbl, 'tr');
