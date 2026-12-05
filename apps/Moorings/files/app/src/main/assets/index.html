@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0b3d6b">
+<title>Mooring Camera</title>
+<style>
+  :root{--bg:#eef1f4;--card:#fff;--ink:#16202a;--muted:#6a7682;--line:#d5dbe1;
+    --accent:#0b5cad;--ok:#1f7a3f;--okbg:#e3f3e8;--bad:#b3261e}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,Roboto,Arial,sans-serif;padding-bottom:40px}
+  header{position:sticky;top:0;z-index:5;background:#0b3d6b;color:#fff;padding:12px 14px 10px}
+  header h1{font-size:18px;margin:0 0 6px}
+  .bar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
+  .bar>div{height:100%;background:#5fd38a;width:0;transition:width .3s}
+  #prog{font-size:13px;opacity:.9;margin-top:4px}
+  .wrap{padding:12px}
+  #nextBtn{display:block;width:100%;border:0;border-radius:14px;background:var(--accent);color:#fff;
+    padding:18px 12px;font-size:20px;font-weight:700;margin-bottom:6px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  #nextBtn small{display:block;font-size:13px;font-weight:400;opacity:.85}
+  #nextBtn:disabled{background:var(--ok)}
+  .hint{color:var(--muted);font-size:13px;margin:4px 2px 12px}
+  .card{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+    display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .card .code{font:700 17px/1 ui-monospace,Consolas,monospace;min-width:110px}
+  .card .desc{flex:1;font-size:12px;color:var(--muted);min-width:0}
+  .card.alldone{background:var(--okbg)}
+  .shot{border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:10px;
+    min-width:54px;height:48px;font-size:17px;font-weight:700;position:relative}
+  .shot.done{background:var(--ok);border-color:var(--ok);color:#fff}
+  .shot .cnt{position:absolute;top:-7px;right:-7px;background:#16202a;color:#fff;font-size:11px;
+    border-radius:9px;padding:1px 5px}
+  h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:18px 2px 8px}
+  .row{display:flex;gap:8px}
+  .row input{flex:1;font:700 18px ui-monospace,Consolas,monospace;padding:12px;border:2px solid var(--line);
+    border-radius:10px;text-transform:uppercase;min-width:0}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px 14px;font-size:15px}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  .btn.danger{color:var(--bad)}
+  #log{background:var(--card);border-radius:12px;padding:8px 12px;font:13px ui-monospace,Consolas,monospace;max-height:200px;overflow:auto}
+  #log div{padding:3px 0;border-bottom:1px solid #eef}
+  #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#16202a;color:#fff;
+    padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;
+    max-width:90%;text-align:center}
+  dialog{border:0;border-radius:14px;padding:14px;width:94%;max-width:520px}
+  dialog textarea{width:100%;height:55vh;font:14px ui-monospace,Consolas,monospace}
+  .tools{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚓ Mooring Camera</h1>
+  <div class="bar"><div id="barFill"></div></div>
+  <div id="prog">0 / 0</div>
+</header>
+
+<div class="wrap">
+  <button id="nextBtn">📷 Next</button>
+  <div class="hint">Photo is saved straight away to <b>Pictures/Moorings</b> with the job number and fitting name, e.g. <b>16. MF-A02 P.jpg</b>. No internet needed.</div>
+
+  <div id="cards"></div>
+
+  <h2>Not in the list</h2>
+  <div class="row">
+    <input id="other" placeholder="e.g. F21P" autocomplete="off" spellcheck="false">
+    <button class="btn primary" id="otherBtn">📷</button>
+  </div>
+
+  <h2>Saved this session</h2>
+  <div id="log"><div style="color:#999">nothing yet</div></div>
+
+  <h2>Settings</h2>
+  <div class="tools">
+    <button class="btn" id="editBtn">Edit fittings list</button>
+    <button class="btn danger" id="resetBtn">New round (clear ticks)</button>
+    <button class="btn" id="aboutBtn">About · Updates</button>
+  </div>
+  <div class="hint" id="ver"></div>
+</div>
+
+<dialog id="dlg">
+  <b>Fittings list</b>
+  <div class="hint">One per line: number, then sides P S C if it has them, then optional description after “;”.</div>
+  <textarea id="listText" spellcheck="false"></textarea>
+  <div class="tools" style="margin-top:8px">
+    <button class="btn" id="dlgDefault">Default</button>
+    <button class="btn" id="dlgCancel">Cancel</button>
+    <button class="btn primary" id="dlgSave">Save</button>
+  </div>
+</dialog>
+
+<input type="file" id="cam" accept="image/*" capture="environment" style="display:none">
+<div id="toast"></div>
+
+<script>
+"use strict";
+const DEFAULT_LIST = `1. MF-S20 P S ; Aft horizontal roller (double)
+2. MF-S19 ; Aft horizontal roller (single)
+3. MF-F03 P S ; Bow chain stopper
+4. MF-F11 C ; Deck stand roller
+5. MF-F06 P S ; Deck stand roller
+6. MF-F12 P S ; Deck stand roller
+7. MF-F18 P S ; Deck stand roller
+8. MF-F19 P S ; Deck stand roller
+9. MF-S13 ; Deck stand roller
+10. MF-F20 ; Fire wire reel
+11. MF-S18 ; Fire wire reel
+13. MF-S23 P S ; Panama stand roller
+14. MF-S24 ; Panama stand roller
+15. MF-S16 ; Storage drum, emergency towing
+16. MF-A02 P S ; Universal fairlead
+17. MF-A04 P S ; Universal fairlead
+18. MF-F02 P S ; Universal fairlead
+19. MF-F07 P S ; Universal fairlead
+20. MF-F08 P S ; Universal fairlead
+21. MF-F13 P S ; Universal fairlead
+22. MF-F14 P S ; Universal fairlead
+23. MF-F17 P S ; Universal fairlead
+24. MF-M01 P S ; Universal fairlead
+25. MF-M02 P S ; Universal fairlead
+26. MF-S01 P S ; Universal fairlead
+27. MF-S02 P S ; Universal fairlead
+28. MF-S05 P S ; Universal fairlead
+29. MF-S06 P S ; Universal fairlead
+30. MF-S11 P S ; Universal fairlead
+31. MF-S12 ; Universal fairlead`;
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k,d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let listText = store.get("mc_list2", DEFAULT_LIST);
+let counts = store.get("mc_counts", {});   // "MF-A02S" -> number of photos saved
+let log = store.get("mc_log", []);
+let fittings = [];                          // [{base, sides:[...], desc}]
+let pending = null;                         // name waiting for camera
+
+function parseList(t){
+  const out = [];
+  t.split(/\r?\n/).forEach(line=>{
+    const [main, desc=""] = line.split(";");
+    const m = main.toUpperCase().match(/^\s*(?:(\d+)\s*[.)]?\s+)?(?:MF[-\s]?)?([A-Z])\s*(\d{1,2})\b(.*)$/);
+    if(!m) return;
+    out.push({no:m[1]||"", base:"MF-"+m[2]+m[3].padStart(2,"0"), sides:m[4].match(/\b[PSC]\b/g)||[""], desc:desc.trim()});
+  });
+  return out;
+}
+/* "MF-A02P" -> "16. MF-A02 P" (job number from PMS list, side after a space) */
+function fileBase(code){
+  const side = /[PSC]$/.test(code.slice(4)) ? code.slice(-1) : "";
+  const base = side ? code.slice(0,-1) : code;
+  const f = fittings.find(x=>x.base===base);
+  return (f && f.no ? f.no + ". " : "") + base + (side ? " " + side : "");
+}
+function allNames(){ return fittings.flatMap(f=>f.sides.map(s=>f.base+s)); }
+function nextName(){ return allNames().find(n=>!counts[n]); }
+
+function render(){
+  fittings = parseList(listText);
+  const names = allNames(), done = names.filter(n=>counts[n]).length;
+  $("barFill").style.width = names.length ? (100*done/names.length)+"%" : 0;
+  $("prog").textContent = `${done} / ${names.length} photographed`;
+
+  const nx = nextName(), nb = $("nextBtn");
+  if(nx){ nb.disabled=false; nb.innerHTML = `📷 ${esc(fileBase(nx))}<small>tap to take the next photo</small>`; nb.onclick = ()=>shoot(nx); }
+  else { nb.disabled=true; nb.innerHTML = `✓ All done<small>copy Pictures/Moorings to the PC by USB</small>`; }
+
+  const box = $("cards"); box.innerHTML = "";
+  fittings.forEach(f=>{
+    const c = document.createElement("div");
+    c.className = "card" + (f.sides.every(s=>counts[f.base+s]) ? " alldone" : "");
+    c.innerHTML = `<div class="code">${f.no ? f.no+". " : ""}${f.base}</div><div class="desc">${esc(f.desc)}</div>`;
+    f.sides.forEach(s=>{
+      const n = f.base+s, k = counts[n]||0;
+      const b = document.createElement("button");
+      b.className = "shot" + (k ? " done" : "");
+      b.innerHTML = (s || "📷") + (k>1 ? `<span class="cnt">${k}</span>` : "");
+      b.onclick = ()=>shoot(n);
+      c.appendChild(b);
+    });
+    box.appendChild(c);
+  });
+
+  const lg = $("log");
+  lg.innerHTML = log.length ? log.slice().reverse().map(x=>`<div>${esc(x)}</div>`).join("") : `<div style="color:#999">nothing yet</div>`;
+}
+
+/* ---- camera ---- */
+/* Native app: Android.takePhoto(code, fileName) opens the camera and saves to Pictures/Moorings */
+window.onPhotoResult = (code, fname, ok)=>{
+  if(!ok){ toast("Photo not saved"); return; }
+  counts[code] = (counts[code]||0) + 1; store.set("mc_counts", counts);
+  log.push(fname); store.set("mc_log", log);
+  toast("Saved " + fname);
+  if(navigator.vibrate) navigator.vibrate(60);
+  render();
+};
+function shoot(name){
+  if(window.Android){
+    const k = (counts[name]||0) + 1;
+    const fb = fileBase(name);
+    Android.takePhoto(name, k===1 ? `${fb}.jpg` : `${fb} (${k}).jpg`);
+    return;
+  }
+  pending = name;
+  store.set("mc_pending", name);   // survives if Android reloads the page while camera is open
+  $("cam").value = "";
+  $("cam").click();
+}
+$("cam").addEventListener("change", e=>{
+  const file = e.target.files[0];
+  const name = pending || store.get("mc_pending", null);
+  pending = null; store.set("mc_pending", null);
+  if(!file || !name) return;
+  const k = (counts[name]||0) + 1;
+  const ext = (file.name.match(/\.(jpe?g|png|heic|webp)$/i)||[".jpg"])[0].toLowerCase().replace(".jpeg",".jpg");
+  const fb = fileBase(name);
+  const fname = k===1 ? `${fb}${ext}` : `${fb} (${k})${ext}`;
+  download(file, fname);
+  counts[name] = k; store.set("mc_counts", counts);
+  log.push(fname); store.set("mc_log", log);
+  toast("Saved " + fname);
+  if(navigator.vibrate) navigator.vibrate(60);
+  render();
+});
+function download(blob, fname){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+}
+
+/* ---- other number ---- */
+$("otherBtn").onclick = ()=>{
+  let s = $("other").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(s.startsWith("MF")) s = s.slice(2);
+  const m = s.match(/^([A-Z])(\d{1,2})([PSC])?$/);
+  if(!m){ toast("Type like F21P, S13, F11C"); return; }
+  shoot("MF-"+m[1]+m[2].padStart(2,"0")+(m[3]||""));
+};
+
+/* ---- settings ---- */
+$("editBtn").onclick = ()=>{ $("listText").value = listText; $("dlg").showModal(); };
+$("dlgCancel").onclick = ()=>$("dlg").close();
+$("dlgDefault").onclick = ()=>{ $("listText").value = DEFAULT_LIST; };
+$("dlgSave").onclick = ()=>{ listText = $("listText").value; store.set("mc_list2", listText); $("dlg").close(); render(); };
+$("resetBtn").onclick = ()=>{
+  if(!confirm("Start a new round? Ticks are cleared. Photos already saved stay on the phone.")) return;
+  counts = {}; log = []; store.set("mc_counts", counts); store.set("mc_log", log); render();
+};
+
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+let tt; function toast(m){ const t=$("toast"); t.textContent=m; t.style.opacity=1; clearTimeout(tt); tt=setTimeout(()=>t.style.opacity=0,2000); }
+
+render();
+$("aboutBtn").onclick = ()=>Engine.about();
+(function(){
+  const b = Engine.build();
+  $("ver").textContent = b ? `Version: build ${b}. Updates are checked automatically when the phone has internet.` : "";
+})();
+</script>
+</body>
+</html>

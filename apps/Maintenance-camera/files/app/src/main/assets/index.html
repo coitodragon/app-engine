@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Maintenance Camera</title>
+<style>
+:root{--bg:#eef1f5;--ink:#14202e;--mute:#6b7785;--line:#cfd6df;--blue:#1565c0;--Before:#b23a2b;--Work:#4f6b1f;--After:#0d4f8b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Roboto,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:90px}
+button{font:inherit;cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10px 12px 0}
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:18px;margin:0;flex:1}
+.week{font-size:13px;opacity:.75}
+.ib{background:none;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:50%;width:36px;height:36px;font-size:17px;padding:0}
+#q{width:100%;margin-top:8px;padding:11px 12px;border-radius:10px;border:0;font-size:16px}
+.chips{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid rgba(255,255,255,.35);background:none;color:#fff;border-radius:18px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.chip.on{background:#fff;color:#14202e;border-color:#fff;font-weight:600}
+.chip.plus{border-style:dashed}
+.filters .chip{padding:5px 11px;font-size:13px}
+.card{background:#fff;margin:10px 12px;border-radius:12px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.ct{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
+.ct .t{flex:1;font-weight:600;font-size:15px;line-height:1.3}
+.al{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;font-weight:500}
+.done{font-size:12px;color:#fff;background:#2e7d32;border-radius:10px;padding:2px 8px;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{position:relative;line-height:1.2;aspect-ratio:3/4;border-radius:8px;overflow:hidden;border:2px dashed var(--line);background:#f8f9fb;display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--mute);font-size:12px;gap:2px;padding:0}
+.tile.has{border:0;background:#cfd6df}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile .cam{font-size:28px;line-height:1}
+.tag{position:absolute;top:0;left:0;z-index:1;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-bottom-right-radius:7px;letter-spacing:.03em}
+.tag.Before{background:var(--Before)}.tag.Work{background:var(--Work)}.tag.After{background:var(--After)}
+.cnt{position:absolute;bottom:5px;right:5px;z-index:1;background:rgba(0,0,0,.7);color:#fff;font-size:12px;border-radius:10px;padding:1px 8px}
+.fab{position:fixed;right:16px;bottom:18px;z-index:6;background:var(--blue);color:#fff;border:0;border-radius:28px;padding:15px 22px;font-size:17px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.empty{text-align:center;color:var(--mute);padding:50px 24px;line-height:1.5}
+.ibar{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.ibar .al{color:#aab4c0}
+.ibar .tt{font-weight:600;font-size:16px;line-height:1.3}
+.ibar>div{flex:1}
+.sec{background:#fff;margin:10px 12px;border-radius:12px;padding:10px}
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--mute)}
+.pill{color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;letter-spacing:.03em}
+.pill.Before{background:var(--Before)}.pill.Work{background:var(--Work)}.pill.After{background:var(--After)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.th{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#cfd6df;border:0;padding:0}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th .no{position:absolute;bottom:4px;left:4px;z-index:1;background:rgba(0,0,0,.65);color:#fff;font-size:11px;border-radius:8px;padding:1px 6px}
+.add{aspect-ratio:3/4;border-radius:8px;border:2px dashed var(--line);background:#f8f9fb;color:var(--ink);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.add .cam{font-size:28px}
+.mask{position:fixed;inset:0;z-index:20;background:rgba(10,20,30,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px;max-height:90vh;overflow:auto}
+.sheet h2{margin:0 0 12px;font-size:18px}
+.sheet p,.sheet li{line-height:1.45;font-size:15px}
+.sheet ol{padding-left:20px;margin:0 0 12px}
+.sheet label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.sheet input,.sheet select{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.btns{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font-size:16px;color:var(--ink)}
+.btn.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+.btn.red{color:#b23a2b}
+.err{color:#b23a2b;font-size:14px;min-height:18px;margin-top:6px}
+.prev{width:100%;max-height:45vh;object-fit:contain;border-radius:10px;background:#eee;display:block}
+.row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eef0f3}
+.row span{flex:1}
+.row button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px}
+.fab.rep{right:auto;left:16px;background:#fff;color:var(--ink);border:1px solid var(--line)}
+.rows{font-size:12px;color:var(--mute);white-space:nowrap}
+.colh,.rowp{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr));gap:6px;margin:0 12px;align-items:center}
+.colh{position:sticky;top:62px;z-index:4;background:var(--bg);padding:8px 0 6px}
+.colh .pill{text-align:center;font-size:11px;padding:4px 2px}
+.rowp{margin-bottom:6px;background:#fff;border-radius:10px;padding:6px 6px 6px 0}
+.rn{font-size:13px;color:var(--mute);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.rx{border:0;background:#f1d7d3;color:#b23a2b;border-radius:50%;width:22px;height:22px;font-size:11px;padding:0}
+.addrow{display:block;width:calc(100% - 24px);margin:8px 12px;border:2px dashed var(--line);background:#fff;border-radius:10px;padding:14px;font-size:16px;font-weight:600;color:var(--blue)}
+.lbl{display:block;font-size:13px;color:var(--mute);margin:10px 0 6px}
+.lbl:first-child{margin-top:0}
+.inp{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:7px 12px;font-size:14px;color:var(--ink)}
+.seg button.on{background:#14202e;color:#fff;border-color:#14202e}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef0f3;font-size:15px;line-height:1.3}
+.chk input{width:22px;height:22px;flex:none;margin:0}
+.chk small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
+.lnk{border:0;background:none;color:var(--blue);font-size:14px;padding:4px 6px}
+.btn:disabled{opacity:.45}
+.okbox{margin-top:14px;background:#e8f5e9;border:1px solid #a5d6a7;border-radius:12px;padding:12px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#14202e;color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+.hint{margin:4px 12px 0;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+
+<div id="listView">
+  <header>
+    <div class="top">
+      <h1>Maintenance Camera</h1>
+      <span class="week" id="week"></span>
+      <button class="ib" onclick="showHelp()" aria-label="How it works">?</button>
+      <button class="ib" onclick="showAreas()" aria-label="Areas">⚙</button>
+    </div>
+    <input id="q" type="search" placeholder="🔍 Search all jobs…  e.g. walkway, O-28" oninput="view.q=this.value;renderList()">
+    <div class="chips" id="areas"></div>
+    <div class="chips filters" id="filters"></div>
+  </header>
+  <div id="list"></div>
+  <button class="fab rep" onclick="openReport()">📄 Report</button>
+  <button class="fab" onclick="newJob()">＋ New job</button>
+</div>
+
+<div id="itemView" style="display:none"></div>
+<div id="reportView" style="display:none"></div>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+const STAGES = ['Before', 'Work', 'After'];
+const LS = 'mc_state_v1';
+const HAS = typeof Android !== 'undefined';
+const RX = /^(.*) - (Before|Work|After) (\d+)(?: ?\(\d+\))?\.jpe?g$/i;
+
+let S = load();
+let photos = [];
+let thumbs = {}, asked = {};
+let view = { area: 'All', filter: 'all', q: '', item: null };
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.areas) return s; } catch (e) {}
+  return {
+    areas: ['Deck', 'Truck deck', 'Compressor room'],
+    items: [{ id: 'i1', area: 'Deck', title: 'O-28/26 Steel grating walkway, port accommodation ladder', base: 'O-28-26 Steel grating walkway, port accommodation ladder', created: Date.now() }],
+    next: 2, helpSeen: false
+  };
+}
+function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+function clean(s) { return String(s).replace(/[\\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, ''); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function $(id) { return document.getElementById(id); }
+function itemById(id) { return S.items.find(i => i.id === id); }
+function areaByFolder(f) { return S.areas.find(a => clean(a) === f) || f; }
+
+/* ---------- photos on the phone (source of truth) ---------- */
+function scan() {
+  let list = [];
+  if (HAS) { try { list = JSON.parse(Android.listPhotos()); } catch (e) { list = []; } }
+  photos = [];
+  list.forEach(p => {
+    const m = RX.exec(p.name || '');
+    if (!m) return;
+    const stage = STAGES.find(s => s.toLowerCase() === m[2].toLowerCase());
+    photos.push({ id: String(p.id), area: p.area, base: m[1], stage: stage, n: +m[3], date: p.date || 0 });
+  });
+  let changed = false;
+  photos.forEach(p => {
+    if (!S.areas.some(a => clean(a) === p.area)) { S.areas.push(p.area); changed = true; }
+    if (!S.items.some(it => clean(it.area) === p.area && it.base === p.base)) {
+      S.items.push({ id: 'i' + (S.next++), area: areaByFolder(p.area), title: p.base, base: p.base, created: p.date || Date.now() });
+      changed = true;
+    }
+  });
+  if (changed) save();
+}
+function photosOf(it, stage) {
+  const f = clean(it.area);
+  return photos.filter(p => p.area === f && p.base === it.base && (!stage || p.stage === stage))
+               .sort((a, b) => a.n - b.n || a.date - b.date || (+a.id) - (+b.id));
+}
+function slot(it, stage, n) { const ps = photosOf(it, stage).filter(p => p.n === n); return ps.length ? ps[ps.length - 1] : null; }
+function rowCount(it) { return Math.max(it.rows || 1, photosOf(it).reduce((m, p) => Math.max(m, p.n), 0)); }
+function weekStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); }
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+}
+function status(it) {
+  const all = photosOf(it);
+  const ws = weekStart(Date.now());
+  const used = [...new Set(all.map(p => p.n))];
+  return {
+    n: all.length,
+    done: used.length > 0 && used.every(n => slot(it, 'After', n)),
+    week: all.some(p => p.date >= ws)
+  };
+}
+
+/* ---------- thumbnails (lazy) ---------- */
+const io = 'IntersectionObserver' in window
+  ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); reqThumb(e.target.dataset.tid); } }), { rootMargin: '400px' })
+  : null;
+function img(id) { const s = thumbs[id]; return '<img data-tid="' + id + '"' + (s && s !== 'x' ? ' src="' + s + '"' : '') + ' alt="">'; }
+function hookThumbs() {
+  document.querySelectorAll('img[data-tid]').forEach(el => {
+    if (el.getAttribute('src')) return;
+    if (io) io.observe(el); else reqThumb(el.dataset.tid);
+  });
+}
+function reqThumb(id) { if (thumbs[id] || asked[id]) return; asked[id] = 1; if (HAS) Android.thumb(String(id)); }
+window.onThumb = function (id, src) {
+  id = String(id); thumbs[id] = src || 'x';
+  if (src) document.querySelectorAll('img[data-tid="' + id + '"]').forEach(el => el.src = src);
+};
+
+/* ---------- list screen ---------- */
+function renderList() {
+  $('week').textContent = 'Week ' + isoWeek(new Date());
+  const counts = {};
+  S.items.forEach(it => { if (!it.archived) counts[it.area] = (counts[it.area] || 0) + 1; });
+  $('areas').innerHTML = ['All'].concat(S.areas).map(a =>
+    '<button class="chip' + (view.area === a ? ' on' : '') + '" data-a="' + esc(a) + '">' + esc(a) +
+    (a !== 'All' && counts[a] ? ' · ' + counts[a] : '') + '</button>').join('') +
+    '<button class="chip plus" onclick="newArea()">＋ Area</button>';
+  $('areas').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { view.area = b.dataset.a; renderList(); });
+  const F = [['all', 'All'], ['open', 'Open'], ['week', 'This week'], ['done', 'Done'], ['archived', 'Archived']];
+  $('filters').innerHTML = F.map(f => '<button class="chip' + (view.filter === f[0] ? ' on' : '') + '" onclick="view.filter=\'' + f[0] + '\';renderList()">' + f[1] + '</button>').join('');
+
+  const words = view.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const items = S.items.filter(it => {
+    if (words.length) {
+      const hay = (it.title + ' ' + it.area).toLowerCase();
+      if (!words.every(w => hay.includes(w))) return false;
+    } else if (view.area !== 'All' && it.area !== view.area) return false;
+    if (view.filter === 'archived') return !!it.archived;
+    if (it.archived) return false;
+    const st = status(it);
+    if (view.filter === 'open' && st.done) return false;
+    if (view.filter === 'done' && !st.done) return false;
+    if (view.filter === 'week' && !st.week) return false;
+    return true;
+  }).sort((a, b) => (status(a).done - status(b).done) || a.title.localeCompare(b.title, undefined, { numeric: true }));
+
+  let html = '';
+  if (words.length) html += '<div class="hint">Searching all areas: ' + items.length + ' found</div>';
+  html += items.map(card).join('');
+  if (!items.length) html += '<div class="empty">' + (words.length ? 'Nothing found.' :
+    'No jobs here yet.<br>Tap <b>＋ New job</b> to add one.') + '</div>';
+  $('list').innerHTML = html;
+  hookThumbs();
+}
+function card(it) {
+  const st = status(it);
+  const tiles = STAGES.map(s => {
+    const ps = photosOf(it, s);
+    if (!ps.length) return '<button class="tile" onclick="shootNext(\'' + it.id + '\',\'' + s + '\')"><span class="tag ' + s + '">' + s.toUpperCase() + '</span><span class="cam">📷</span><span>Tap to shoot</span></button>';
+    const p = s === 'Before' ? ps[0] : ps[ps.length - 1];
+    return '<button class="tile has" onclick="openItem(\'' + it.id + '\')">' + img(p.id) + '<span class="tag ' + s + '">' + s.toUpperCase() + '</span>' + (ps.length > 1 ? '<span class="cnt">' + ps.length + '</span>' : '') + '</button>';
+  }).join('');
+  const rc = rowCount(it);
+  return '<div class="card"><div class="ct" onclick="openItem(\'' + it.id + '\')"><div class="t">' +
+    (view.area === 'All' || view.q ? '<div class="al">' + esc(it.area) + '</div>' : '') + esc(it.title) + '</div>' +
+    (st.done ? '<span class="done">Done ✓</span>' : (rc > 1 ? '<span class="rows">' + rc + ' rows ›</span>' : '')) + '</div><div class="tiles">' + tiles + '</div></div>';
+}
+
+/* ---------- job screen: rows of Before / Work / After ---------- */
+function openItem(id) { view.item = id; render(); window.scrollTo(0, 0); }
+function closeItem() { view.item = null; render(); }
+function renderItem() {
+  const it = itemById(view.item);
+  if (!it) { view.item = null; return render(); }
+  const rc = rowCount(it);
+  let h = '<div class="ibar"><button class="ib" onclick="closeItem()" aria-label="Back">←</button><div><div class="al">' + esc(it.area) +
+    '</div><div class="tt">' + esc(it.title) + '</div></div><button class="ib" onclick="jobMenu()" aria-label="Job menu">⋯</button></div>';
+  h += '<div class="colh"><span></span>' + STAGES.map(s => '<span class="pill ' + s + '">' + (s === 'Work' ? 'WORK' : s.toUpperCase()) + '</span>').join('') + '</div>';
+  for (let n = 1; n <= rc; n++) {
+    const cells = STAGES.map(s => {
+      const p = slot(it, s, n);
+      return p ? '<button class="th" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '</button>'
+               : '<button class="add" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')"><span class="cam">📷</span>' + s + '</button>';
+    }).join('');
+    const empty = !STAGES.some(s => slot(it, s, n));
+    h += '<div class="rowp"><div class="rn">' + n + (empty && n === rc && n > 1 ? '<button class="rx" onclick="removeRow(\'' + it.id + '\')" aria-label="Remove row">✕</button>' : '') + '</div>' + cells + '</div>';
+  }
+  h += '<button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button>';
+  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/</div>';
+  $('itemView').innerHTML = h;
+  hookThumbs();
+}
+function addRow(id) { const it = itemById(id); it.rows = rowCount(it) + 1; save(); renderItem(); window.scrollTo(0, document.body.scrollHeight); }
+function removeRow(id) { const it = itemById(id); it.rows = Math.max(1, rowCount(it) - 1); save(); renderItem(); }
+function render() {
+  const mode = view.report ? 'report' : view.item ? 'item' : 'list';
+  $('listView').style.display = mode === 'list' ? '' : 'none';
+  $('itemView').style.display = mode === 'item' ? '' : 'none';
+  $('reportView').style.display = mode === 'report' ? '' : 'none';
+  if (mode === 'item') renderItem(); else if (mode === 'list') renderList(); else renderReport();
+}
+
+/* ---------- camera ---------- */
+let replacing = null;
+function shoot(itemId, stage, n, replaceId) {
+  const it = itemById(itemId);
+  if (n > rowCount(it)) { it.rows = n; save(); }
+  const name = it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
+  replacing = replaceId || null;
+  if (HAS) Android.takePhoto(clean(it.area), name);
+  else toast('Camera works only in the Android app');
+}
+function shootNext(itemId, stage) {
+  const it = itemById(itemId), rc = rowCount(it);
+  let n = 1; while (n <= rc && slot(it, stage, n)) n++;
+  shoot(itemId, stage, n);
+}
+window.onPhotoResult = function (ok, msg) {
+  const old = replacing; replacing = null;
+  if (ok && old && HAS) { silentDelete = true; Android.deletePhoto(old); }
+  scan(); render();
+  if (ok) toast(old ? 'Replaced ✓' : 'Saved ✓'); else if (msg) toast(msg);
+};
+let silentDelete = false;
+window.onDeleted = function (ok) {
+  const quiet = silentDelete; silentDelete = false;
+  if (!quiet) closeModal();
+  scan(); render();
+  if (!quiet) toast(ok ? 'Photo deleted' : 'Not deleted');
+};
+window.onResumeApp = function () {
+  scan(); render();
+};
+
+/* ---------- sheets / dialogs ---------- */
+function modal(html) {
+  $('modal').innerHTML = '<div class="mask" onclick="if(event.target===this)closeModal()"><div class="sheet">' + html + '</div></div>';
+  const f = $('modal').querySelector('input'); if (f) setTimeout(() => f.focus(), 50);
+}
+function closeModal() { $('modal').innerHTML = ''; }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800); }
+
+function showHelp() {
+  S.helpSeen = true; save();
+  modal('<h2>How it works</h2><ol>' +
+    '<li><b>Pick an area</b> at the top: Deck, Truck deck… Add a new one with <b>＋ Area</b>.</li>' +
+    '<li><b>＋ New job</b>: type the job, e.g. <i>O-28/26 Walkway port side</i>.</li>' +
+    '<li>Every job has 3 boxes: <b style="color:var(--Before)">BEFORE</b> · <b style="color:var(--Work)">WORK</b> · <b style="color:var(--After)">AFTER</b>.<br>' +
+    'Empty box → tap → take the photo.<br>Inside a job: one row = one line of the report. <b>＋ Add row</b> for more photos.</li>' +
+    '<li><b>📄 Report</b>: tick the jobs → Build report → Send. A .docx like the weekly report is made on the phone.</li>' +
+    '<li><b>Search</b> finds a job in any area by any word.</li>' +
+    '<li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li></ol>' +
+    '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
+    '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
+}
+function newJob() {
+  const cur = view.area !== 'All' ? view.area : (S.areas[0] || '');
+  modal('<h2>New job</h2><label>Area</label><select id="ja">' +
+    S.areas.map(a => '<option' + (a === cur ? ' selected' : '') + '>' + esc(a) + '</option>').join('') +
+    '</select><label>Job (number and short description)</label><input id="jt" placeholder="O-28/26 Walkway port side" onkeydown="if(event.key===\'Enter\')saveJob()">' +
+    '<div class="err" id="je"></div><div class="btns"><button class="btn pri" onclick="saveJob()">Create</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+function saveJob() {
+  const area = $('ja').value, title = $('jt').value.replace(/\s+/g, ' ').trim(), base = clean(title);
+  if (!area) return $('je').textContent = 'Add an area first';
+  if (!base) return $('je').textContent = 'Type the job name';
+  if (S.items.some(i => i.area === area && i.base === base)) return $('je').textContent = 'This job already exists in ' + area;
+  const it = { id: 'i' + (S.next++), area: area, title: title, base: base, created: Date.now() };
+  S.items.push(it); save(); closeModal();
+  view.area = area; view.filter = 'all'; view.q = ''; $('q').value = '';
+  openItem(it.id);
+}
+function newArea() {
+  modal('<h2>New area</h2><label>Area name</label><input id="an" placeholder="e.g. Engine room" onkeydown="if(event.key===\'Enter\')saveArea()">' +
+    '<div class="err" id="ae"></div><div class="btns"><button class="btn pri" onclick="saveArea()">Add area</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+function saveArea() {
+  const n = $('an').value.replace(/\s+/g, ' ').trim();
+  if (!clean(n)) return $('ae').textContent = 'Type a name';
+  if (S.areas.some(a => clean(a).toLowerCase() === clean(n).toLowerCase())) return $('ae').textContent = 'This area already exists';
+  S.areas.push(n); save(); closeModal(); view.area = n; renderList();
+}
+function showAreas() {
+  modal('<h2>Areas</h2>' + S.areas.map((a, i) => {
+    const jobs = S.items.filter(it => it.area === a).length;
+    return '<div class="row"><span>' + esc(a) + ' <small style="color:var(--mute)">(' + jobs + ' jobs)</small></span>' +
+      '<button onclick="moveArea(' + i + ',-1)">↑</button><button onclick="renameArea(' + i + ')">Rename</button><button onclick="delArea(' + i + ')">✕</button></div>';
+  }).join('') + '<div class="btns"><button class="btn" onclick="newArea()">＋ Add area</button><button class="btn pri" onclick="closeModal()">Close</button></div>');
+}
+function moveArea(i, d) { const j = i + d; if (j < 0) return; const t = S.areas[i]; S.areas[i] = S.areas[j]; S.areas[j] = t; save(); showAreas(); renderList(); }
+function renameArea(i) {
+  const a = S.areas[i];
+  if (photos.some(p => p.area === clean(a))) { toast('Area has photos – cannot rename'); return; }
+  modal('<h2>Rename area</h2><input id="rn" value="' + esc(a) + '"><div class="err" id="re"></div><div class="btns"><button class="btn pri" onclick="doRenameArea(' + i + ')">Save</button><button class="btn" onclick="showAreas()">Cancel</button></div>');
+}
+function doRenameArea(i) {
+  const old = S.areas[i], n = $('rn').value.replace(/\s+/g, ' ').trim();
+  if (!clean(n)) return $('re').textContent = 'Type a name';
+  if (S.areas.some((a, k) => k !== i && clean(a).toLowerCase() === clean(n).toLowerCase())) return $('re').textContent = 'Already exists';
+  S.areas[i] = n; S.items.forEach(it => { if (it.area === old) it.area = n; });
+  if (view.area === old) view.area = n;
+  save(); showAreas(); renderList();
+}
+function delArea(i) {
+  const a = S.areas[i];
+  if (S.items.some(it => it.area === a)) { toast('Area has jobs – move or delete them first'); return; }
+  S.areas.splice(i, 1); if (view.area === a) view.area = 'All'; save(); showAreas(); renderList();
+}
+function jobMenu() {
+  const it = itemById(view.item), has = photosOf(it).length > 0;
+  modal('<h2>' + esc(it.title) + '</h2><div class="btns">' +
+    '<button class="btn" onclick="renameJob()">Edit job text</button>' +
+    '<button class="btn" onclick="toggleArchive()">' + (it.archived ? 'Restore from archive' : 'Archive (hide from list)') + '</button>' +
+    '<button class="btn red" onclick="delJob()">Delete job</button>' +
+    '<button class="btn pri" onclick="closeModal()">Close</button></div>' +
+    (has ? '<p style="color:var(--mute);font-size:13px">Job text is the line shown in the report. Delete is locked while the job has photos.</p>' : ''));
+}
+function renameJob() {
+  const it = itemById(view.item);
+  modal('<h2>Edit job text</h2><label>Shown in the report above the photos</label><input id="jr" value="' + esc(it.title) + '"><div class="err" id="jre"></div><div class="btns"><button class="btn pri" onclick="doRenameJob()">Save</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+function doRenameJob() {
+  const it = itemById(view.item), t = $('jr').value.replace(/\s+/g, ' ').trim(), b = clean(t);
+  if (!b) return $('jre').textContent = 'Type the job text';
+  if (!photosOf(it).length) {
+    if (S.items.some(i => i !== it && i.area === it.area && i.base === b)) return $('jre').textContent = 'Already exists';
+    it.base = b;
+  }
+  it.title = t; save(); closeModal(); render();
+}
+function toggleArchive() { const it = itemById(view.item); it.archived = !it.archived; save(); closeModal(); toast(it.archived ? 'Archived' : 'Restored'); closeItem(); }
+function delJob() {
+  const it = itemById(view.item);
+  if (photosOf(it).length) return toast('Delete its photos first');
+  S.items = S.items.filter(i => i !== it); save(); closeModal(); closeItem();
+}
+function photoSheet(id) {
+  const p = photos.find(x => x.id === id); if (!p) return;
+  const it = S.items.find(i => clean(i.area) === p.area && i.base === p.base);
+  const s = thumbs[id];
+  modal('<h2><span class="pill ' + p.stage + '">' + p.stage.toUpperCase() + '</span> row ' + p.n + '</h2>' +
+    (s && s !== 'x' ? '<img class="prev" src="' + s + '">' : '') +
+    '<div class="btns"><button class="btn pri" onclick="Android.openPhoto(\'' + id + '\')">Open full size</button>' +
+    (it ? '<button class="btn" onclick="closeModal();shoot(\'' + it.id + '\',\'' + p.stage + '\',' + p.n + ',\'' + id + '\')">📷 Retake</button>' : '') +
+    '<button class="btn red" onclick="confirmDel(\'' + id + '\')">Delete photo</button>' +
+    '<button class="btn" onclick="closeModal()">Close</button></div>');
+}
+function confirmDel(id) {
+  modal('<h2>Delete this photo?</h2><p>It will be removed from the phone.</p><div class="btns">' +
+    '<button class="btn red" onclick="Android.deletePhoto(\'' + id + '\')">Yes, delete</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+
+/* ---------- report (.docx built on the phone) ---------- */
+let rep = { title: '', scope: 'week', area: 'All', sel: null, busy: false, done: null };
+function openReport() {
+  const w = isoWeek(new Date());
+  rep.title = rep.title || ('Weekly Maintenance Report – Week ' + w);
+  rep.area = view.area; rep.sel = null; rep.done = null;
+  view.report = true; render(); window.scrollTo(0, 0);
+}
+function closeReport() { if (rep.busy) return; view.report = false; render(); }
+function reportJobs() {
+  const ws = weekStart(Date.now());
+  return S.items.filter(it => photosOf(it).length && (rep.area === 'All' || it.area === rep.area))
+    .sort((a, b) => (S.areas.indexOf(a.area) - S.areas.indexOf(b.area)) || a.title.localeCompare(b.title, undefined, { numeric: true }))
+    .map(it => ({ it, week: photosOf(it).some(p => p.date >= ws) }));
+}
+function renderReport() {
+  const list = reportJobs();
+  if (!rep.sel) {
+    rep.sel = {};
+    list.forEach(j => { if (!j.it.archived && (rep.scope === 'all' || j.week)) rep.sel[j.it.id] = true; });
+  }
+  const n = list.filter(j => rep.sel[j.it.id]).length;
+  let h = '<div class="ibar"><button class="ib" onclick="closeReport()" aria-label="Back">←</button><div><div class="tt">Report</div><div class="al">.docx · Before / Maintenance / After</div></div></div>';
+  h += '<div class="sec"><label class="lbl">Title (top of the report, can be empty)</label><input class="inp" id="rt" value="' + esc(rep.title) + '" oninput="rep.title=this.value">' +
+    '<label class="lbl">Area</label><div class="seg">' + ['All'].concat(S.areas).map(a => '<button class="' + (rep.area === a ? 'on' : '') + '" data-ra="' + esc(a) + '">' + esc(a) + '</button>').join('') + '</div>' +
+    '<label class="lbl">Pre-select</label><div class="seg">' +
+    [['week', 'Shot this week'], ['all', 'All with photos']].map(o => '<button class="' + (rep.scope === o[0] ? 'on' : '') + '" onclick="rep.scope=\'' + o[0] + '\';rep.sel=null;renderReport()">' + o[1] + '</button>').join('') + '</div></div>';
+  h += '<div class="sec"><div class="sh"><b style="color:var(--ink)">Jobs in the report: ' + n + '</b><span style="flex:1"></span><button class="lnk" onclick="selAll(true)">All</button><button class="lnk" onclick="selAll(false)">None</button></div>';
+  let lastArea = null;
+  list.forEach(j => {
+    if (rep.area === 'All' && j.it.area !== lastArea) { lastArea = j.it.area; h += '<div class="al" style="margin:10px 0 2px">' + esc(lastArea) + '</div>'; }
+    const rc = new Set(photosOf(j.it).map(p => p.n)).size;
+    h += '<label class="chk"><input type="checkbox" data-rj="' + j.it.id + '"' + (rep.sel[j.it.id] ? ' checked' : '') + '><span>' + esc(j.it.title) +
+      '<small>' + rc + ' row' + (rc > 1 ? 's' : '') + ' · ' + photosOf(j.it).length + ' photos' + (j.week ? ' · this week' : '') + (j.it.archived ? ' · archived' : '') + '</small></span></label>';
+  });
+  if (!list.length) h += '<div class="empty" style="padding:20px">No jobs with photos yet.</div>';
+  h += '</div><div style="padding:6px 12px 30px"><div id="rprog" class="hint" style="margin:0 0 10px"></div>' +
+    '<button class="btn pri" style="width:100%" id="rbuild" onclick="buildReport()"' + (n ? '' : ' disabled') + '>📄 Build report (' + n + ' jobs)</button>' +
+    '<div id="rdone"></div></div>';
+  $('reportView').innerHTML = h;
+  $('reportView').querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { rep.area = b.dataset.ra; rep.sel = null; renderReport(); });
+  $('reportView').querySelectorAll('[data-rj]').forEach(c => c.onchange = () => { rep.sel[c.dataset.rj] = c.checked; renderReport(); });
+  if (rep.done) showDone();
+}
+function selAll(v) { reportJobs().forEach(j => rep.sel[j.it.id] = v); renderReport(); }
+function buildReport() {
+  if (rep.busy) return;
+  const list = reportJobs().filter(j => rep.sel[j.it.id]);
+  if (!list.length) return;
+  const multiArea = new Set(list.map(j => j.it.area)).size > 1;
+  const jobs = []; let lastArea = null;
+  list.forEach(j => {
+    const it = j.it;
+    const used = [...new Set(photosOf(it).map(p => p.n))].sort((a, b) => a - b);
+    jobs.push({
+      area: multiArea && it.area !== lastArea ? it.area : '',
+      caption: it.title,
+      rows: used.map(n => STAGES.map(s => { const p = slot(it, s, n); return p ? p.id : ''; }))
+    });
+    lastArea = it.area;
+  });
+  const d = new Date();
+  const ds = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const spec = {
+    title: rep.title.trim(),
+    subtitle: rep.title.trim() ? ('Date: ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear()) : '',
+    headers: ['BEFORE', 'MAINTENANCE', 'AFTER'],
+    fileName: clean('Maintenance report W' + isoWeek(d) + ' ' + ds) + '.docx',
+    jobs: jobs
+  };
+  if (!HAS || !Android.buildReport) return toast('Reports work only in the Android app');
+  rep.busy = true; rep.done = null;
+  $('rbuild').disabled = true; $('rprog').textContent = 'Preparing…'; $('rdone').innerHTML = '';
+  Android.buildReport(JSON.stringify(spec));
+}
+window.onReportProgress = function (done, total) {
+  const el = $('rprog'); if (el) el.textContent = 'Adding photos… ' + done + ' / ' + total;
+};
+window.onReportDone = function (ok, msg) {
+  rep.busy = false;
+  if (!ok) { toast('Report failed' + (msg ? ': ' + msg : '')); if ($('rbuild')) $('rbuild').disabled = false; if ($('rprog')) $('rprog').textContent = ''; return; }
+  rep.done = msg; if (view.report) renderReport();
+  toast('Report ready ✓');
+};
+function showDone() {
+  const el = $('rdone'); if (!el) return;
+  $('rprog').textContent = '';
+  el.innerHTML = '<div class="okbox"><b>Report ready ✓</b><br><small>Download/Maintenance/' + esc(rep.done) + '</small>' +
+    '<div class="btns"><button class="btn pri" onclick="Android.shareReport()">Send (email, WhatsApp…)</button><button class="btn" onclick="Android.openReport()">Open</button></div></div>';
+}
+
+/* Android back button */
+window.handleBack = function () {
+  if ($('modal').innerHTML) { closeModal(); return true; }
+  if (view.report) { closeReport(); return true; }
+  if (view.item) { closeItem(); return true; }
+  if (view.q) { view.q = ''; $('q').value = ''; renderList(); return true; }
+  return false;
+};
+
+scan(); render();
+if (!S.helpSeen) showHelp();
+</script>
+</body>
+</html>

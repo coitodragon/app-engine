@@ -1,0 +1,1 @@
+package android; public final class Manifest { public static final class permission { public static final String READ_EXTERNAL_STORAGE="",RECORD_AUDIO="",CAMERA="",READ_MEDIA_IMAGES="",READ_MEDIA_AUDIO="",WRITE_EXTERNAL_STORAGE=""; } }

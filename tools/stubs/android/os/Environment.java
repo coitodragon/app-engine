@@ -1,0 +1,1 @@
+package android.os; import java.io.File; public class Environment { public static final String DIRECTORY_PICTURES="Pictures",DIRECTORY_DOWNLOADS="Download",DIRECTORY_MUSIC="Music",DIRECTORY_DCIM="DCIM",DIRECTORY_DOCUMENTS="Documents",DIRECTORY_RECORDINGS="Recordings"; public static File getExternalStoragePublicDirectory(String t){return null;} }

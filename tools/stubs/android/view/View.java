@@ -1,0 +1,2 @@
+package android.view; public class View { public static final int SYSTEM_UI_FLAG_LAYOUT_STABLE=256; public void setPadding(int l,int t,int r,int b){} public void setBackgroundColor(int c){} public void setOnApplyWindowInsetsListener(OnApplyWindowInsetsListener l){} public void requestApplyInsets(){} public void setKeepScreenOn(boolean b){} public boolean post(Runnable r){return true;}
+public interface OnApplyWindowInsetsListener { WindowInsets onApplyWindowInsets(View v, WindowInsets i); } }

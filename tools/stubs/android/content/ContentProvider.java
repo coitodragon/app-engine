@@ -1,0 +1,3 @@
+package android.content; import android.net.Uri; import android.database.Cursor; import android.os.ParcelFileDescriptor; import java.io.FileNotFoundException;
+public abstract class ContentProvider { public Context getContext(){return null;} public abstract boolean onCreate(); public abstract String getType(Uri u); public ParcelFileDescriptor openFile(Uri u,String m) throws FileNotFoundException{return null;}
+public abstract Cursor query(Uri u,String[] p,String s,String[] a,String o); public abstract Uri insert(Uri u,ContentValues v); public abstract int delete(Uri u,String s,String[] a); public abstract int update(Uri u,ContentValues v,String s,String[] a); }

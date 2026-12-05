@@ -1,0 +1,4 @@
+<resources>
+    <color name="bar_color">{{BAR_COLOR}}</color>
+    <string name="apk_name" translatable="false">{{APK}}</string>
+</resources>

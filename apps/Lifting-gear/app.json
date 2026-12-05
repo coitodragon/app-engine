@@ -1,0 +1,26 @@
+{
+  "name": "Lifting Gear",
+  "workflowName": "Lifting Gear",
+  "rootProject": "LiftingGear",
+  "package": "com.ship.liftgear",
+  "apk": "LiftingGear.apk",
+  "keyAlias": "liftgear",
+  "expectedCert": "08ab3d0adb874fe2b68a37bb77571157007f2c262c5e43d197222c5e50079173",
+  "versionPrefix": "0.1.",
+  "barColor": "#1F5C46",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "Осмотр грузоподъёмного оборудования судна: фото, отметки, отчёт .docx без интернета.",
+  "data": [
+    "Список оборудования и отметки осмотра — в памяти приложения на телефоне.",
+    "Фото — в папке Pictures/LiftingGear на телефоне.",
+    "Отчёты и копии данных — в папке Download/LiftingGear. Отправляете их вы сами, когда захотите."
+  ],
+  "permissions": [
+    {"perm": "android.permission.READ_EXTERNAL_STORAGE", "maxSdk": 32, "name": "Фото и файлы (Android 12 и старше)", "why": "показать сделанные приложением фото после переустановки"},
+    {"name": "Камера (через приложение камеры)", "why": "снять фото оборудования; приложение не получает доступ к камере напрямую"},
+    {"name": "Интернет", "why": "проверить и скачать обновление с GitHub", "github": true},
+    {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}
+  ],
+  "queriesXml": "    <queries>\n        <intent><action android:name=\"android.media.action.IMAGE_CAPTURE\" /></intent>\n    </queries>"
+}

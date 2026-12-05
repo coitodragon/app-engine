@@ -1,0 +1,1 @@
+package android.content.pm; public class PackageInstaller { public static final String EXTRA_STATUS="",EXTRA_STATUS_MESSAGE=""; public static final int STATUS_PENDING_USER_ACTION=-1,STATUS_SUCCESS=0; }

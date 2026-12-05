@@ -1,0 +1,2 @@
+package android.content.pm; public abstract class PackageManager { public static final int PERMISSION_GRANTED=0,PERMISSION_DENIED=-1,GET_SIGNING_CERTIFICATES=0x08000000,GET_SIGNATURES=64;
+public static class NameNotFoundException extends Exception {} public abstract PackageInfo getPackageInfo(String p,int f) throws NameNotFoundException; public PackageInfo getPackageArchiveInfo(String p,int f){return null;} public abstract boolean canRequestPackageInstalls(); public PackageInstaller getPackageInstaller(){return null;} }

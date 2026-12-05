@@ -1,0 +1,50 @@
+{
+  "name": "Голос Родителей",
+  "workflowName": "Golos Roditeley",
+  "rootProject": "GolosRoditeley",
+  "package": "com.golos.roditeley",
+  "apk": "GolosRoditeley.apk",
+  "keyAlias": "golos",
+  "expectedCert": "36c2e04eb8dbd52430754effd5d85b0856f8b1d82be4e91c33496180ecbf363d",
+  "versionPrefix": "1.",
+  "barColor": "#5B1E2D",
+  "lang": "ru",
+  "author": "coitodragon",
+  "icon": "@drawable/ic_launcher",
+  "tagline": "Сохранить голос и истории родителей: вопросы, запись рядом или голосовые из мессенджеров.",
+  "data": [
+    "Вопросы, отметки и настройки — в памяти приложения на телефоне.",
+    "Записи — в папке Music/Голос Родителей на телефоне. Их видите только вы; копию на компьютер или в облако делаете сами.",
+    "Голосовые из WhatsApp/Telegram попадают в приложение, только когда вы сами нажимаете «Поделиться»."
+  ],
+  "permissions": [
+    {
+      "perm": "android.permission.RECORD_AUDIO",
+      "name": "Микрофон",
+      "why": "записать разговор, только пока идёт запись (её видно на экране)"
+    },
+    {
+      "perm": "android.permission.READ_MEDIA_AUDIO",
+      "name": "Аудио (Android 13+)",
+      "why": "показать сделанные записи, в том числе после переустановки"
+    },
+    {
+      "perm": "android.permission.READ_EXTERNAL_STORAGE",
+      "maxSdk": 32,
+      "name": "Файлы (Android 12 и старше)",
+      "why": "показать сделанные записи, в том числе после переустановки"
+    },
+    {
+      "name": "Интернет",
+      "why": "проверить и скачать обновление с GitHub",
+      "github": true
+    },
+    {
+      "name": "Установка приложений",
+      "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения",
+      "github": true
+    }
+  ],
+  "queriesXml": "    <queries>\n        <intent><action android:name=\"android.intent.action.SEND\" /><data android:mimeType=\"text/plain\" /></intent>\n        <package android:name=\"com.whatsapp\" />\n        <package android:name=\"com.whatsapp.w4b\" />\n        <package android:name=\"org.telegram.messenger\" />\n        <package android:name=\"org.telegram.messenger.web\" />\n        <package android:name=\"org.thunderdog.challegram\" />\n    </queries>",
+  "intentFiltersXml": "            <intent-filter android:label=\"Голос Родителей\">\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"audio/*\" />\n            </intent-filter>\n            <intent-filter android:label=\"Голос Родителей\">\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"application/ogg\" />\n            </intent-filter>"
+}

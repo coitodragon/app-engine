@@ -1,0 +1,25 @@
+{
+  "name": "Mooring Camera",
+  "workflowName": "Mooring Camera",
+  "rootProject": "MooringCamera",
+  "package": "com.mooring.camera",
+  "apk": "MooringCamera.apk",
+  "keyAlias": "mooring",
+  "expectedCert": "4c74e8b3e1f1ac368a079932fa27565f44b521608f3ed934d0f9f6f503bca502",
+  "versionPrefix": "1.2.",
+  "barColor": "#0B3D6B",
+  "lang": "en",
+  "author": "coitodragon",
+  "tagline": "Photograph every mooring fitting in order and tick it off, offline.",
+  "appAttrs": {"allowBackup": "false"},
+  "data": [
+    "The fittings list and ticks are kept in the app's storage on this phone.",
+    "Photos are saved in Pictures/Moorings on this phone."
+  ],
+  "permissions": [
+    {"name": "Camera (through the camera app)", "why": "take fitting photos; the app never accesses the camera directly"},
+    {"name": "Internet", "why": "check for and download updates from GitHub", "github": true},
+    {"name": "Install apps", "why": "install a downloaded update through Android's installer, only after you confirm", "github": true}
+  ],
+  "queriesXml": "    <queries>\n        <intent><action android:name=\"android.media.action.IMAGE_CAPTURE\" /></intent>\n    </queries>"
+}

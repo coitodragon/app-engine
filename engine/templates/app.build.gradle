@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+android {
+    namespace '{{PKG}}'
+    compileSdk 36
+    defaultConfig {
+        applicationId '{{PKG}}'
+        minSdk 29
+        targetSdk 36
+        // Version = GitHub build number: every Commit gives a bigger number, the app compares it with Releases
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName '{{VERSION_PREFIX}}' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        resValue 'string', 'gh_repo', (System.getenv('GITHUB_REPOSITORY') ?: '')
+    }
+    // github: APK with self-update from GitHub Releases. play: AAB for Google Play, no self-update, no internet.
+    flavorDimensions += 'channel'
+    productFlavors {
+        github {
+            dimension = 'channel'
+            resValue 'bool', 'updates_enabled', 'true'
+            resValue 'string', 'channel', 'github'
+        }
+        play {
+            dimension = 'channel'
+            resValue 'bool', 'updates_enabled', 'false'
+            resValue 'string', 'channel', 'play'
+        }
+    }
+    // Signing key comes from GitHub Secrets (never stored in this file)
+    signingConfigs {
+        release {
+            storeFile file('release.keystore')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias System.getenv('KEY_ALIAS')
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        // Release build: not debuggable, so app data cannot be read over USB
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

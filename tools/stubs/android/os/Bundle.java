@@ -1,0 +1,1 @@
+package android.os; public final class Bundle { public String getString(String k){return null;} public void putString(String k,String v){} public <T> T getParcelable(String k, Class<T> c){return null;} public Object get(String k){return null;} }

@@ -1,0 +1,27 @@
+{
+  "name": "Maintenance Camera",
+  "workflowName": "Maintenance Camera",
+  "rootProject": "MaintenanceCamera",
+  "package": "com.ship.maintcam",
+  "apk": "MaintenanceCamera.apk",
+  "keyAlias": "maintcam",
+  "expectedCert": "e10670bd32d006704b41b617015b6d90184b5fa93f4e514cd4ddabadff453726",
+  "versionPrefix": "1.",
+  "barColor": "#14202E",
+  "lang": "en",
+  "author": "coitodragon",
+  "tagline": "Before / work / after photos for ship maintenance jobs and a .docx weekly report, offline.",
+  "data": [
+    "Jobs, areas and notes are kept in the app's storage on this phone.",
+    "Photos are saved in Pictures/Maintenance on this phone, one folder per area.",
+    "Reports are saved in Download/Maintenance. You send them yourself when you choose."
+  ],
+  "permissions": [
+    {"perm": "android.permission.READ_EXTERNAL_STORAGE", "maxSdk": 32, "name": "Photos (Android 12 and older)", "why": "show the photos this app took, also after reinstalling"},
+    {"perm": "android.permission.READ_MEDIA_IMAGES", "name": "Photos (Android 13+)", "why": "show the photos this app took, also after reinstalling"},
+    {"name": "Camera (through the camera app)", "why": "take job photos; the app never accesses the camera directly"},
+    {"name": "Internet", "why": "check for and download updates from GitHub", "github": true},
+    {"name": "Install apps", "why": "install a downloaded update through Android's installer, only after you confirm", "github": true}
+  ],
+  "queriesXml": "    <queries>\n        <intent><action android:name=\"android.media.action.IMAGE_CAPTURE\" /></intent>\n    </queries>"
+}

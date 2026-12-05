@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Голос Родителей</title>
+<style>
+:root{--bg:#ffffff;--ink:#2a1a1f;--wine:#5b1e2d;--rose:#f8e7ea;--line:#ecd6db;--soft:#7a5c63;--acc:#e8735a;--card:#fff8f6}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1216;--ink:#f6e9ec;--wine:#3a1520;--rose:#2b1a1f;--line:#43282f;--soft:#c8aab1;--card:#fff8f6}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,sans-serif;overflow-x:hidden}
+.band{padding:18px 16px}
+h1,h2,.q{font-family:"Noto Serif",Georgia,serif;font-weight:600;line-height:1.15;margin:0}
+h1{font-size:28px}h2{font-size:21px;margin:0 0 10px}
+.hero{background:var(--wine);color:#fbeff1;padding-top:14px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.help{width:40px;height:40px;border-radius:50%;border:2px solid #ffffff55;background:none;color:#fff;font:700 18px Roboto,sans-serif}
+.hero p{margin:6px 0 12px;color:#e9c9cf}
+.seg{display:flex;flex-wrap:wrap;background:#ffffff22;border-radius:12px;padding:3px;margin:8px 0 0;gap:2px}
+.seg button{flex:1 1 auto;border:0;background:none;color:#f3d9de;font:700 15px Roboto,sans-serif;padding:8px 10px;border-radius:9px;min-height:40px}
+.seg button[aria-pressed=true]{background:#fff;color:#5b1e2d}
+.card{background:var(--card);color:#2a1a1f;border-radius:18px;padding:18px;box-shadow:0 12px 28px -14px #000a;margin-top:14px}
+.card .tag{font-size:13px;color:#8a5a64;font-weight:700}
+.card .q{font-size:24px;margin:8px 0 16px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{appearance:none;border:0;border-radius:12px;min-height:46px;padding:10px 16px;font:700 16px Roboto,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.rec{background:#c73b2b;color:#fff}.send{background:#2a9fd6;color:#fff}.wa .send{background:#1fa855}
+.alt{background:#f2d6db;color:#5b1e2d}.ghost{background:transparent;color:inherit;border:2px solid var(--line)}
+.prog{margin-top:14px;display:flex;align-items:center;gap:12px;font-size:15px}
+.bar{flex:1;height:10px;border-radius:9px;background:#ffffff30;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.tabs{display:flex;border-bottom:2px solid var(--line);margin-bottom:14px}
+.tabs button{flex:1;border:0;background:none;color:var(--soft);font:700 15px Roboto,sans-serif;padding:12px 4px;min-height:46px;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:2px solid var(--line);background:none;color:var(--ink);border-radius:99px;padding:6px 12px;min-height:36px;font:600 14px Roboto,sans-serif}
+.chip[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.list{list-style:none;margin:0;padding:0}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.it .t{font-size:17px}.it .m{font-size:13px;color:var(--soft);margin-top:2px}
+.acts{display:flex;gap:6px}
+.ico{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:none;color:var(--ink);display:grid;place-items:center;padding:0}
+.ico.r{color:#c73b2b}.ico.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.st{border:0;border-radius:99px;padding:4px 10px;font:700 13px Roboto,sans-serif;min-height:28px}
+.s0{background:var(--rose);color:var(--soft)}.s1{background:#fde6c9;color:#8a4b00}.s2{background:#d6f2e3;color:#1f6643}
+.add{display:flex;gap:8px;margin-top:14px}
+.add input{flex:1;font:16px Roboto,sans-serif;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px}
+.empty{color:var(--soft);padding:24px 0;text-align:center}
+.pbar{height:4px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);width:0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;padding:10px 0 10px 44px;position:relative;border-bottom:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:9px;width:30px;height:30px;border-radius:50%;background:var(--wine);color:#fff;display:grid;place-items:center;font-weight:700}
+code{background:var(--rose);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+.ov{position:fixed;inset:0;background:#000a;display:none;z-index:20;align-items:flex-end}
+.ov.on{display:flex}
+.sheet{background:var(--bg);color:var(--ink);width:100%;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px 26px}
+.recbox{background:var(--wine);color:#fff;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;gap:18px}
+.recbox .q{font-size:24px;max-width:520px}
+.time{font:700 44px Roboto,sans-serif;letter-spacing:1px}
+.dot{width:14px;height:14px;border-radius:50%;background:#ff5a47;display:inline-block;margin-right:8px;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+.stop{width:96px;height:96px;border-radius:50%;border:6px solid #fff;background:#ff5a47;display:grid;place-items:center}
+.stop i{width:30px;height:30px;border-radius:6px;background:#fff;display:block}
+.qpick{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.qpick button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:16px Roboto,sans-serif;padding:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(140px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;transition:transform .3s;z-index:30;max-width:90vw;text-align:center}
+.toast.on{transform:translateX(-50%)}
+.note{font-size:13px;color:var(--soft);margin-top:12px}
+</style>
+</head>
+<body>
+
+<section class="band hero">
+  <div class="top"><h1>Голос Родителей</h1><button class="help" id="helpB" aria-label="Справка">?</button></div>
+  <div class="seg" role="group" aria-label="Кому" id="who"></div>
+  <p>Задай <span id="whoD">папе</span> вопрос и запиши ответ — здесь или голосовым в мессенджере.</p>
+  <div class="seg" role="group" aria-label="Мессенджер" id="msgr" style="margin:0 0 4px"><button data-m="tg">Telegram</button><button data-m="wa">WhatsApp</button></div>
+  <div class="card">
+    <div class="tag" id="dTag">Вопрос дня</div>
+    <div class="q" id="dQ">…</div>
+    <div class="row">
+      <button class="btn rec" id="dRec">● Записать</button>
+      <button class="btn send" id="dSend">Отправить в <span class="mn">Telegram</span></button>
+      <button class="btn ghost" id="dNext" style="color:#5b1e2d">Другой</button>
+    </div>
+  </div>
+  <div class="prog"><span id="pTxt">0 из 0 записано</span><div class="bar"><i id="pBar" style="width:0"></i></div></div>
+</section>
+
+<section class="band">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-v="q" aria-selected="true">Вопросы</button>
+    <button role="tab" data-v="p" aria-selected="false">Фразы</button>
+    <button role="tab" data-v="r" aria-selected="false">Записи</button>
+  </div>
+  <div id="vq">
+    <div class="chips" id="chips"></div>
+    <ul class="list" id="qList"></ul>
+    <form class="add" id="addF"><input id="addI" placeholder="Свой вопрос…" maxlength="300" aria-label="Свой вопрос"><button class="btn alt">Добавить</button></form>
+  </div>
+  <div id="vp" hidden>
+    <p style="margin-top:0">Короткие фразы на 5–30 секунд — их потом хочется слушать чаще всего.</p>
+    <ul class="list" id="pList"></ul>
+  </div>
+  <div id="vr" hidden>
+    <ul class="list" id="rList"></ul>
+    <p class="note">Файлы лежат в памяти телефона: <code>Music/Голос Родителей/<span id="fold">Папа</span></code>. Они останутся, даже если удалить приложение. Раз в месяц копируй папку на компьютер или в облако.</p>
+  </div>
+</section>
+
+<div class="ov" id="recOv"><div class="recbox">
+  <div><span class="dot"></span>Идёт запись</div>
+  <div class="q" id="recQ"></div>
+  <div class="time" id="recT">0:00</div>
+  <button class="stop" id="recStop" aria-label="Остановить и сохранить"><i></i></button>
+  <button class="btn ghost" id="recCancel" style="color:#fff;border-color:#ffffff66">Отменить</button>
+  <div style="font-size:14px;color:#e9c9cf">Не выключай экран и не сворачивай приложение во время записи.</div>
+</div></div>
+
+<div class="ov" id="shOv"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const TH={d:["Детство","#детство"],y:["Юность","#юность"],f:["Семья","#семья"],w:["Работа","#работа"],h:["Время","#время"],c:["Характер","#характер"],m:["Советы","#советы"],l:["Близким","#близким"],u:["Свои","#свои"]};
+const OV={"14": {"si": null, "gr": "Как ты познакомился с бабушкой?"}, "15": {"si": null, "gr": "Что тебе в ней понравилось сразу?"}, "16": {"si": null}, "17": {"si": null, "gr": "Что ты почувствовал, когда родился твой первый ребёнок?"}, "18": {"si": "Каким я был в детстве? Что тебя во мне смешило, а что бесило?", "gr": "Каким ребёнком был мой папа или моя мама?"}, "27": {"gr": "Как жили в 50-е, 60-е, 70-е? Что было труднее всего?"}, "39": {"si": "Какой совет дашь мне насчёт детей и семьи?", "gr": "Какой совет дашь внукам насчёт семьи и детей?"}, "46": {"si": "Чего ты желаешь мне? Родителям? Своим детям?", "gr": "Чего ты желаешь мне? Своим детям? Правнукам?"}, "47": {"si": "Что бы ты хотела передать нашим детям?", "gr": "Что бы ты хотел передать правнукам?"}};
+const EX={
+si:[["d","Какое твоё самое любимое воспоминание о нас в детстве?"],["d","Как мы ссорились и как мирились?"],["d","Что ты помнишь о маме и папе, чего, может, не помню я?"],["d","Во что мы любили играть вместе?"],["f","Каково было расти вместе со мной?"],["f","Какая семейная традиция тебе дороже всего?"],["f","Расскажи, как ты встретила свою любовь."],["l","Что ты хочешь, чтобы я всегда о тебе помнил?"]],
+gr:[["d","Где ты рос? Каким было твоё детство в деревне или городе?"],["h","Что рассказывали твои родители о войне?"],["h","Как жили сразу после войны?"],["f","Как звали твоих родителей, бабушек и дедушек? Откуда наш род?"],["f","Какие семейные истории передаются у нас из поколения в поколение?"],["l","Что ты хочешь, чтобы правнуки знали о нашей семье?"]]
+};
+const Q=[
+["d","Где ты родился и каким был дом твоего детства?","Где ты родилась и каким был дом твоего детства?"],
+["d","Какой была улица и двор, когда тебе было лет десять?",""],
+["d","Какими были твои родители? Что ты от них взял?","Какими были твои родители? Что ты от них взяла?"],
+["d","Какими были бабушка и дедушка?",""],
+["d","Во что вы играли? Кто был лучшим другом?","Во что вы играли? Кто была лучшей подругой?"],
+["d","Самое яркое воспоминание из детства?",""],
+["d","За что тебя ругали, а за что хвалили?",""],
+["d","Что готовили дома по праздникам?",""],
+["y","Кем ты мечтал стать?","Кем ты мечтала стать?"],
+["y","Какой была школа? Любимый и нелюбимый учитель?",""],
+["y","Как ты проводил лето?","Как ты проводила лето?"],
+["y","Какую музыку слушал, что было модно?","Какую музыку слушала, что было модно?"],
+["y","Армия или учёба после школы — как это было?","Учёба после школы — как это было?"],
+["y","Самая большая глупость молодости, которую вспоминаешь с улыбкой?",""],
+["f","Как ты познакомился с мамой?","Как ты познакомилась с папой?"],
+["f","Что тебе в ней понравилось сразу?","Что тебе в нём понравилось сразу?"],
+["f","Как ты сделал предложение? Какая была свадьба?","Как он сделал предложение? Какая была свадьба?"],
+["f","Что ты почувствовал, когда впервые взял меня на руки?","Что ты почувствовала, когда впервые взяла меня на руки?"],
+["f","Каким я был в детстве? Какие мои выходки помнишь?",""],
+["f","Самый трудный период в семье — как вы его прошли?",""],
+["f","Что, по-твоему, держит семью вместе?",""],
+["w","Какая была первая работа и первая зарплата?",""],
+["w","Чем ты гордишься в работе?",""],
+["w","Был ли человек, который сильно на тебя повлиял?",""],
+["w","Самая трудная ситуация на работе — как ты из неё вышел?","Самая трудная ситуация на работе — как ты из неё вышла?"],
+["w","Если бы начал заново — выбрал бы ту же профессию?","Если бы начала заново — выбрала бы ту же профессию?"],
+["h","Какие события в стране ты помнишь сильнее всего?",""],
+["h","Как жили в 80-е и 90-е? Что было труднее всего?",""],
+["h","Что изменилось в мире к лучшему, а что к худшему?",""],
+["c","Любимая песня, фильм или книга? Почему?",""],
+["c","Твоё любимое место на земле?",""],
+["c","Что тебя всегда смешит?",""],
+["c","Любимое блюдо? Расскажи рецепт.","Твоё фирменное блюдо? Расскажи рецепт по шагам."],
+["c","Твоё любимое выражение или поговорка?",""],
+["m","Самый важный урок, который дала тебе жизнь?",""],
+["m","Что бы ты сказал себе двадцатилетнему?","Что бы ты сказала себе двадцатилетней?"],
+["m","Как понять, что человек хороший?",""],
+["m","Как пережить тяжёлое время?",""],
+["m","Что важнее всего в деньгах и в работе?",""],
+["m","Какой совет дашь мне насчёт моих детей?",""],
+["m","О чём жалеешь? Что сделал бы иначе?","О чём жалеешь? Что сделала бы иначе?"],
+["l","Какие моменты жизни для тебя самые важные?",""],
+["l","Что ты хочешь, чтобы семья знала о тебе и помнила?",""],
+["l","Какие роли в жизни были для тебя главными?",""],
+["l","Чем ты больше всего гордишься?",""],
+["l","Есть ли что-то, что ты хотел сказать близким, но не успел?","Есть ли что-то, что ты хотела сказать близким, но не успела?"],
+["l","Чего ты желаешь мне? Маме? Внукам?","Чего ты желаешь мне? Папе? Внукам?"],
+["l","Что бы ты хотел передать внукам?","Что бы ты хотела передать внукам?"]
+].map((x,i)=>({id:"q"+i,t:x[0],a:x[1],b:x[2]||x[1],o:OV[i]||{}}));
+const P0=["Поздоровайся со мной, как обычно","Скажи «Я тобой горжусь»","Поздравь меня с днём рождения","Поздравь внуков с днём рождения — каждого по имени","Пожелай удачи перед важным делом","Скажи «Всё будет хорошо»","Поздравь с Новым годом","Поздравь со свадьбой — на будущее","Пожелай спокойной ночи","Расскажи любимый анекдот","Спой куплет любимой песни","Просто посмейся или скажи что-нибудь своё"].map((x,i)=>({id:"p"+i,t:"p",a:x,b:x,o:i===3?{si:"Поздравь племянников с днём рождения — каждого по имени",gr:"Поздравь правнуков с днём рождения — каждого по имени"}:{}}));
+const P=P0;
+const PE={pa:{n:"Папа",d:"папе",v:"Пап",g:"m",k:""},ma:{n:"Мама",d:"маме",v:"Мам",g:"f",k:"m_"},si:{n:"Сестра",d:"сестре",v:"Сестрёнка",g:"f",k:"s_"},gr:{n:"Дедушка",d:"дедушке",v:"Дедуль",g:"m",k:"g_"}};
+const A=window.Android||null;
+const ST=["не задан","отправлен","ответил"];
+let S={st:{},own:[],m:"tg",w:"pa",link:{}};
+let filt="all",dayIdx=0,tab="q",recQ=null,recTimer=null,recStart=0,playing=null,recs=[],lastCheck=0,incoming=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pe=()=>PE[S.w]||PE.pa;
+const X=q=>q.o&&q.o[S.w]!==undefined?q.o[S.w]:(pe().g==="f"?q.b:q.a);
+const K=id=>pe().k+id;
+const exQ=()=>(EX[S.w]||[]).map((x,i)=>({id:S.w+"x"+i,t:x[0],a:x[1],b:x[1],o:{}}));
+const allQ=()=>Q.filter(q=>X(q)!==null).concat(exQ(),S.own.map((x,i)=>({id:"u"+i,t:"u",a:x,b:x,o:{}})));
+const tagOf=q=>q.t==="p"?"#фразы":TH[q.t][1];
+const msg=q=>{const n=pe().v;return q.t==="p"?n+", запиши мне, пожалуйста, голосовое: "+X(q).toLowerCase()+" 🙂":n+", расскажи голосовым: "+X(q)};
+const find=id=>allQ().concat(P).find(q=>q.id===id);
+const findK=k=>{const p=pe().k;if(p&&k.indexOf(p)!==0)return null;return find(p?k.slice(p.length):k)};
+const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const ICON={mic:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>',
+send:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>',
+play:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+stop:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+share:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+del:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),2200)}
+function save(){try{localStorage.setItem("golos",JSON.stringify(S))}catch(e){}}
+function stBtn(q){const s=S.st[K(q.id)]||0;return `<button class="st s${s}" data-st="${q.id}">${ST[s]}</button>`}
+function item(q){return `<li class="it"><div><div class="t">${esc(X(q))}</div><div class="m">${esc(tagOf(q))} · ${stBtn(q)}</div></div>
+<div class="acts"><button class="ico r" data-rec="${q.id}" aria-label="Записать">${ICON.mic}</button><button class="ico" data-send="${q.id}" aria-label="Отправить">${ICON.send}</button></div></li>`}
+
+function render(){
+  const wa=S.m==="wa";document.body.classList.toggle("wa",wa);
+  $("who").innerHTML=Object.keys(PE).map(k=>`<button data-w="${k}" aria-pressed="${k===S.w}">${PE[k].n}</button>`).join("");
+  document.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===S.m));
+  document.querySelectorAll(".mn").forEach(e=>e.textContent=wa?"WhatsApp":"Telegram");
+  $("whoD").textContent=pe().d;$("fold").textContent=pe().n;
+  const qs=allQ();
+  $("chips").innerHTML=[["all","Все"]].concat(Object.keys(TH).filter(k=>k!=="u"||S.own.length).map(k=>[k,TH[k][0]])).map(([k,n])=>`<button class="chip" data-f="${k}" aria-pressed="${filt===k}">${n}</button>`).join("");
+  $("qList").innerHTML=qs.filter(q=>filt==="all"||q.t===filt).map(item).join("");
+  $("pList").innerHTML=P.map(item).join("");
+  const all=qs.concat(P),done=all.filter(q=>S.st[K(q.id)]===2).length;
+  $("pTxt").textContent=done+" из "+all.length+" записано";$("pBar").style.width=(all.length?done/all.length*100:0)+"%";
+  renderDay();renderRecs();
+}
+function renderDay(){
+  const pool=allQ().concat(P).filter(q=>!S.st[K(q.id)]);const list=pool.length?pool:allQ();
+  const q=list[dayIdx%list.length];$("dQ").dataset.id=q.id;
+  $("dTag").textContent=(q.t==="p"?"Фраза":"Вопрос дня")+" · "+tagOf(q);$("dQ").textContent=X(q);
+}
+function recTitle(r){const k=S.link[r.id];const q=k&&findK(k);return q?X(q):r.name.replace(/\.[a-z0-9]+$/i,"")}
+function renderRecs(){
+  if(!A){$("rList").innerHTML='<li class="empty">Записи доступны в приложении на телефоне.</li>';return}
+  if(!recs.length){$("rList").innerHTML='<li class="empty">Пока нет записей. Нажми ● у любого вопроса или перешли сюда голосовое из мессенджера («Поделиться» → «Голос Родителей»).</li>';return}
+  $("rList").innerHTML=recs.map(r=>{const on=playing===r.id;const d=new Date(r.date);
+    return `<li class="it"><div><div class="t">${esc(recTitle(r))}</div><div class="m">${d.toLocaleDateString("ru-RU")} ${d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}${r.dur?" · "+fmt(r.dur):""}</div>${on?'<div class="pbar"><i id="pb"></i></div>':""}</div>
+    <div class="acts"><button class="ico${on?" on":""}" data-play="${esc(r.id)}" aria-label="${on?"Стоп":"Слушать"}">${on?ICON.stop:ICON.play}</button><button class="ico" data-share="${esc(r.id)}" aria-label="Поделиться">${ICON.share}</button><button class="ico" data-del="${esc(r.id)}" aria-label="Удалить">${ICON.del}</button></div></li>`}).join("");
+}
+function loadRecs(){if(!A)return;try{recs=JSON.parse(A.listRecs(pe().n)||"[]")}catch(e){recs=[]}renderRecs()}
+window.toast=toast;window.loadRecsAgain=()=>loadRecs();
+
+function send(q){
+  const t=msg(q);
+  if(A){A.sendText(S.m,t)}
+  else{location.href=S.m==="wa"?"https://wa.me/?text="+encodeURIComponent(t):"https://t.me/share/url?url=%20&text="+encodeURIComponent(t)}
+  markSent(q.id);
+}
+function markSent(id){const k=K(id);if(!S.st[k]){S.st[k]=1;save();setTimeout(render,400)}}
+
+/* recording */
+function startRec(q){
+  if(!A){toast("Запись работает в приложении на телефоне");return}
+  recQ=q;$("recQ").textContent=q?X(q):"Свободная запись";
+  A.startRec(pe().n,q?X(q):"Запись");
+}
+window.onRecState=function(on){
+  if(on){recStart=Date.now();$("recT").textContent="0:00";$("recOv").classList.add("on");
+    clearInterval(recTimer);recTimer=setInterval(()=>{$("recT").textContent=fmt(Date.now()-recStart)},500)}
+  else{clearInterval(recTimer);$("recOv").classList.remove("on")}
+};
+window.onRecDone=function(ok,id,info){
+  onRecState(false);closeSheet();
+  if(ok){if(recQ){S.link[id]=K(recQ.id);S.st[K(recQ.id)]=2}save();toast("Сохранено ✓");loadRecs();render()}
+  else if(info){toast(info)}
+  recQ=null;
+};
+$("recStop").addEventListener("click",()=>{if(Date.now()-recStart<1500){toast("Слишком коротко");return}A.stopRec(true)});
+$("recCancel").addEventListener("click",()=>A.stopRec(false));
+
+/* playback */
+window.onPlay=function(id,on){playing=on?String(id):null;renderRecs()};
+window.onPlayPos=function(id,pos,dur){const b=$("pb");if(b&&dur>0)b.style.width=Math.min(100,pos/dur*100)+"%"};
+
+/* sheets */
+function openSheet(html){$("sheet").innerHTML=html;$("shOv").classList.add("on")}
+function closeSheet(){$("shOv").classList.remove("on");if(incoming&&A){A.cancelIncoming();incoming=false}}
+$("shOv").addEventListener("click",e=>{if(e.target===$("shOv"))closeSheet()});
+function pickList(){
+  const qs=allQ().concat(P);const open=qs.filter(q=>S.st[K(q.id)]!==2);
+  return `<div class="qpick">${open.map(q=>`<button data-imp="${q.id}">${esc(X(q))}</button>`).join("")}</div>`;
+}
+function incomingSheet(){
+  openSheet(`<h2>Новое голосовое</h2><p style="margin:0 0 8px">От кого и на какой вопрос?</p>
+  <div class="chips">${Object.keys(PE).map(k=>`<button class="chip" data-iw="${k}" aria-pressed="${k===S.w}">${PE[k].n}</button>`).join("")}</div>
+  ${pickList()}<div class="row"><button class="btn alt" data-imp="">Без вопроса</button><button class="btn ghost" data-close="1">Отмена</button></div>`);
+}
+window.onIncoming=function(){incoming=true;incomingSheet()};
+function confirmDel(id){
+  const r=recs.find(x=>x.id===id);
+  openSheet(`<h2>Удалить запись?</h2><p>«${esc(r?recTitle(r):"")}» будет удалена из телефона навсегда.</p>
+  <div class="row"><button class="btn rec" data-delok="${esc(id)}">Удалить</button><button class="btn ghost" data-close="1">Оставить</button></div>`);
+}
+window.onDeleted=function(ok){toast(ok?"Удалено":"Не удалось удалить");loadRecs()};
+
+/* help + updates */
+function helpSheet(){
+  const v=A&&A.appVersion?A.appVersion():"—";
+  openSheet(`<h2>Как пользоваться</h2><ol class="steps">
+  <li><b>Рядом с человеком:</b> нажми ● у вопроса, положи телефон поближе и слушай. Квадрат — сохранить.</li>
+  <li><b>На расстоянии:</b> «Отправить» — вопрос уйдёт в ${S.m==="wa"?"WhatsApp":"Telegram"}. Пришёл ответ голосовым — зажми его → «Поделиться» → <b>Голос Родителей</b> и выбери вопрос.</li>
+  <li>Статус вопроса меняется нажатием: не задан → отправлен → ответил.</li>
+  <li>Все записи — в папке <code>Music/Голос Родителей</code>. Раз в месяц копируй её на компьютер или в облако (Google Диск, Яндекс Диск).</li></ol>
+  <h2 style="margin-top:20px">Как просить</h2><ul><li>Проси истории и советы, а не «голос на память».</li><li>Один вопрос в день, без давления.</li><li>Скажи, что это для внуков или для истории семьи.</li></ul>
+  <p class="note">Версия: build ${esc(v)}</p>
+  <div class="row"><button class="btn alt" data-chk="1">О приложении</button><button class="btn ghost" data-close="1">Закрыть</button></div>`);
+}
+window.handleBack=function(){
+  if($("recOv").classList.contains("on"))return true;
+  if($("shOv").classList.contains("on")){closeSheet();return true}
+  return false;
+};
+
+/* events */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+  if(d.st){const k=K(d.st);S.st[k]=((S.st[k]||0)+1)%3;save();render();if(S.st[k]===2)toast("Записано ✓")}
+  else if(d.rec){startRec(find(d.rec))}
+  else if(d.send){send(find(d.send))}
+  else if(d.f){filt=d.f;render()}
+  else if(d.w){S.w=d.w;save();render();loadRecs()}
+  else if(d.m){S.m=d.m;save();render()}
+  else if(d.v){tab=d.v;document.querySelectorAll("[role=tab]").forEach(b=>b.setAttribute("aria-selected",b===t));["q","p","r"].forEach(v=>$("v"+v).hidden=v!==tab);if(tab==="r")loadRecs()}
+  else if(d.play){if(playing===d.play)A.stopPlay();else A.play(d.play)}
+  else if(d.share){A.shareRec(d.share)}
+  else if(d.del){confirmDel(d.del)}
+  else if(d.delok){$("shOv").classList.remove("on");A.deleteRec(d.delok)}
+  else if(d.iw){S.w=d.iw;save();render();incomingSheet()}
+  else if(d.imp!==undefined){const q=d.imp?find(d.imp):null;recQ=q;incoming=false;$("shOv").classList.remove("on");A.importIncoming(pe().n,q?X(q):"Голосовое")}
+  else if(d.chk){closeSheet();Engine.about()}
+  else if(d.close){closeSheet()}
+});
+$("dRec").addEventListener("click",()=>startRec(find($("dQ").dataset.id)));
+$("dSend").addEventListener("click",()=>send(find($("dQ").dataset.id)));
+$("dNext").addEventListener("click",()=>{dayIdx++;renderDay()});
+$("helpB").addEventListener("click",helpSheet);
+$("addF").addEventListener("submit",e=>{e.preventDefault();const v=$("addI").value.trim();if(!v)return;S.own.push(v);$("addI").value="";filt="u";save();render();toast("Вопрос добавлен")});
+
+try{const l=JSON.parse(localStorage.getItem("golos")||"null");if(l&&l.st)S={st:l.st,own:l.own||[],m:l.m||"tg",w:PE[l.w]?l.w:"pa",link:l.link||{}}}catch(e){}
+const n=new Date();dayIdx=n.getFullYear()*400+n.getMonth()*31+n.getDate();
+render();
+if(A){
+  loadRecs();
+  A.ready();
+}
+}
+</script>
+</body>
+</html>

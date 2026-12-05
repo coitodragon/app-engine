@@ -1,0 +1,6 @@
+package android.content; import android.content.pm.*; import java.io.File; import android.content.res.Resources;
+public abstract class Context { public static final int MODE_PRIVATE=0; public static final String CLIPBOARD_SERVICE="c";
+public abstract PackageManager getPackageManager(); public String getPackageName(){return "";} public File getCacheDir(){return null;} public android.content.pm.ApplicationInfo getApplicationInfo(){return null;} public File getFilesDir(){return null;} public File getExternalFilesDir(String t){return null;}
+public ContentResolver getContentResolver(){return null;} public String getString(int id){return "";} public SharedPreferences getSharedPreferences(String n,int m){return null;} public Object getSystemService(String s){return null;}
+public void startActivity(Intent i){} public int checkSelfPermission(String p){return 0;} public int getColor(int id){return 0;} public Resources getResources(){return null;} public Context getApplicationContext(){return this;} public void sendBroadcast(Intent i){}
+public Intent registerReceiver(BroadcastReceiver r, IntentFilter f){return null;} public Intent registerReceiver(BroadcastReceiver r, IntentFilter f,int fl){return null;} public void unregisterReceiver(BroadcastReceiver r){} public static final int RECEIVER_NOT_EXPORTED=4; public static final int RECEIVER_EXPORTED=2;}
