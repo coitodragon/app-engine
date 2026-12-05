@@ -107,7 +107,7 @@ function cellsOf(tr) { const out = []; kids(tr, 'tc').forEach(tc => { const tcPr
 const norm = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /* ---------- report ---------- */
-function setCellText(doc, tc, text, size) {
+function setCellText(doc, tc, text) {
   let ps = kids(tc, 'p'); let p = ps[0];
   if (!p) { p = doc.createElementNS(WNS, 'w:p'); tc.appendChild(p); }
   ps.slice(1).forEach(x => tc.removeChild(x));
@@ -117,19 +117,32 @@ function setCellText(doc, tc, text, size) {
   const r = doc.createElementNS(WNS, 'w:r');
   const rPr = doc.createElementNS(WNS, 'w:rPr');
   const f = doc.createElementNS(WNS, 'w:rFonts'); f.setAttributeNS(WNS, 'w:ascii', 'Cambria'); f.setAttributeNS(WNS, 'w:hAnsi', 'Cambria'); rPr.appendChild(f);
-  const sz = doc.createElementNS(WNS, 'w:sz'); sz.setAttributeNS(WNS, 'w:val', String(size || 16)); rPr.appendChild(sz);
-  const szc = doc.createElementNS(WNS, 'w:szCs'); szc.setAttributeNS(WNS, 'w:val', String(size || 16)); rPr.appendChild(szc);
+  const sz = doc.createElementNS(WNS, 'w:sz'); sz.setAttributeNS(WNS, 'w:val', '16'); rPr.appendChild(sz);
+  const szc = doc.createElementNS(WNS, 'w:szCs'); szc.setAttributeNS(WNS, 'w:val', '16'); rPr.appendChild(szc);
   r.appendChild(rPr);
   const t = doc.createElementNS(WNS, 'w:t'); t.setAttributeNS(XNS, 'xml:space', 'preserve'); t.textContent = text; r.appendChild(t);
   p.appendChild(r);
 }
 const XNS = 'http://www.w3.org/XML/1998/namespace';
-function setRowHeight(doc, tr, h) {
-  let trPr = kids(tr, 'trPr')[0];
-  if (!trPr) { trPr = doc.createElementNS(WNS, 'w:trPr'); tr.insertBefore(trPr, tr.firstChild && tr.firstChild.localName === 'tblPrEx' ? tr.firstChild.nextSibling : tr.firstChild); }
-  let th = kids(trPr, 'trHeight')[0];
-  if (!th) { th = doc.createElementNS(WNS, 'w:trHeight'); trPr.appendChild(th); }
-  th.setAttributeNS(WNS, 'w:val', String(h));
+/* страница раздела в бланке: от «VESSEL:» (или заголовка INVENTORY OF) перед таблицей до «INSPECTED BY» после неё */
+function blockOf(t1, t2, ts) {
+  let start = t1, n = t1.previousSibling;
+  while (n && !(n.nodeType === 1 && n.localName === 'tbl')) {
+    if (n.nodeType === 1 && n.localName === 'p') { const t = textOf(n).trim(); if (/^VESSEL:/.test(t)) { start = n; break; } if (/^INVENTORY OF/.test(t)) start = n; }
+    n = n.previousSibling;
+  }
+  let end = t2; n = t2.nextSibling;
+  while (n) { if (n.nodeType === 1 && n.localName === 'p' && /^INSPECTED BY/.test(textOf(n).trim())) { end = n; break; } n = n.nextSibling; }
+  return { start, end, ts };
+}
+function pageBreakBefore(doc, p) {
+  if (!p) return;
+  let pPr = kids(p, 'pPr')[0];
+  if (!pPr) { pPr = doc.createElementNS(WNS, 'w:pPr'); p.insertBefore(pPr, p.firstChild); }
+  if (kids(pPr, 'pageBreakBefore').length) return;
+  const el = doc.createElementNS(WNS, 'w:pageBreakBefore');
+  const before = Array.from(pPr.childNodes).find(c => c.nodeType === 1 && !['pStyle', 'keepNext', 'keepLines'].includes(c.localName));
+  pPr.insertBefore(el, before || null);
 }
 function setRunsText(p, test, fn) { Array.from(p.getElementsByTagNameNS(WNS, 't')).forEach(t => { if (test.test(t.textContent)) { t.textContent = fn(t.textContent); t.setAttributeNS(XNS, 'xml:space', 'preserve'); } }); }
 
@@ -511,20 +524,38 @@ async function buildDocx() {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const body = doc.getElementsByTagNameNS(WNS, 'body')[0];
   const tables = kids(body, 'tbl');
-  SECTIONS.forEach((sec, si) => {
-    const tbl = tables[si]; if (!tbl) return;
-    const items = S.items.filter(it => it.s === si && inForm(it));
+  // Страницы бланка: раздел = от «VESSEL:» до «INSPECTED BY». Спасательные устройства (разделы 9 и 10) — одна страница.
+  const pages = [[0], [1], [2], [3], [4], [5], [6], [7], [8], [9, 10]].map(ts => blockOf(tables[ts[0]], tables[ts[ts.length - 1]], ts));
+  // Каждая страница бланка начинается с новой страницы; пустые абзацы-«подпорки» между ними убираем — ничего не едет.
+  pages.forEach((pg, i) => {
+    if (!i) return;
+    let n = pages[i - 1].end.nextSibling;
+    while (n && n !== pg.start) { const nx = n.nextSibling; if (n.nodeType === 1 && n.localName === 'p' && !textOf(n).trim()) body.removeChild(n); n = nx; }
+    pageBreakBefore(doc, pg.start);
+  });
+  const fillTable = (tbl, items, cap) => {
     let rows = kids(tbl, 'tr');
-    const tplRows = rows.length - 1;
-    // Как в эталоне: каждый раздел на своей странице. Если позиций больше, чем строк в бланке, строки ниже и шрифт мельче.
-    const crowd = items.length > tplRows ? tplRows / items.length : 1;
-    const size = crowd < 0.75 ? 13 : crowd < 1 ? 14 : 16;
-    while (rows.length - 1 < items.length) { const c = rows[rows.length - 1].cloneNode(true); tbl.appendChild(c); rows = kids(tbl, 'tr'); }
-    items.forEach((it, i) => { cellsOf(rows[i + 1]).forEach((tc, ci) => setCellText(doc, tc, cellValue(it, ci), size)); if (crowd < 1) setRowHeight(doc, rows[i + 1], Math.max(220, Math.floor(504 * crowd))); });
-    const keep = Math.max(items.length, KEEP_ROWS[si] != null ? KEEP_ROWS[si] : rows.length - 1);
-    for (let i = rows.length - 1; i > keep; i--) tbl.removeChild(rows[i]);
+    while (rows.length - 1 < items.length) { tbl.appendChild(rows[rows.length - 1].cloneNode(true)); rows = kids(tbl, 'tr'); }
+    items.forEach((it, i) => cellsOf(rows[i + 1]).forEach((tc, ci) => setCellText(doc, tc, cellValue(it, ci))));
+    for (let i = rows.length - 1; i > Math.max(items.length, cap); i--) tbl.removeChild(rows[i]);
     rows = kids(tbl, 'tr');
     for (let i = items.length + 1; i < rows.length; i++) cellsOf(rows[i]).forEach(tc => setCellText(doc, tc, ''));
+  };
+  const capOf = si => KEEP_ROWS[si] != null ? KEEP_ROWS[si] : kids(tables[si], 'tr').length - 1;
+  pages.forEach(pg => {
+    if (pg.ts.length > 1) { pg.ts.forEach(si => fillTable(tables[si], S.items.filter(it => it.s === si && inForm(it)), capOf(si))); return; }
+    const si = pg.ts[0], items = S.items.filter(it => it.s === si && inForm(it)), cap = capOf(si);
+    // Не влезло в бланк — копия всей страницы раздела; продолжение (например, строка 11) — первой строкой на копии
+    const nodes = []; for (let n = pg.start; n; n = n.nextSibling) { nodes.push(n); if (n === pg.end) break; }
+    const pristine = nodes.map(n => n.cloneNode(true));
+    fillTable(tables[si], items.slice(0, cap), cap);
+    let after = pg.end;
+    for (let k = cap; k < items.length; k += cap) {
+      const copy = pristine.map(n => n.cloneNode(true));
+      copy.forEach(n => { body.insertBefore(n, after.nextSibling); after = n; });
+      pageBreakBefore(doc, copy.find(n => n.nodeType === 1 && n.localName === 'p'));
+      fillTable(copy.find(n => n.nodeType === 1 && n.localName === 'tbl'), items.slice(k, k + cap), cap);
+    }
   });
   kids(body, 'p').forEach(p => {
     const t = textOf(p).trim();
