@@ -1,24 +1,36 @@
 package com.coito.reestr;
 
+import android.Manifest;
 import android.content.ClipData;
+import android.content.ContentUris;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URLConnection;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,7 +43,9 @@ import java.util.Set;
  * The page is assets/index.html; this class is the bridge to the files.
  */
 public class MainActivity extends EngineActivity {
-    private static final int REQ_TREE = 1, REQ_ADD = 2;
+    private static final int REQ_TREE = 1, REQ_ADD = 2, REQ_STORAGE = 3;
+    /** Pseudo folder id for the phone's Download folder; its files have ids "f:<absolute path>". */
+    private static final String DL = "dl";
     private static final int FLAG_FROM_HISTORY = 0x00100000;
     private static final String[] COLS = {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
             Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED};
@@ -245,6 +259,174 @@ public class MainActivity extends EngineActivity {
         });
     }
 
+    /* ---------- the phone's Download folder (needs "all files access", switched on by the user) ---------- */
+    private boolean allFiles() {
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static File dlDir() { return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS); }
+
+    /** "dl" = Download, "dl:<path>" = a folder inside Download (to put a file back where it came from). */
+    private static boolean isDl(String id) { return DL.equals(id) || (id != null && id.startsWith("dl:")); }
+
+    private static File dlTarget(String id) {
+        File d = dlDir();
+        if (d == null || DL.equals(id)) return d;
+        try {
+            File t = new File(id.substring(3)).getCanonicalFile();
+            String root = d.getCanonicalPath();
+            return t.getPath().equals(root) || t.getPath().startsWith(root + "/") ? t : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isF(String id) { return id != null && id.startsWith("f:"); }
+
+    private static File fileOf(String id) { return new File(id.substring(2)); }
+
+    /** "primary:Documents/X" → /storage/emulated/0/Documents/X (main storage only). */
+    private static File pathOfDoc(String docId) {
+        if (docId == null) return null;
+        int k = docId.indexOf(':');
+        if (k < 0 || !"primary".equals(docId.substring(0, k))) return null;
+        File base = Environment.getExternalStorageDirectory();
+        return base == null ? null : new File(base, docId.substring(k + 1));
+    }
+
+    private static String docOfPath(File f) {
+        File base = Environment.getExternalStorageDirectory();
+        if (base == null) return null;
+        String b = base.getAbsolutePath(), p = f.getAbsolutePath();
+        return p.startsWith(b + "/") ? "primary:" + p.substring(b.length() + 1) : null;
+    }
+
+    private static boolean skipName(String n) {
+        String l = n.toLowerCase();
+        return n.startsWith(".") || l.endsWith(".crdownload") || l.endsWith(".part") || l.endsWith(".tmp") || l.endsWith(".download");
+    }
+
+    private static String mimeOf(String name) {
+        String m = null;
+        try { m = URLConnection.guessContentTypeFromName(name); } catch (Exception ignored) { }
+        if (m == null) {
+            String l = name.toLowerCase();
+            if (l.endsWith(".docx")) m = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            else if (l.endsWith(".xlsx")) m = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            else if (l.endsWith(".pptx")) m = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            else if (l.endsWith(".apk")) m = "application/vnd.android.package-archive";
+            else if (l.endsWith(".heic")) m = "image/heic";
+            else if (l.endsWith(".webp")) m = "image/webp";
+            else if (l.endsWith(".mp4")) m = "video/mp4";
+            else if (l.endsWith(".m4a")) m = "audio/mp4";
+            else if (l.endsWith(".ogg") || l.endsWith(".opus")) m = "audio/ogg";
+        }
+        return m == null ? "application/octet-stream" : m;
+    }
+
+    private void addFiles(File dir, String sub, JSONArray out) throws Exception {
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        for (File f : fs) {
+            if (!f.isFile() || skipName(f.getName())) continue;
+            JSONObject o = new JSONObject();
+            o.put("id", "f:" + f.getAbsolutePath());
+            o.put("name", f.getName());
+            o.put("dir", false);
+            o.put("mime", mimeOf(f.getName()));
+            o.put("size", f.length());
+            o.put("mod", f.lastModified());
+            o.put("sub", sub);
+            out.put(o);
+        }
+    }
+
+    /** Files in Download and its first-level subfolders (Download/Telegram...), newest first, at most 300. */
+    private String downloadsJson() {
+        JSONArray all = new JSONArray();
+        try {
+            File d = dlDir();
+            if (d == null || !allFiles()) return "[]";
+            addFiles(d, "", all);
+            File[] subs = d.listFiles();
+            if (subs != null) for (File x : subs) if (x.isDirectory() && !x.getName().startsWith(".")) addFiles(x, x.getName(), all);
+            List<JSONObject> l = new ArrayList<>();
+            for (int k = 0; k < all.length(); k++) l.add(all.getJSONObject(k));
+            l.sort((a, b) -> Long.compare(b.optLong("mod"), a.optLong("mod")));
+            JSONArray out = new JSONArray();
+            for (int k = 0; k < l.size() && k < 300; k++) out.put(l.get(k));
+            return out.toString();
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    private Set<String> namesIn(File dir) {
+        Set<String> s = new HashSet<>();
+        String[] n = dir.list();
+        if (n != null) for (String x : n) s.add(x.toLowerCase());
+        return s;
+    }
+
+    private void rescan(File... files) {
+        List<String> p = new ArrayList<>();
+        for (File f : files) if (f != null) p.add(f.getAbsolutePath());
+        try { MediaScannerConnection.scanFile(this, p.toArray(new String[0]), null, null); } catch (Exception ignored) { }
+    }
+
+    /** Moves between the Download folder and the user's folder. Returns the new id or "". */
+    private String moveFile(String id, String to, String name, String mime) {
+        boolean toDl = isDl(to);
+        File src = isF(id) ? fileOf(id) : pathOfDoc(id);
+        File dstDir = toDl ? dlTarget(to) : pathOfDoc(to);
+        if (toDl && dstDir == null) return "";
+        // 1. same storage: a plain rename, instant, keeps the date
+        if (allFiles() && src != null && dstDir != null && src.isFile() && dstDir.isDirectory()) {
+            File dst = new File(dstDir, unique(clean(src.getName()), namesIn(dstDir)));
+            if (src.renameTo(dst)) {
+                rescan(src, dst);
+                String nid = toDl ? "f:" + dst.getAbsolutePath() : docOfPath(dst);
+                if (nid != null) return nid;
+            }
+        }
+        // 2. otherwise copy, then delete the original
+        try {
+            if (isF(id) && !toDl) {
+                File f = fileOf(id);
+                String nid = copyInto(Uri.fromFile(f), mime, to, name, namesIn(to));
+                if (nid == null) return "";
+                if (f.delete()) rescan(f);
+                return nid;
+            }
+            if (!isF(id) && toDl && dstDir != null) {
+                File dst = new File(dstDir, unique(clean(name), namesIn(dstDir)));
+                try (InputStream in = getContentResolver().openInputStream(doc(id)); OutputStream out = new FileOutputStream(dst)) {
+                    if (in == null) return "";
+                    byte[] b = new byte[65536];
+                    int k;
+                    while ((k = in.read(b)) > 0) out.write(b, 0, k);
+                }
+                DocumentsContract.deleteDocument(getContentResolver(), doc(id));
+                rescan(dst);
+                return "f:" + dst.getAbsolutePath();
+            }
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    /** A content:// address other apps can open: the user's folder via the tree, Download files via MediaStore. */
+    private Uri uriOf(String id) {
+        if (!isF(id)) return doc(id);
+        File f = fileOf(id);
+        Uri base = MediaStore.Files.getContentUri("external");
+        try (Cursor c = getContentResolver().query(base, new String[]{"_id"}, "_data=?", new String[]{f.getAbsolutePath()}, null)) {
+            if (c != null && c.moveToFirst()) return ContentUris.withAppendedId(base, c.getLong(0));
+        } catch (Exception ignored) { }
+        rescan(f);
+        return null;
+    }
+
     /* ---------- bridge ---------- */
     class Bridge extends EngineBridge {
         /** {"id","name"} of the chosen folder, or "" if none / access lost. */
@@ -274,6 +456,28 @@ public class MainActivity extends EngineActivity {
             startPicker(i, REQ_TREE);
         }
 
+        @JavascriptInterface
+        public boolean allFilesOn() { return allFiles(); }
+
+        /** Opens Android's "all files access" switch for this app (or the old storage permission on Android 10). */
+        @JavascriptInterface
+        public void askAllFiles() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {
+                        try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); } catch (Exception e2) { toast("Откройте Настройки → Приложения → Реестр → Доступ ко всем файлам"); }
+                    }
+                } else {
+                    requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String downloads() { return downloadsJson(); }
+
         /** Children of a folder as JSON, or "null" on error. */
         @JavascriptInterface
         public String list(String id) {
@@ -293,6 +497,12 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public String rename(String id, String name) {
+            if (isF(id)) {
+                File f = fileOf(id), d = new File(f.getParentFile(), clean(name));
+                if (d.exists() || !f.renameTo(d)) return "";
+                rescan(f, d);
+                return "f:" + d.getAbsolutePath();
+            }
             try {
                 Uri u = DocumentsContract.renameDocument(getContentResolver(), doc(id), clean(name));
                 return u == null ? id : DocumentsContract.getDocumentId(u);
@@ -303,12 +513,14 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public boolean remove(String id) {
+            if (isF(id)) { File f = fileOf(id); boolean ok = f.delete(); if (ok) rescan(f); return ok; }
             try { return DocumentsContract.deleteDocument(getContentResolver(), doc(id)); } catch (Exception e) { return false; }
         }
 
         /** Moves a file or folder. Returns its new id, or "" on failure. */
         @JavascriptInterface
         public String move(String id, String from, String to, String name, String mime) {
+            if (isF(id) || isDl(to)) return moveFile(id, to, name, mime);
             ContentResolver r = getContentResolver();
             try {
                 Uri u = DocumentsContract.moveDocument(r, doc(id), doc(from), doc(to));
@@ -324,8 +536,10 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void open(String id, String mime) {
+            Uri u = uriOf(id);
+            if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(doc(id), mime == null || mime.isEmpty() ? "*/*" : mime);
+            i.setDataAndType(u, mime == null || mime.isEmpty() ? "*/*" : mime);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             runOnUiThread(() -> {
                 try { startActivity(Intent.createChooser(i, "Открыть с помощью")); } catch (Exception e) { toast("Нет приложения для этого файла"); }
@@ -334,9 +548,11 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void share(String id, String mime) {
+            Uri u = uriOf(id);
+            if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType(mime == null || mime.isEmpty() ? "*/*" : mime);
-            i.putExtra(Intent.EXTRA_STREAM, doc(id));
+            i.putExtra(Intent.EXTRA_STREAM, u);
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             runOnUiThread(() -> {
                 try { startActivity(Intent.createChooser(i, "Отправить")); } catch (Exception e) { toast("Не удалось отправить"); }
@@ -353,12 +569,15 @@ public class MainActivity extends EngineActivity {
                 String type = null;
                 for (int k = 0; k < a.length(); k++) {
                     JSONObject o = a.getJSONObject(k);
-                    uris.add(doc(o.getString("id")));
+                    Uri u = uriOf(o.getString("id"));
+                    if (u == null) continue;
+                    uris.add(u);
                     String m = o.optString("mime", "");
                     if (m.isEmpty()) m = "*/*";
                     if (type == null) type = m;
                     else if (!type.equals(m)) type = type.split("/")[0].equals(m.split("/")[0]) ? type.split("/")[0] + "/*" : "*/*";
                 }
+                if (uris.isEmpty()) { toast("Файлы ещё индексируются, попробуйте через пару секунд"); return; }
                 Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
                 i.setType(type);
                 i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
@@ -455,6 +674,11 @@ public class MainActivity extends EngineActivity {
                 call("window.onScan&&onScan(" + out + ")");
             });
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] p, int[] g) {
+        if (req == REQ_STORAGE) call("window.onResumeApp&&onResumeApp()");
     }
 
     /* ---------- picker results ---------- */

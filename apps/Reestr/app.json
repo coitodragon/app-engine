@@ -12,16 +12,23 @@
   "author": "coitodragon",
   "tagline": "Ваши папки как доска: всё новое во «Входящих», перенос в один жест, ничего не теряется.",
   "appAttrs": {
-    "allowBackup": "false"
+    "allowBackup": "false",
+    "requestLegacyExternalStorage": "true"
   },
   "data": [
     "Файлы лежат в обычной папке телефона, которую вы выбрали (например, Documents/Реестр). Они видны в приложении «Файлы» и остаются, даже если удалить Реестр.",
-    "Приложение работает только с этой папкой. В памяти приложения хранятся лишь настройки: какая папка выбрана и куда вы переносите чаще всего."
+    "Если вы включите «Доступ ко всем файлам», Реестр показывает во «Входящих» файлы из папки Download (и её подпапок, например Download/Telegram) и переносит их в вашу папку. Другие папки телефона он не читает.",
+    "В памяти приложения хранятся лишь настройки: какая папка выбрана и куда вы переносите чаще всего. Ничего не отправляется в интернет."
   ],
   "permissions": [
     {
       "name": "Доступ к выбранной папке",
-      "why": "показывать и переносить файлы только в той папке, которую вы сами выбрали; остальные файлы телефона приложению не видны"
+      "why": "показывать и переносить файлы в той папке, которую вы сами выбрали"
+    },
+    {
+      "name": "Доступ ко всем файлам (по желанию)",
+      "why": "показывать новые файлы из «Загрузок» во «Входящих» и переносить их в вашу папку; включается только вами в настройках Android, можно выключить в любой момент",
+      "perm": "android.permission.MANAGE_EXTERNAL_STORAGE"
     },
     {
       "name": "Интернет",
@@ -34,5 +41,11 @@
       "github": true
     }
   ],
-  "intentFiltersXml": "            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>"
+  "intentFiltersXml": "            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>",
+  "extraPermissions": [
+    {
+      "perm": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "maxSdk": 29
+    }
+  ]
 }
