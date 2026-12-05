@@ -304,7 +304,7 @@ function renderHome() {
   const zc = z => { const a = live().filter(it => (it.room && it.room !== NOWHERE ? zoneOf(it.room) : itemZone(it)) === z); return a.filter(found).length + '/' + a.length; };
   let h = '<header class="top"><div class="row"><span class="cap">F.ENG.23 · ОБХОД</span><span class="cap">начат ' + esc(ruDate(S.started)) + '</span></div>'
     + '<h1>Найдено ' + nf + ' из ' + L.length + '</h1><div class="meter"><i style="width:' + pct + '%"></i></div>'
-    + '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Номер на бирке: C21, E4, DS 15…" value="' + esc(q) + '" oninput="onSearch()" aria-label="Номер на бирке"></div>'
+    + '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Номер бирки или помещение" value="' + esc(q) + '" oninput="onSearch()" aria-label="Номер бирки или помещение"></div>'
     + '<div class="seg"><button class="' + (!view.zone ? 'on' : '') + '" onclick="setZone(\'\')">Всё</button><button class="' + (view.zone === 'm' ? 'on' : '') + '" onclick="setZone(\'m\')">Машина <small>' + zc('m') + '</small></button><button class="' + (view.zone === 'd' ? 'on' : '') + '" onclick="setZone(\'d\')">Палуба <small>' + zc('d') + '</small></button></div></header>';
   h += '<div id="homeBody">' + homeBody(q) + '</div>';
   h += '<div class="foot"><button class="btn dark" onclick="go(\'report\')">Итог и форма</button></div>';
@@ -315,9 +315,17 @@ function onSearch() { const q = $('q').value.trim(); $('homeBody').innerHTML = h
 function searchItems(q) { const t = q.toLowerCase().replace(/\s+/g, ''); return live().filter(it => (it.v.join(' ') + ' ' + tagOf(it)).toLowerCase().replace(/\s+/g, '').includes(t)); }
 function homeBody(q) {
   if (q) {
-    const list = searchItems(q);
-    if (!list.length) return '<p class="empty">Ничего не нашлось по «' + esc(q) + '».</p>';
-    return '<div class="list">' + list.map(it => '<button class="row-item" onclick="quickFound(\'' + it.id + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + ' · ' + esc(idLines(it).map(x => x[1]).join(' · ')) + '</span></div>' + badge(it) + '</button>').join('') + '</div>';
+    // Подсказки без перегруза: до 3 помещений и до 8 предметов
+    const t = q.toLowerCase().replace(/\s+/g, '');
+    const rs = allRoomNames().filter(([k, n]) => n.toLowerCase().replace(/\s+/g, '').includes(t)).slice(0, 3);
+    const sc = it => { const g = tagOf(it).toLowerCase().replace(/\s+/g, ''); return g === t ? 0 : g.startsWith(t) ? 1 : 2; };
+    const all = searchItems(q).map((it, i) => [it, sc(it), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]), list = all.slice(0, 8);
+    if (!rs.length && !list.length) return '<p class="empty">Ничего не нашлось по «' + esc(q) + '».</p>';
+    let h = '<div class="list">';
+    h += rs.map(([k, n]) => '<button class="row-item" onclick="go(\'room\',\'' + jsq(k) + '\')"><div><b>' + esc(n) + '</b><br><span class="mut">помещение · ' + live().filter(it => it.room === k).length + ' предм.</span></div><span class="go">Открыть</span></button>').join('');
+    h += list.map(it => '<button class="row-item" onclick="itemSheet(\'' + it.id + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + '</span></div>' + badge(it) + '</button>').join('');
+    if (all.length > list.length) h += '<p class="mut c">ещё ' + (all.length - list.length) + ' — уточните номер</p>';
+    return h + '</div>';
   }
   let h = '';
   const sk = seeking().filter(inZone);
@@ -364,7 +372,7 @@ function card(it, nowhere) {
     + '<div class="acts"><button class="btn ok" onclick="' + (nowhere ? 'pickRoomFor(\'' + it.id + '\')' : 'markOk(\'' + it.id + '\')') + '">' + (nowhere ? 'Нашёл…' : 'Совпадает ✓') + '</button><button class="btn line sm" onclick="openMismatch(\'' + it.id + '\')">Не так</button></div></div>';
 }
 function setFilter(s) { view.filter = s; renderRoom(); }
-function visit(k) { if (k && k !== NOWHERE) S.visited[k] = 1; }
+function visit(k) { if (view.page === 'home') return; if (k && k !== NOWHERE) S.visited[k] = 1; }
 function markOk(id, at, noVisit) {
   const it = byId(id), here = at || view.room;
   const r = { st: 'ok', t: Date.now() };
@@ -372,18 +380,52 @@ function markOk(id, at, noVisit) {
   S.round[id] = r; if (!noVisit) visit(here); save();
   const y = scrollY; render(); scrollTo(0, y);
   const left = roomItems().filter(x => !found(x)).length;
-  if (view.page === 'room' && !left) toast(nameOf(view.room) + ': всё найдено ✓'); else if (r.from) toast(tagOf(it) + ' — место обновлено');
+  if (view.page === 'room' && !left) toast(nameOf(view.room) + ': всё найдено ✓'); else if (r.from) toast(tagOf(it) + ' → ' + nameOf(it.room)); else if (view.page === 'home') toast(tagOf(it) + ' ✓');
 }
 function moveTo(it, k) { it.room = k; const lc = locCol(it.s); if (lc >= 0) it.v[lc] = nameOf(k); }
 function undo(id) { const it = byId(id), r = S.round[id]; delete S.round[id]; save(); render(); toast('Отметка снята' + (r && r.from ? ' (место осталось новым)' : '')); }
 function leaveRoom() { visit(view.room); save(); go('home'); }
 
 /* выбор помещения для позиций без места */
-/* поиск на главном: нашёл строп → сразу указать, где он лежит */
-function quickFound(id) {
-  const it = byId(id), k = it.room && it.room !== NOWHERE ? it.room : '';
-  pickRoomFor(id, k);
+/* ---------- карточка предмета (из поиска): всё в одном месте ---------- */
+let sheet = null;
+function quickFound(id) { itemSheet(id); }
+function recentRooms() {
+  const seen = new Set(), out = [];
+  Object.entries(S.round).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).forEach(([id]) => { const it = byId(id); if (it && it.room && it.room !== NOWHERE && !seen.has(it.room)) { seen.add(it.room); out.push(it.room); } });
+  return out;
 }
+function itemSheet(id) {
+  const it = byId(id);
+  sheet = { id, sel: it.room && it.room !== NOWHERE ? it.room : '' };
+  const s = st(it), stTxt = s === 'ok' ? 'найден ✓' : s === 'dmg' ? 'в «Заказать»' : 'ещё не отмечен';
+  modal('<h2>' + esc(tagOf(it)) + ' <span class="mut" style="font-weight:400">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span></h2>'
+    + '<div class="sub">Числится: <b>' + esc(nameOf(it.room || NOWHERE)) + '</b> · ' + stTxt + '</div>'
+    + '<label for="sq">Где лежит</label><input id="sq" type="search" placeholder="Начните вводить помещение" oninput="sheetRooms()" autocomplete="off">'
+    + '<div id="sr" class="chips" style="margin-top:8px"></div>'
+    + '<div class="stack"><button class="btn ok" id="sgo" onclick="sheetOk()"></button>'
+    + '<button class="btn line" onclick="sheetAct(\'mis\')">Бирка не совпадает…</button>'
+    + '<button class="btn line" onclick="sheetAct(\'dmg\')">Повреждено — заказать новое</button>'
+    + (s ? '<button class="btn line" onclick="closeModal();undo(\'' + id + '\')">Снять отметку</button>' : '') + '</div>');
+  sheetRooms();
+}
+function sheetRooms() {
+  const it = byId(sheet.id), q = ($('sq').value || '').trim(), t = q.toLowerCase().replace(/\s+/g, '');
+  const names = allRoomNames();
+  let ks;
+  if (t) ks = names.filter(([k, n]) => n.toLowerCase().replace(/\s+/g, '').includes(t)).map(([k]) => k).slice(0, 5);
+  else { ks = [sheet.sel, it.room, ...recentRooms()].filter((k, i, a) => k && k !== NOWHERE && a.indexOf(k) === i).slice(0, 4); }
+  let h = ks.map(k => '<button class="chip' + (k === sheet.sel ? ' on' : '') + '" onclick="sheetPick(\'' + jsq(k) + '\')">' + esc(nameOf(k)) + '</button>').join('');
+  if (t && !names.some(([k, n]) => n.toLowerCase().replace(/\s+/g, '') === t)) h += '<button class="chip" onclick="sheetNew()">+ новое: «' + esc(q) + '»</button>';
+  $('sr').innerHTML = h;
+  const b = $('sgo'), moved = sheet.sel && sheet.sel !== it.room;
+  b.textContent = !sheet.sel ? 'Выберите помещение' : moved ? 'Найден в ' + nameOf(sheet.sel) + ' ✓' : 'Найден, всё совпадает ✓';
+  b.disabled = !sheet.sel;
+}
+function sheetPick(k) { sheet.sel = k; $('sq').value = ''; sheetRooms(); }
+function sheetNew() { const n = ($('sq').value || '').trim(); if (!n) return; const k = rk(n); S.names[k] = n; sheet.sel = k; $('sq').value = ''; sheetRooms(); }
+function sheetOk() { if (!sheet || !sheet.sel) return; const id = sheet.id, k = sheet.sel, it = byId(id); closeModal(); if (found(it)) delete S.round[id]; markOk(id, k, true); }
+function sheetAct(a) { if (!sheet || !sheet.sel) { toast('Сначала выберите помещение'); return; } view.room = sheet.sel; if (a === 'mis') openMismatch(sheet.id); else damaged(sheet.id); }
 function pickRoomFor(id, cur) {
   const opts = allRoomNames().filter(([k]) => k !== cur);
   modal('<h2>Где нашли ' + esc(tagOf(byId(id))) + '?</h2>'
