@@ -42,18 +42,21 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends EngineActivity {
-    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3;
+    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4;
     static final String ROOT = "Pictures/Maintenance/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
     SharedPreferences prefs;
     Uri pendingDelete;
     volatile Uri lastReport;
+    volatile String lastReportMime = DOCX;
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     static final int MAXPX = 1100;
 
@@ -142,6 +145,17 @@ public class MainActivity extends EngineActivity {
                 if (!ok) deleteQuiet(u);
             }
             js("window.onPhotoResult&&onPhotoResult(" + ok + ")");
+        } else if (req == REQ_PICK) {
+            final String area = prefs.getString("pickArea", null), names = prefs.getString("pickNames", null);
+            prefs.edit().remove("pickArea").remove("pickNames").apply();
+            final List<Uri> uris = new ArrayList<>();
+            if (res == RESULT_OK && data != null) {
+                ClipData cd = data.getClipData();
+                if (cd != null) { for (int k = 0; k < cd.getItemCount(); k++) if (cd.getItemAt(k).getUri() != null) uris.add(cd.getItemAt(k).getUri()); }
+                else if (data.getData() != null) uris.add(data.getData());
+            }
+            if (area == null || names == null || uris.isEmpty()) { js("window.onImported&&onImported(0,0,'')"); return; }
+            pool.execute(() -> importPhotos(area, names, uris));
         } else if (req == REQ_DELETE) {
             boolean ok = res == RESULT_OK;
             if (ok && pendingDelete != null) {
@@ -150,6 +164,74 @@ public class MainActivity extends EngineActivity {
             pendingDelete = null;
             js("window.onDeleted&&onDeleted(" + ok + ")");
         }
+    }
+
+    /* ---------- photos from the gallery (taken by someone else) ---------- */
+    void startPick(String area, String namesJson, boolean multiple) {
+        try {
+            prefs.edit().putString("pickArea", area).putString("pickNames", namesJson).commit();
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+            startActivityForResult(i, REQ_PICK);
+        } catch (Exception e) {
+            prefs.edit().remove("pickArea").remove("pickNames").apply();
+            js("window.onImported&&onImported(0,0,'No gallery app found')");
+        }
+    }
+
+    /** Copies the chosen pictures into Pictures/Maintenance/<area>/ under the job's names. JPEG is copied as is, other formats are converted. */
+    void importPhotos(String area, String namesJson, List<Uri> uris) {
+        int ok = 0, fail = 0, extra = 0;
+        try {
+            JSONArray names = new JSONArray(namesJson);
+            for (int k = 0; k < uris.size(); k++) {
+                if (k >= names.length()) { extra++; continue; }
+                Uri src = uris.get(k), dst = null;
+                try {
+                    String type = getContentResolver().getType(src);
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, names.getString(k));
+                    v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH, ROOT + area + "/");
+                    v.put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis());
+                    v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                    dst = getContentResolver().insert(EXT, v);
+                    if (dst == null) throw new IllegalStateException("insert failed");
+                    try (OutputStream os = getContentResolver().openOutputStream(dst)) {
+                        if (os == null) throw new IllegalStateException("cannot write");
+                        if ("image/jpeg".equalsIgnoreCase(type) || "image/jpg".equalsIgnoreCase(type)) {
+                            try (InputStream in = getContentResolver().openInputStream(src)) {
+                                if (in == null) throw new IllegalStateException("cannot read");
+                                byte[] buf = new byte[65536];
+                                int r;
+                                while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
+                            }
+                        } else {
+                            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), src), (dec, info, so) -> {
+                                int m = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                                dec.setTargetSampleSize(Math.max(1, m / 4000));
+                                dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                            });
+                            b.compress(Bitmap.CompressFormat.JPEG, 92, os);
+                            b.recycle();
+                        }
+                    }
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(dst, done, null, null);
+                    ok++;
+                    js("window.onImportProgress&&onImportProgress(" + (k + 1) + "," + uris.size() + ")");
+                } catch (Throwable t) {
+                    if (dst != null) deleteQuiet(dst);
+                    fail++;
+                }
+            }
+        } catch (Throwable t) {
+            fail++;
+        }
+        js("window.onImported&&onImported(" + ok + "," + fail + ",'" + (extra > 0 ? extra + " not added (too many)" : "") + "')");
     }
 
     /* ---------- report .docx ---------- */
@@ -176,23 +258,23 @@ public class MainActivity extends EngineActivity {
 
     static byte[] u8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    byte[] photoJpeg(String id, int[] wh) throws Exception {
+    byte[] photoJpeg(String id, int[] wh, int maxPx, int q) throws Exception {
         Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
         ImageDecoder.Source src = ImageDecoder.createSource(getContentResolver(), u);
         Bitmap b = ImageDecoder.decodeBitmap(src, (dec, info, so) -> {
             int m = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
-            dec.setTargetSampleSize(Math.max(1, m / MAXPX));
+            dec.setTargetSampleSize(Math.max(1, m / maxPx));
             dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
         int w = b.getWidth(), h = b.getHeight();
-        float sc = Math.min(1f, (float) MAXPX / Math.max(w, h));
+        float sc = Math.min(1f, (float) maxPx / Math.max(w, h));
         if (sc < 1f) {
             Bitmap b2 = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), true);
             b.recycle();
             b = b2;
         }
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        b.compress(Bitmap.CompressFormat.JPEG, 72, bo);
+        b.compress(Bitmap.CompressFormat.JPEG, q, bo);
         wh[0] = b.getWidth();
         wh[1] = b.getHeight();
         b.recycle();
@@ -212,31 +294,81 @@ public class MainActivity extends EngineActivity {
             + "<w:t xml:space=\"preserve\">" + x(text) + "</w:t></w:r></w:p></w:tc></w:tr>";
     }
 
+    int repDone, repTotal, repMaxPx = 640, repQ = 70;
+
+    byte[] photoFor(String id, int[] wh) throws Exception {
+        byte[] b = photoJpeg(id, wh, repMaxPx, repQ);
+        return b;
+    }
+
+    void tick() {
+        repDone++;
+        js("window.onReportProgress&&onReportProgress(" + repDone + "," + repTotal + ")");
+    }
+
     void makeReport(String json) {
         Uri out = null;
         try {
             JSONObject spec = new JSONObject(json);
-            String fileName = spec.getString("fileName");
+            boolean pdf = "pdf".equals(spec.optString("format", "docx"));
+            String quality = spec.optString("quality", "small");
+            if ("high".equals(quality)) { repMaxPx = 1400; repQ = 80; }
+            else if ("medium".equals(quality)) { repMaxPx = 960; repQ = 72; }
+            else { repMaxPx = 640; repQ = 70; }
+            String fileName = spec.getString("fileName") + (pdf ? ".pdf" : ".docx");
             JSONArray jobs = spec.getJSONArray("jobs");
-            int total = 0, done = 0;
+            repDone = 0; repTotal = 0;
             for (int j = 0; j < jobs.length(); j++) {
                 JSONArray rows = jobs.getJSONObject(j).getJSONArray("rows");
                 for (int r = 0; r < rows.length(); r++)
-                    for (int c = 0; c < 3; c++) if (!rows.getJSONArray(r).optString(c, "").isEmpty()) total++;
+                    for (int c = 0; c < 3; c++) if (!rows.getJSONArray(r).optString(c, "").isEmpty()) repTotal++;
             }
-
+            String mime = pdf ? "application/pdf" : DOCX;
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-            v.put(MediaStore.MediaColumns.MIME_TYPE, DOCX);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Maintenance/");
             out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (out == null) throw new Exception("Cannot create file");
+            long size;
+            try (OutputStream os = getContentResolver().openOutputStream(out)) {
+                if (os == null) throw new Exception("Cannot write file");
+                BufferedOutputStream bos = new BufferedOutputStream(os);
+                if (pdf) size = writePdf(spec, bos); else size = writeDocx(spec, bos);
+                bos.flush();
+            }
+            String shown = fileName;
+            try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
+            } catch (Exception ignored) { }
+            lastReport = out;
+            lastReportMime = mime;
+            String kb = size > 0 ? (size >= 1048576 ? String.format(java.util.Locale.US, "%.1f MB", size / 1048576.0) : (size / 1024) + " KB") : "";
+            js("window.onReportDone&&onReportDone(true,'" + jsq(shown) + "','" + kb + "')");
+        } catch (Throwable e) {
+            if (out != null) deleteQuiet(out);
+            js("window.onReportDone&&onReportDone(false,'" + jsq(e.getMessage()) + "')");
+        }
+    }
 
+    /** Counts bytes written, so the report size can be shown. */
+    static class CountOut extends OutputStream {
+        final OutputStream o; long n;
+        CountOut(OutputStream o) { this.o = o; }
+        @Override public void write(int b) throws IOException { o.write(b); n++; }
+        @Override public void write(byte[] b, int off, int len) throws IOException { o.write(b, off, len); n += len; }
+        @Override public void flush() throws IOException { o.flush(); }
+        @Override public void close() throws IOException { o.flush(); }
+    }
+
+    long writeDocx(JSONObject spec, OutputStream dst) throws Exception {
+        JSONArray jobs = spec.getJSONArray("jobs");
             StringBuilder body = new StringBuilder();
             StringBuilder rels = new StringBuilder();
             int img = 0;
-            try (OutputStream os = getContentResolver().openOutputStream(out);
-                 ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(os))) {
+            CountOut cnt = new CountOut(dst);
+            ZipOutputStream zip = new ZipOutputStream(cnt);
+            {
 
                 String title = spec.optString("title", "");
                 if (!title.isEmpty()) {
@@ -278,7 +410,7 @@ public class MainActivity extends EngineActivity {
                             if (!id.isEmpty()) {
                                 try {
                                     int[] wh = new int[2];
-                                    byte[] jpg = photoJpeg(id, wh);
+                                    byte[] jpg = photoFor(id, wh);
                                     img++;
                                     put(zip, "word/media/image" + img + ".jpeg", jpg);
                                     rels.append("<Relationship Id=\"rIdImg").append(img).append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image")
@@ -295,8 +427,7 @@ public class MainActivity extends EngineActivity {
                                 } catch (Exception pe) {
                                     body.append("<w:r><w:rPr><w:color w:val=\"B23A2B\"/><w:sz w:val=\"16\"/></w:rPr><w:t>photo missing</w:t></w:r>");
                                 }
-                                done++;
-                                js("window.onReportProgress&&onReportProgress(" + done + "," + total + ")");
+                                tick();
                             }
                             body.append("</w:p></w:tc>");
                         }
@@ -336,19 +467,226 @@ public class MainActivity extends EngineActivity {
                     + "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
                     + "</Types>"));
             }
-            String shown = fileName;
-            try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
-                if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
-            } catch (Exception ignored) { }
-            lastReport = out;
-            js("window.onReportDone&&onReportDone(true,'" + jsq(shown) + "')");
-        } catch (Throwable e) {
-            if (out != null) deleteQuiet(out);
-            js("window.onReportDone&&onReportDone(false,'" + jsq(e.getMessage()) + "')");
+            zip.finish();
+            zip.flush();
+            return cnt.n;
+    }
+
+    /* ---------- PDF writer: JPEGs embedded as they are (DCTDecode), Helvetica text ---------- */
+    static final int[] W_REG = {278,278,355,556,556,889,667,221,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,222,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584};
+    static final int[] W_BOLD = {278,333,474,556,556,889,722,278,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,278,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584};
+
+    static int winAnsi(char ch) {
+        if (ch >= 32 && ch <= 126) return ch;
+        switch (ch) {
+            case '–': return 0x96; case '—': return 0x97; case '‘': return 0x91; case '’': return 0x92;
+            case '“': return 0x93; case '”': return 0x94; case '•': return 0x95; case '…': return 0x85; case '€': return 0x80;
+            default: return (ch >= 160 && ch <= 255) ? ch : '?';
         }
     }
 
+    static float textW(String t, boolean bold, float size) {
+        float w = 0;
+        for (char ch : t.toCharArray()) {
+            int c = winAnsi(ch);
+            int cw = (c >= 32 && c <= 126) ? (bold ? W_BOLD : W_REG)[c - 32] : (c == 0x97 || c == 0x85 ? 1000 : 556);
+            w += cw;
+        }
+        return w * size / 1000f;
+    }
+
+    static java.util.List<String> wrap(String text, boolean bold, float size, float maxW) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String word : text.trim().split("\\s+")) {
+            String tryS = cur.length() == 0 ? word : cur + " " + word;
+            if (textW(tryS, bold, size) <= maxW || cur.length() == 0) {
+                cur.setLength(0); cur.append(tryS);
+                while (textW(cur.toString(), bold, size) > maxW && cur.length() > 1) {
+                    int k = cur.length() - 1;
+                    while (k > 1 && textW(cur.substring(0, k), bold, size) > maxW) k--;
+                    lines.add(cur.substring(0, k));
+                    cur.delete(0, k);
+                }
+            } else {
+                lines.add(cur.toString());
+                cur.setLength(0); cur.append(word);
+            }
+        }
+        if (cur.length() > 0) lines.add(cur.toString());
+        if (lines.isEmpty()) lines.add("");
+        return lines;
+    }
+
+    static class Pdf {
+        final CountOut out;
+        final java.util.Map<Integer, Long> offs = new java.util.HashMap<>();
+        final java.util.List<Integer> pages = new java.util.ArrayList<>();
+        int next = 5;
+        ByteArrayOutputStream cs;
+        java.util.List<Integer> imgs;
+        static final float PW = 595.28f, PH = 841.89f, M = 28.35f, TW = PW - 2 * M, CW = TW / 3f;
+        float y;
+
+        Pdf(OutputStream o) throws IOException { out = new CountOut(o); raw("%PDF-1.4\n%âãÏÓ\n"); }
+        void raw(byte[] b) throws IOException { out.write(b, 0, b.length); }
+        void raw(String s) throws IOException { raw(s.getBytes(StandardCharsets.ISO_8859_1)); }
+        void begin(int n) throws IOException { offs.put(n, out.n); raw(n + " 0 obj\n"); }
+        void end() throws IOException { raw("\nendobj\n"); }
+        static String f(float v) { return String.format(java.util.Locale.US, "%.2f", v); }
+        void c(String s) { byte[] b = s.getBytes(StandardCharsets.ISO_8859_1); cs.write(b, 0, b.length); }
+
+        int image(byte[] jpg, int w, int h) throws IOException {
+            int n = next++;
+            begin(n);
+            raw("<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n");
+            raw(jpg);
+            raw("\nendstream");
+            end();
+            return n;
+        }
+
+        void text(float x, float yTop, String t, boolean bold, float size) {
+            c("BT /" + (bold ? "F2 " : "F1 ") + f(size) + " Tf " + f(x) + " " + f(PH - yTop) + " Td (");
+            for (char ch : t.toCharArray()) {
+                int b = winAnsi(ch);
+                if (b == '(' || b == ')' || b == '\\') cs.write('\\');
+                cs.write(b);
+            }
+            c(") Tj ET\n");
+        }
+
+        void rect(float x, float yTop, float w, float h, String op) { c(f(x) + " " + f(PH - yTop - h) + " " + f(w) + " " + f(h) + " re " + op + "\n"); }
+
+        void finishPage() throws IOException {
+            if (cs == null) return;
+            byte[] content = cs.toByteArray();
+            int cn = next++;
+            begin(cn);
+            raw("<< /Length " + content.length + " >>\nstream\n");
+            raw(content);
+            raw("\nendstream");
+            end();
+            int pn = next++;
+            StringBuilder xo = new StringBuilder();
+            for (int n : imgs) xo.append("/Im").append(n).append(' ').append(n).append(" 0 R ");
+            begin(pn);
+            raw("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << " + xo + ">> >> /Contents " + cn + " 0 R >>");
+            end();
+            pages.add(pn);
+            cs = null;
+        }
+
+        long close() throws IOException {
+            finishPage();
+            begin(1); raw("<< /Type /Catalog /Pages 2 0 R >>"); end();
+            StringBuilder kids = new StringBuilder();
+            for (int pn : pages) kids.append(pn).append(" 0 R ");
+            begin(2); raw("<< /Type /Pages /Kids [" + kids + "] /Count " + pages.size() + " >>"); end();
+            begin(3); raw("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"); end();
+            begin(4); raw("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"); end();
+            long xref = out.n;
+            StringBuilder x = new StringBuilder("xref\n0 " + next + "\n0000000000 65535 f \n");
+            for (int i = 1; i < next; i++) x.append(String.format(java.util.Locale.US, "%010d 00000 n \n", offs.get(i)));
+            x.append("trailer\n<< /Size ").append(next).append(" /Root 1 0 R >>\nstartxref\n").append(xref).append("\n%%EOF\n");
+            raw(x.toString());
+            out.flush();
+            return out.n;
+        }
+    }
+
+    long writePdf(JSONObject spec, OutputStream dst) throws Exception {
+        final Pdf p = new Pdf(dst);
+        final float M = Pdf.M, CW = Pdf.CW, TW = Pdf.TW, PH = Pdf.PH;
+        final JSONArray hd = spec.optJSONArray("headers");
+        final String title = spec.optString("title", ""), sub = spec.optString("subtitle", "");
+        Runnable header = () -> {
+            float h = 22;
+            for (int c = 0; c < 3; c++) {
+                p.rect(M + c * CW, p.y, CW, h, "S");
+                String t = hd != null ? hd.optString(c, "") : "";
+                p.text(M + c * CW + (CW - textW(t, true, 10)) / 2f, p.y + 15, t, true, 10);
+            }
+            p.y += h;
+        };
+        java.util.function.Consumer<Boolean> newPage = first -> {
+            try { p.finishPage(); } catch (IOException e) { throw new RuntimeException(e); }
+            p.cs = new ByteArrayOutputStream();
+            p.imgs = new java.util.ArrayList<>();
+            p.y = M;
+            p.c("0.5 w 0 G\n");
+            if (first && !title.isEmpty()) {
+                p.c("0 g\n"); p.text(M, p.y + 14, title, true, 14);
+                p.c("0.33 g\n"); p.text(M, p.y + 28, sub, false, 9);
+                p.y += 36;
+            }
+            p.c("0 g\n");
+            header.run();
+        };
+        newPage.accept(true);
+        JSONArray jobs = spec.getJSONArray("jobs");
+        final float imgMaxW = CW - 8, imgMaxH = 241f;
+        for (int j = 0; j < jobs.length(); j++) {
+            JSONObject job = jobs.getJSONObject(j);
+            JSONArray rows = job.getJSONArray("rows");
+            // prepare photos of the first row to know its height (caption stays with it)
+            String area = job.optString("area", "");
+            java.util.List<String> cap = wrap(job.optString("caption", ""), true, 9, TW - 8);
+            float capH = cap.size() * 11 + 6, areaH = area.isEmpty() ? 0 : 20;
+            for (int r = 0; r < rows.length(); r++) {
+                JSONArray row = rows.getJSONArray(r);
+                byte[][] jp = new byte[3][]; int[][] wh = new int[3][]; float rowH = 30; boolean[] miss = new boolean[3];
+                for (int c = 0; c < 3; c++) {
+                    String id = row.optString(c, "");
+                    if (id.isEmpty()) continue;
+                    try {
+                        wh[c] = new int[2];
+                        jp[c] = photoFor(id, wh[c]);
+                        float dw = imgMaxW, dh = dw * wh[c][1] / Math.max(1, wh[c][0]);
+                        if (dh > imgMaxH) { dh = imgMaxH; }
+                        rowH = Math.max(rowH, dh + 6);
+                    } catch (Exception e) { miss[c] = true; jp[c] = null; }
+                    tick();
+                }
+                float need = rowH + (r == 0 ? capH + areaH : 0);
+                if (p.y + need > PH - M) newPage.accept(false);
+                if (r == 0) {
+                    if (!area.isEmpty()) {
+                        p.c("0.122 0.22 0.392 rg\n"); p.rect(M, p.y, TW, areaH, "f"); p.rect(M, p.y, TW, areaH, "S");
+                        p.c("1 g\n"); p.text(M + 4, p.y + 14, area.toUpperCase(), true, 10); p.c("0 g\n");
+                        p.y += areaH;
+                    }
+                    p.c("0.85 g\n"); p.rect(M, p.y, TW, capH, "f"); p.c("0 g\n"); p.rect(M, p.y, TW, capH, "S");
+                    for (int k = 0; k < cap.size(); k++) p.text(M + 4, p.y + 12 + k * 11, cap.get(k), true, 9);
+                    p.y += capH;
+                }
+                for (int c = 0; c < 3; c++) {
+                    float x0 = M + c * CW;
+                    p.rect(x0, p.y, CW, rowH, "S");
+                    if (jp[c] != null) {
+                        int n = p.image(jp[c], wh[c][0], wh[c][1]);
+                        p.imgs.add(n);
+                        float dw = imgMaxW, dh = dw * wh[c][1] / Math.max(1, wh[c][0]);
+                        if (dh > imgMaxH) { dw = dw * imgMaxH / dh; dh = imgMaxH; }
+                        float ix = x0 + (CW - dw) / 2f, iy = p.y + (rowH - dh) / 2f;
+                        p.c("q " + Pdf.f(dw) + " 0 0 " + Pdf.f(dh) + " " + Pdf.f(ix) + " " + Pdf.f(PH - iy - dh) + " cm /Im" + n + " Do Q\n");
+                    } else if (miss[c]) {
+                        p.c("0.7 0.23 0.17 rg\n"); p.text(x0 + 8, p.y + rowH / 2f, "photo missing", false, 8); p.c("0 g\n");
+                    }
+                }
+                p.y += rowH;
+            }
+        }
+        return p.close();
+    }
+
     class Bridge extends EngineBridge {
+        /** namesJson: file names to use, in order (free boxes of one stage first, then new rows). */
+        @JavascriptInterface
+        public void pickPhotos(final String area, final String namesJson, final boolean multiple) {
+            ui.post(() -> startPick(area, namesJson, multiple));
+        }
+
         @JavascriptInterface
         public void buildReport(final String json) { pool.execute(() -> makeReport(json)); }
 
@@ -358,7 +696,7 @@ public class MainActivity extends EngineActivity {
                 if (lastReport == null) return;
                 try {
                     Intent i = new Intent(Intent.ACTION_SEND);
-                    i.setType(DOCX);
+                    i.setType(lastReportMime);
                     i.putExtra(Intent.EXTRA_STREAM, lastReport);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(Intent.createChooser(i, "Send report"));
@@ -372,7 +710,7 @@ public class MainActivity extends EngineActivity {
                 if (lastReport == null) return;
                 try {
                     Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(lastReport, DOCX);
+                    i.setDataAndType(lastReport, lastReportMime);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(i);
                 } catch (Exception e) { js("toast('No app to open .docx – use Send or copy it to the PC')"); }

@@ -74,6 +74,10 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .rowp{margin-bottom:6px;background:#fff;border-radius:10px;padding:6px 6px 6px 0}
 .rn{font-size:13px;color:var(--mute);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
 .rx{border:0;background:#f1d7d3;color:#b23a2b;border-radius:50%;width:22px;height:22px;font-size:11px;padding:0}
+.rowbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px}
+.rowbtns .addrow{width:100%;margin:0;padding:14px 8px;font-size:15px}
+.btn.stg{color:#fff;font-weight:700;letter-spacing:.03em;border:0}
+.btn.stg.Before{background:var(--Before)}.btn.stg.Work{background:var(--Work)}.btn.stg.After{background:var(--After)}
 .addrow{display:block;width:calc(100% - 24px);margin:8px 12px;border:2px dashed var(--line);background:#fff;border-radius:10px;padding:14px;font-size:16px;font-weight:600;color:var(--blue)}
 .lbl{display:block;font-size:13px;color:var(--mute);margin:10px 0 6px}
 .lbl:first-child{margin-top:0}
@@ -274,11 +278,41 @@ function renderItem() {
     const empty = !STAGES.some(s => slot(it, s, n));
     h += '<div class="rowp"><div class="rn">' + n + (empty && n === rc && n > 1 ? '<button class="rx" onclick="removeRow(\'' + it.id + '\')" aria-label="Remove row">✕</button>' : '') + '</div>' + cells + '</div>';
   }
-  h += '<button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button>';
+  h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button></div>';
   h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/</div>';
   $('itemView').innerHTML = h;
   hookThumbs();
 }
+/* ---------- photos from the gallery (someone else took them) ---------- */
+let gal = null;
+function gallerySheet(id) {
+  modal('<h2>Add from gallery</h2><p style="margin:0 0 4px">Photos someone else took and sent to this phone. Where do they go?</p><div class="btns">' +
+    STAGES.map(s => '<button class="btn stg ' + s + '" onclick="pickGallery(\'' + id + '\',\'' + s + '\')">' + (s === 'Work' ? 'WORK' : s.toUpperCase()) + '</button>').join('') +
+    '<button class="btn" onclick="closeModal()">Cancel</button></div><p style="color:var(--mute);font-size:13px">You can pick several. They fill the empty boxes of that column from row 1, then new rows are added.</p>');
+}
+function pickGallery(itemId, stage, replaceId) {
+  const it = itemById(itemId); if (!it) return;
+  const rc = rowCount(it), names = [];
+  const nm = n => it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
+  if (replaceId) { const p = photos.find(x => x.id === replaceId); if (!p) return; names.push(nm(p.n)); }
+  else {
+    for (let n = 1; n <= rc; n++) if (!slot(it, stage, n)) names.push(nm(n));
+    for (let n = rc + 1; names.length < 60; n++) names.push(nm(n));
+  }
+  closeModal();
+  gal = { itemId: itemId, stage: stage, replaceId: replaceId || null };
+  if (HAS && Android.pickPhotos) Android.pickPhotos(clean(it.area), JSON.stringify(names), !replaceId);
+  else toast('Gallery works only in the Android app');
+}
+window.onImportProgress = function (k, n) { toast('Adding photos… ' + k + ' / ' + n); };
+window.onImported = function (ok, fail, msg) {
+  const g = gal; gal = null;
+  if (ok && g && g.replaceId && HAS) { silentDelete = true; Android.deletePhoto(g.replaceId); }
+  scan(); render();
+  if (ok) toast((g && g.replaceId ? 'Replaced ✓' : 'Added ' + ok + ' photo' + (ok === 1 ? '' : 's') + ' ✓') + (fail ? ' · ' + fail + ' failed' : '') + (msg ? ' · ' + msg : ''));
+  else if (fail) toast('Could not add the photos');
+  else if (msg) toast(msg);
+};
 function addRow(id) { const it = itemById(id); it.rows = rowCount(it) + 1; save(); renderItem(); window.scrollTo(0, document.body.scrollHeight); }
 function removeRow(id) { const it = itemById(id); it.rows = Math.max(1, rowCount(it) - 1); save(); renderItem(); }
 function render() {
@@ -336,7 +370,8 @@ function showHelp() {
     '<li><b>＋ New job</b>: type the job, e.g. <i>O-28/26 Walkway port side</i>.</li>' +
     '<li>Every job has 3 boxes: <b style="color:var(--Before)">BEFORE</b> · <b style="color:var(--Work)">WORK</b> · <b style="color:var(--After)">AFTER</b>.<br>' +
     'Empty box → tap → take the photo.<br>Inside a job: one row = one line of the report. <b>＋ Add row</b> for more photos.</li>' +
-    '<li><b>📄 Report</b>: tick the jobs → Build report → Send. A .docx like the weekly report is made on the phone.</li>' +
+    '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
+    '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
     '<li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
@@ -430,7 +465,8 @@ function photoSheet(id) {
   modal('<h2><span class="pill ' + p.stage + '">' + p.stage.toUpperCase() + '</span> row ' + p.n + '</h2>' +
     (s && s !== 'x' ? '<img class="prev" src="' + s + '">' : '') +
     '<div class="btns"><button class="btn pri" onclick="Android.openPhoto(\'' + id + '\')">Open full size</button>' +
-    (it ? '<button class="btn" onclick="closeModal();shoot(\'' + it.id + '\',\'' + p.stage + '\',' + p.n + ',\'' + id + '\')">📷 Retake</button>' : '') +
+    (it ? '<button class="btn" onclick="closeModal();shoot(\'' + it.id + '\',\'' + p.stage + '\',' + p.n + ',\'' + id + '\')">📷 Retake</button>' +
+      '<button class="btn" onclick="pickGallery(\'' + it.id + '\',\'' + p.stage + '\',\'' + id + '\')">🖼 Replace from gallery</button>' : '') +
     '<button class="btn red" onclick="confirmDel(\'' + id + '\')">Delete photo</button>' +
     '<button class="btn" onclick="closeModal()">Close</button></div>');
 }
@@ -440,7 +476,7 @@ function confirmDel(id) {
 }
 
 /* ---------- report (.docx built on the phone) ---------- */
-let rep = { title: '', scope: 'week', area: 'All', sel: null, busy: false, done: null };
+let rep = { title: '', scope: 'week', area: 'All', sel: null, busy: false, done: null, size: '' };
 function openReport() {
   const w = isoWeek(new Date());
   rep.title = rep.title || ('Weekly Maintenance Report – Week ' + w);
@@ -461,11 +497,16 @@ function renderReport() {
     list.forEach(j => { if (!j.it.archived && (rep.scope === 'all' || j.week)) rep.sel[j.it.id] = true; });
   }
   const n = list.filter(j => rep.sel[j.it.id]).length;
-  let h = '<div class="ibar"><button class="ib" onclick="closeReport()" aria-label="Back">←</button><div><div class="tt">Report</div><div class="al">.docx · Before / Maintenance / After</div></div></div>';
+  let h = '<div class="ibar"><button class="ib" onclick="closeReport()" aria-label="Back">←</button><div><div class="tt">Report</div><div class="al">PDF or Word · Before / Maintenance / After</div></div></div>';
   h += '<div class="sec"><label class="lbl">Title (top of the report, can be empty)</label><input class="inp" id="rt" value="' + esc(rep.title) + '" oninput="rep.title=this.value">' +
     '<label class="lbl">Area</label><div class="seg">' + ['All'].concat(S.areas).map(a => '<button class="' + (rep.area === a ? 'on' : '') + '" data-ra="' + esc(a) + '">' + esc(a) + '</button>').join('') + '</div>' +
     '<label class="lbl">Pre-select</label><div class="seg">' +
-    [['week', 'Shot this week'], ['all', 'All with photos']].map(o => '<button class="' + (rep.scope === o[0] ? 'on' : '') + '" onclick="rep.scope=\'' + o[0] + '\';rep.sel=null;renderReport()">' + o[1] + '</button>').join('') + '</div></div>';
+    [['week', 'Shot this week'], ['all', 'All with photos']].map(o => '<button class="' + (rep.scope === o[0] ? 'on' : '') + '" onclick="rep.scope=\'' + o[0] + '\';rep.sel=null;renderReport()">' + o[1] + '</button>').join('') + '</div>' +
+    '<label class="lbl">File</label><div class="seg">' +
+    [['pdf', 'PDF'], ['docx', 'Word (.docx)']].map(o => '<button class="' + (fmt() === o[0] ? 'on' : '') + '" onclick="S.repFormat=\'' + o[0] + '\';save();renderReport()">' + o[1] + '</button>').join('') + '</div>' +
+    '<label class="lbl">Photo quality in the report (photos on the phone stay full size)</label><div class="seg">' +
+    QUAL.map(o => '<button class="' + (qual() === o[0] ? 'on' : '') + '" onclick="S.repQuality=\'' + o[0] + '\';save();renderReport()">' + o[1] + '</button>').join('') + '</div>' +
+    '<div class="hint" style="margin:6px 0 0">' + estimate(list) + '</div></div>';
   h += '<div class="sec"><div class="sh"><b style="color:var(--ink)">Jobs in the report: ' + n + '</b><span style="flex:1"></span><button class="lnk" onclick="selAll(true)">All</button><button class="lnk" onclick="selAll(false)">None</button></div>';
   let lastArea = null;
   list.forEach(j => {
@@ -476,12 +517,22 @@ function renderReport() {
   });
   if (!list.length) h += '<div class="empty" style="padding:20px">No jobs with photos yet.</div>';
   h += '</div><div style="padding:6px 12px 30px"><div id="rprog" class="hint" style="margin:0 0 10px"></div>' +
-    '<button class="btn pri" style="width:100%" id="rbuild" onclick="buildReport()"' + (n ? '' : ' disabled') + '>📄 Build report (' + n + ' jobs)</button>' +
+    '<button class="btn pri" style="width:100%" id="rbuild" onclick="buildReport()"' + (n ? '' : ' disabled') + '>📄 Build ' + (fmt() === 'pdf' ? 'PDF' : 'Word') + ' report (' + n + ' job' + (n === 1 ? '' : 's') + ')</button>' +
     '<div id="rdone"></div></div>';
   $('reportView').innerHTML = h;
   $('reportView').querySelectorAll('[data-ra]').forEach(b => b.onclick = () => { rep.area = b.dataset.ra; rep.sel = null; renderReport(); });
   $('reportView').querySelectorAll('[data-rj]').forEach(c => c.onchange = () => { rep.sel[c.dataset.rj] = c.checked; renderReport(); });
   if (rep.done) showDone();
+}
+const QUAL = [['small', 'Small · ~60 KB/photo'], ['medium', 'Medium · ~120 KB'], ['high', 'High · ~300 KB']];
+const QKB = { small: 60, medium: 120, high: 300 };
+function fmt() { return S.repFormat || 'pdf'; }
+function qual() { return S.repQuality || 'small'; }
+function estimate(list) {
+  let n = 0; list.forEach(j => { if (rep.sel[j.it.id]) STAGES.forEach(s => { const ps = photosOf(j.it, s); n += new Set(ps.map(p => p.n)).size; }); });
+  if (!n) return '';
+  const kb = n * QKB[qual()];
+  return n + ' photos → about ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
 }
 function selAll(v) { reportJobs().forEach(j => rep.sel[j.it.id] = v); renderReport(); }
 function buildReport() {
@@ -506,7 +557,9 @@ function buildReport() {
     title: rep.title.trim(),
     subtitle: rep.title.trim() ? ('Date: ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear()) : '',
     headers: ['BEFORE', 'MAINTENANCE', 'AFTER'],
-    fileName: clean('Maintenance report W' + isoWeek(d) + ' ' + ds) + '.docx',
+    fileName: clean('Maintenance report W' + isoWeek(d) + ' ' + ds),
+    format: fmt(),
+    quality: qual(),
     jobs: jobs
   };
   if (!HAS || !Android.buildReport) return toast('Reports work only in the Android app');
@@ -517,16 +570,16 @@ function buildReport() {
 window.onReportProgress = function (done, total) {
   const el = $('rprog'); if (el) el.textContent = 'Adding photos… ' + done + ' / ' + total;
 };
-window.onReportDone = function (ok, msg) {
+window.onReportDone = function (ok, msg, size) {
   rep.busy = false;
   if (!ok) { toast('Report failed' + (msg ? ': ' + msg : '')); if ($('rbuild')) $('rbuild').disabled = false; if ($('rprog')) $('rprog').textContent = ''; return; }
-  rep.done = msg; if (view.report) renderReport();
+  rep.done = msg; rep.size = size || ''; if (view.report) renderReport();
   toast('Report ready ✓');
 };
 function showDone() {
   const el = $('rdone'); if (!el) return;
   $('rprog').textContent = '';
-  el.innerHTML = '<div class="okbox"><b>Report ready ✓</b><br><small>Download/Maintenance/' + esc(rep.done) + '</small>' +
+  el.innerHTML = '<div class="okbox"><b>Report ready ✓</b><br><small>Download/Maintenance/' + esc(rep.done) + (rep.size ? ' · ' + esc(rep.size) : '') + '</small>' +
     '<div class="btns"><button class="btn pri" onclick="Android.shareReport()">Send (email, WhatsApp…)</button><button class="btn" onclick="Android.openReport()">Open</button></div></div>';
 }
 

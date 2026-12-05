@@ -10,10 +10,11 @@
   "barColor": "#14202E",
   "lang": "en",
   "author": "coitodragon",
-  "tagline": "Before / work / after photos for ship maintenance jobs and a .docx weekly report, offline.",
+  "tagline": "Before / work / after photos for ship maintenance jobs and a PDF or Word weekly report, offline.",
   "data": [
     "Jobs, areas and notes are kept in the app's storage on this phone.",
     "Photos are saved in Pictures/Maintenance on this phone, one folder per area.",
+    "Photos you pick from the gallery are copied into that folder; the originals are not changed.",
     "Reports are saved in Download/Maintenance. You send them yourself when you choose."
   ],
   "permissions": [
