@@ -217,10 +217,10 @@ public class MainActivity extends EngineActivity {
         }
     }
 
+    /** Default folders only in a completely empty folder: never inside someone else's folder (DCIM, Telegram...). */
     private void ensureDefaults() {
         try {
-            JSONArray a = children(rootId());
-            for (int k = 0; k < a.length(); k++) if (a.getJSONObject(k).getBoolean("dir")) return;
+            if (children(rootId()).length() > 0) return;
             for (String d : DEFAULT_DIRS)
                 DocumentsContract.createDocument(getContentResolver(), doc(rootId()), Document.MIME_TYPE_DIR, d);
         } catch (Exception ignored) { }
@@ -341,6 +341,37 @@ public class MainActivity extends EngineActivity {
             runOnUiThread(() -> {
                 try { startActivity(Intent.createChooser(i, "Отправить")); } catch (Exception e) { toast("Не удалось отправить"); }
             });
+        }
+
+        /** Sends several files at once: [{"id","mime"}]. */
+        @JavascriptInterface
+        public void shareMany(String json) {
+            try {
+                JSONArray a = new JSONArray(json);
+                if (a.length() == 0) return;
+                ArrayList<Uri> uris = new ArrayList<>();
+                String type = null;
+                for (int k = 0; k < a.length(); k++) {
+                    JSONObject o = a.getJSONObject(k);
+                    uris.add(doc(o.getString("id")));
+                    String m = o.optString("mime", "");
+                    if (m.isEmpty()) m = "*/*";
+                    if (type == null) type = m;
+                    else if (!type.equals(m)) type = type.split("/")[0].equals(m.split("/")[0]) ? type.split("/")[0] + "/*" : "*/*";
+                }
+                Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                i.setType(type);
+                i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                ClipData clip = ClipData.newRawUri("", uris.get(0));
+                for (int k = 1; k < uris.size(); k++) clip.addItem(new ClipData.Item(uris.get(k)));
+                i.setClipData(clip);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try { startActivity(Intent.createChooser(i, "Отправить")); } catch (Exception e) { toast("Не удалось отправить"); }
+                });
+            } catch (Exception e) {
+                toast("Не удалось отправить");
+            }
         }
 
         /** Opens the system file picker; picked files are copied (or moved) into target. */

@@ -81,6 +81,22 @@ input{font:inherit;color:var(--ink)}
 #tst{position:fixed;left:12px;right:12px;bottom:16px;z-index:70;background:#1B1A22;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:none;align-items:center;gap:8px;font-size:15px}
 #tst span{flex:1;padding:8px 0}
 #tst button{border:0;background:transparent;color:#B9AEFF;font-weight:700;min-height:40px;padding:0 10px}
+.chk{display:none;width:26px;height:26px;flex:none;border-radius:13px;border:2px solid var(--line);background:#fff;align-items:center;justify-content:center}
+.chk svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.picking .pickable .chk{display:flex}
+.pickable.on{outline:2px solid var(--acc);outline-offset:-2px;background:var(--acc2)}
+.pickable.on .chk{background:var(--acc);border-color:var(--acc)}.pickable.on .chk svg{opacity:1}
+.tile .chk{position:absolute;top:10px;right:10px}.tile{position:relative}
+.picking .col.off{opacity:.45;pointer-events:none}
+.picking #app .add,.picking #app .fab,.picking #app .bar{visibility:hidden}
+#selTop{position:fixed;left:0;right:0;top:0;z-index:40;display:none;align-items:center;gap:8px;padding:12px 12px 10px;background:var(--acc);color:#fff}
+#selTop b{flex:1;font-size:18px}
+#selTop button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:12px;min-height:44px;min-width:44px;padding:0 12px;font-weight:700}
+#selBot{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:8px;padding:10px 12px 14px;background:#fff;box-shadow:0 -4px 16px rgba(40,25,110,.12)}
+#selBot button{flex:1;min-height:56px;border-radius:14px;border:0;background:var(--bg);font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#selBot button.pri{background:var(--acc);color:#fff}
+#selBot button:disabled{opacity:.4}
+.picking #selTop,.picking #selBot{display:flex}
 .big{background:#fff;border-radius:18px;padding:22px;margin:6px 16px 0;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .big .badge{width:64px;height:76px;font-size:15px;border-radius:12px}
 .onb{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:16px}
@@ -93,12 +109,15 @@ input{font:inherit;color:var(--ink)}
 <body>
 <div id="app"></div>
 <div id="tst" role="status"><span></span><button type="button"></button></div>
+<div id="selTop"><button data-a="selx" aria-label="Закончить выбор">✕</button><b id="selN">Выбрано: 0</b><button data-a="selall" id="selAll">Все</button></div>
+<div id="selBot"><button class="pri" data-a="selmove" id="sbMove">Перенести</button><button data-a="selshare" id="sbShare">Отправить</button><button data-a="seldel" id="sbDel">В архив</button></div>
 <script>
 'use strict';
 var A = window.Android || null;
 var S = {root: null, cols: [], loose: [], view: 'board', stack: [], folder: null, sheets: [], scan: null, q: ''};
 var INBOX = 'входящие', ARCHIVE = 'архив';
 var $app = document.getElementById('app');
+var CHK = '<span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>';
 
 /* ---------- helpers ---------- */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
@@ -111,7 +130,7 @@ var IC = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', back: '<path d="M15 5l-7 7 7 7"/>', more: '<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
   open: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
-  del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', next: '<path d="M9 5l7 7-7 7"/>'
+  del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', check: '<path d="M5 12l5 5 9-10"/>', next: '<path d="M9 5l7 7-7 7"/>'
 };
 function ic(n, cls) { return '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
 var TYPES = {pdf: ['#FCE8E6', '#A5281B'], jpg: ['#E3F1E8', '#1E6B3C'], jpeg: ['#E3F1E8', '#1E6B3C'], png: ['#E3F1E8', '#1E6B3C'], heic: ['#E3F1E8', '#1E6B3C'], webp: ['#E3F1E8', '#1E6B3C'], gif: ['#E3F1E8', '#1E6B3C'],
@@ -146,7 +165,8 @@ function start() {
   S.root = J(call('root'), null);
   if (!S.root) { renderOnboarding(); return; }
   reload();
-  checkShares();
+  var r = riskOf(S.root.id);
+  if (r && store('okroot') !== S.root.id) warnRoot(r); else checkShares();
 }
 function loadBoard() {
   var top = list(S.root.id);
@@ -187,8 +207,8 @@ window.onRoot = function (ok) { if (ok) { S.view = 'board'; S.stack = []; start(
 /* ---------- board ---------- */
 function cardHtml(f, parent) {
   var left = f.dir ? '<div class="fold">' + ic('folder') + '</div>' : badge(f.name);
-  return '<button class="card" data-a="item" data-id="' + esc(f.id) + '" data-p="' + esc(parent) + '">' + left +
-    '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="m">' + (f.dir ? 'Папка' : esc(meta(f))) + '</div></div></button>';
+  return '<button class="card pickable" data-a="item" data-id="' + esc(f.id) + '" data-p="' + esc(parent) + '">' + left +
+    '<div class="t"><div class="n">' + esc(f.name) + '</div><div class="m">' + (f.dir ? 'Папка' : esc(meta(f))) + '</div></div>' + CHK + '</button>';
 }
 function colHtml(c, loose) {
   var isIn = !loose && c.name.toLowerCase() === INBOX, isAr = !loose && c.name.toLowerCase() === ARCHIVE;
@@ -220,6 +240,7 @@ function renderBoard() {
   b.scrollLeft = sx;
   b.addEventListener('scroll', dots, {passive: true});
   dots();
+  if (S.sel) paintSel();
 }
 function plural(n, a, b, c) { var m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c; }
 function dots() {
@@ -248,11 +269,12 @@ function renderFolder() {
     '<div class="crumb">' + crumbs + '</div>' +
     '<button class="search" data-a="search" style="border:0;width:auto;text-align:left">' + ic('search') + '<span>Найти во всём Реестре</span></button>' +
     '<div class="scroll"><div class="lbl">ПАПКИ · ' + dirs.length + '</div><div class="grid">' +
-    dirs.map(function (d) { return '<button class="tile" data-a="item" data-id="' + esc(d.id) + '" data-p="' + esc(f.id) + '"><span class="fold">' + ic('folder') + '</span><span class="n">' + esc(d.name) + '</span></button>'; }).join('') +
+    dirs.map(function (d) { return '<button class="tile pickable" data-a="item" data-id="' + esc(d.id) + '" data-p="' + esc(f.id) + '"><span class="fold">' + ic('folder') + '</span><span class="n">' + esc(d.name) + '</span>' + CHK + '</button>'; }).join('') +
     '<button class="tile new" data-a="mkdir" data-id="' + esc(f.id) + '">+ Папка</button></div>' +
-    '<div class="lbl">ФАЙЛЫ · ' + files.length + '</div><div class="list">' +
+    '<div class="lbl">ФАЙЛЫ · ' + files.length + (f.items.length ? ' <span style="font-weight:500;letter-spacing:0">· зажмите, чтобы выбрать несколько</span>' : '') + '</div><div class="list">' +
     (files.length ? files.map(function (x) { return cardHtml(x, f.id); }).join('') : '<div class="empty">Файлов нет</div>') + '</div></div>' +
     '<button class="fab" data-a="add" data-id="' + esc(f.id) + '">+ Файл</button>';
+  if (S.sel) paintSel();
 }
 
 /* ---------- search ---------- */
@@ -300,9 +322,10 @@ function findItem(id, parent) {
 }
 function itemSheet(f, parent) {
   S.cur = {f: f, parent: parent, level: [{id: S.root.id, name: S.root.name}]};
+  var arch = inArchive(parent), delBtn = '<button class="act dan" data-a="idel">' + ic(arch ? 'del' : 'archive') + (arch ? 'Удалить' : 'В архив') + '</button>';
   var acts = f.dir
-    ? '<button class="act" data-a="iopen">' + ic('open') + 'Открыть</button><button class="act" data-a="iren">' + ic('edit') + 'Имя</button><button class="act dan" data-a="idel">' + ic('del') + 'Удалить</button>'
-    : '<button class="act" data-a="iopen">' + ic('open') + 'Открыть</button><button class="act" data-a="iren">' + ic('edit') + 'Имя</button><button class="act" data-a="ishare">' + ic('share') + 'Отправить</button><button class="act dan" data-a="idel">' + ic('del') + 'Удалить</button>';
+    ? '<button class="act" data-a="iopen">' + ic('open') + 'Открыть</button><button class="act" data-a="iren">' + ic('edit') + 'Имя</button>' + delBtn
+    : '<button class="act" data-a="iopen">' + ic('open') + 'Открыть</button><button class="act" data-a="iren">' + ic('edit') + 'Имя</button><button class="act" data-a="ishare">' + ic('share') + 'Отправить</button>' + delBtn;
   sheet('<div style="display:flex;gap:12px;align-items:center">' + (f.dir ? '<div class="fold">' + ic('folder') + '</div>' : badge(f.name)) +
     '<div style="flex:1;min-width:0"><h2>' + esc(f.name) + '</h2><div class="sub">Сейчас: ' + esc(labelOf(parent)) + (f.dir ? '' : ' · ' + esc(meta(f))) + '</div></div></div>' +
     '<div class="acts"' + (f.dir ? ' style="grid-template-columns:repeat(3,minmax(0,1fr))"' : '') + '>' + acts + '</div>' +
@@ -312,14 +335,14 @@ function itemSheet(f, parent) {
 /* The folder picker: used to move an item (S.cur.f) or to choose a target (S.cur.choose callback). */
 function pickerRows() {
   var c = S.cur, lv = c.level[c.level.length - 1], box = document.getElementById('mv'); if (!box) return;
-  var kids = (list(lv.id) || []).filter(function (x) { return x.dir && (!c.f || x.id !== c.f.id); });
+  var kids = (list(lv.id) || []).filter(function (x) { return x.dir && (!c.f || x.id !== c.f.id) && !(c.ex && c.ex[x.id]); });
   if (lv.id === S.root.id) kids = sortDirs(kids);
   var h = '';
   if (c.level.length > 1) {
     h += '<button class="row" data-a="pup">' + ic('back') + '<span class="x">' + esc(c.level.map(function (x) { return x.name; }).join(' › ')) + '</span></button>';
     if (lv.id !== c.parent) h += '<button class="row rec" data-a="pto" data-id="' + esc(lv.id) + '"><span class="x">Сюда: ' + esc(lv.name) + '</span></button>';
   } else {
-    recent().filter(function (r) { return r.id !== c.parent && (!c.f || r.id !== c.f.id); }).slice(0, 2).forEach(function (r) {
+    recent().filter(function (r) { return r.id !== c.parent && (!c.f || r.id !== c.f.id) && !(c.ex && c.ex[r.id]); }).slice(0, 2).forEach(function (r) {
       h += '<button class="row rec" data-a="pto" data-id="' + esc(r.id) + '" data-l="' + esc(r.label) + '">' + ic('folder') + '<span class="x">' + esc(r.label) + '</span><span class="tag">часто</span></button>';
     });
   }
@@ -423,6 +446,7 @@ function colMenu(id) {
   var name = labelOf(id);
   sheet('<h2>' + esc(name) + '</h2><div class="sub">' + items.length + ' ' + plural(items.length, 'объект', 'объекта', 'объектов') + '</div><div class="rows" style="margin-top:12px">' +
     (S.view === 'board' ? '<button class="row" data-a="copen" data-id="' + esc(id) + '">' + ic('open') + '<span class="x">Открыть папку</span></button>' : '') +
+    (items.length ? '<button class="row" data-a="cpick" data-id="' + esc(id) + '">' + ic('check') + '<span class="x">Выбрать файлы</span></button>' : '') +
     '<button class="row" data-a="cnew" data-id="' + esc(id) + '">' + ic('folder') + '<span class="x">Новая папка внутри</span></button>' +
     (isRoot ? '' : '<button class="row" data-a="cren" data-id="' + esc(id) + '">' + ic('edit') + '<span class="x">Переименовать</span></button>' +
       '<button class="row" data-a="cdel" data-id="' + esc(id) + '" style="color:#A5281B">' + ic('del') + '<span class="x">Удалить папку' + (items.length ? ' (сначала очистите)' : '') + '</span></button>') + '</div>');
@@ -489,11 +513,105 @@ window.onSharesSaved = function (ok, bad) {
   toast(bad ? 'Сохранено: ' + ok + ', не удалось: ' + bad : 'Сохранено в «' + S.share.label + '» ✓');
 };
 
+/* ---------- multi-select ---------- */
+var DIRMIME = 'vnd.android.document/directory';
+function pickEls() { return [].filter.call(document.querySelectorAll('.pickable'), function (e) { return S.sel && e.getAttribute('data-p') === S.sel.parent; }); }
+function selStart(parent, first) {
+  S.sel = {parent: parent, ids: {}};
+  if (first) S.sel.ids[first] = 1;
+  document.body.classList.add('picking');
+  if (navigator.vibrate) navigator.vibrate(15);
+  paintSel();
+}
+function selEnd() {
+  if (!S.sel) return false;
+  S.sel = null;
+  document.body.classList.remove('picking');
+  paintSel();
+  return true;
+}
+function selItems() { return S.sel ? Object.keys(S.sel.ids).map(function (id) { return findItem(id); }).filter(Boolean) : []; }
+function paintSel() {
+  var on = S.sel, els = pickEls(), live = {};
+  if (on) { els.forEach(function (e) { live[e.getAttribute('data-id')] = 1; }); Object.keys(on.ids).forEach(function (k) { if (!live[k]) delete on.ids[k]; }); }
+  document.querySelectorAll('.pickable').forEach(function (e) { e.classList.toggle('on', !!(on && e.getAttribute('data-p') === on.parent && on.ids[e.getAttribute('data-id')])); });
+  document.querySelectorAll('.col').forEach(function (c) { c.classList.toggle('off', !!(on && c.getAttribute('data-col') !== on.parent)); });
+  if (!on) return;
+  var n = Object.keys(on.ids).length, its = selItems();
+  document.getElementById('selN').textContent = 'Выбрано: ' + n;
+  document.getElementById('selAll').textContent = n && n === els.length ? 'Снять' : 'Все';
+  document.getElementById('sbMove').disabled = !n;
+  document.getElementById('sbShare').disabled = !n || its.some(function (x) { return x.dir; });
+  var d = document.getElementById('sbDel'); d.disabled = !n; d.textContent = inArchive(on.parent) ? 'Удалить' : 'В архив';
+}
+function bulkMove(items, from, to, label, verb) {
+  if (from === to) { toast('Уже здесь'); return; }
+  var done = [], bad = 0;
+  items.forEach(function (f) {
+    var nid = call('move', f.id, from, to, f.name, f.mime || (f.dir ? DIRMIME : ''));
+    if (nid) done.push({nid: nid, f: f}); else bad++;
+  });
+  if (!verb) addRecent(to, label);
+  selEnd(); S.scan = null; reload();
+  if (!done.length) { toast('Не удалось перенести'); return; }
+  var what = done.length === 1 ? '«' + done[0].f.name + '»' : done.length + ' ' + plural(done.length, 'объект', 'объекта', 'объектов');
+  undoToast((verb || 'Перенесено') + ': ' + what + (verb ? '' : ' → «' + label + '»') + (bad ? '. Не удалось: ' + bad : ''), function () {
+    var back = 0;
+    done.forEach(function (d) { if (call('move', d.nid, to, from, d.f.name, d.f.mime || (d.f.dir ? DIRMIME : ''))) back++; });
+    S.scan = null; reload();
+    toast(back === done.length ? 'Отменено' : 'Вернул ' + back + ' из ' + done.length);
+  });
+}
+
+/* ---------- archive: soft delete ---------- */
+function archiveDir() { return S.cols.filter(function (c) { return c.name.toLowerCase() === ARCHIVE; })[0] || null; }
+function inArchive(parent) {
+  var ar = archiveDir(); if (!ar || !parent) return false;
+  if (parent === ar.id) return true;
+  if (S.view === 'folder' && S.stack.length && S.stack[0].id === ar.id && S.stack.some(function (x) { return x.id === parent; })) return true;
+  var p = (S.scan || []).filter(function (x) { return x.id === parent; })[0];
+  return !!p && (p.path ? p.path.split(' › ')[0] : p.name).toLowerCase() === ARCHIVE;
+}
+function trash(items, from) {
+  if (!items.length) return;
+  if (inArchive(from)) {
+    var t = items.length === 1 ? 'Удалить «' + items[0].name + '» навсегда?' : 'Удалить навсегда: ' + items.length + '?';
+    confirmBox(t, 'Будет удалено с телефона вместе с содержимым папок. Вернуть нельзя.', 'Удалить', function () {
+      var ok = 0;
+      items.forEach(function (f) { if (call('remove', f.id)) ok++; });
+      selEnd(); S.scan = null; reload();
+      toast(ok === items.length ? 'Удалено: ' + ok : 'Удалено ' + ok + ' из ' + items.length);
+    });
+    return;
+  }
+  var ar = archiveDir(), arId = ar ? ar.id : call('mkdir', S.root.id, 'Архив');
+  if (!arId) { toast('Не удалось создать «Архив»'); return; }
+  if (items.some(function (f) { return f.id === arId; })) { toast('Саму папку «Архив» так не удалить'); return; }
+  bulkMove(items, from, arId, 'Архив', 'В архив');
+}
+
+/* ---------- someone else's folder ---------- */
+function riskOf(id) {
+  var m = /^[^:\/]+:(.*)$/.exec(id || ''); if (!m) return '';
+  var p = m[1].toLowerCase().replace(/\/+$/, '');
+  if (p === '') return 'вся память телефона';
+  if (/^android(\/|$)/.test(p)) return 'служебная папка Android';
+  if (/(^|\/)(telegram|whatsapp|viber|vk|instagram|signal)([ _][^\/]*)?(\/|$)/.test(p)) return 'папка другого приложения';
+  if (/^dcim(\/|$)/.test(p) || /^pictures\/screenshots(\/|$)/.test(p)) return 'папка камеры или скриншотов';
+  if (/^(download|downloads|documents|pictures|music|movies|podcasts|ringtones|alarms|notifications|recordings)$/.test(p)) return 'общая папка, в ней файлы разных приложений';
+  return '';
+}
+function warnRoot(why) {
+  sheet('<h2>Это ' + esc(why) + '</h2><div class="sub" style="font-size:15px;margin-top:8px;line-height:1.45">Систему Реестр сломать не может. Но если переносить отсюда файлы, они пропадут в тех приложениях, которые их создали (камера, Telegram и т.п.).<br><br>Лучше отдельная папка: <b>Documents → «Создать папку» → Реестр</b>.</div>' +
+    '<div class="rows" style="margin-top:16px"><button class="row rec" data-a="pick"><span class="x">Выбрать другую папку</span></button><button class="row" data-a="rootok"><span class="x">Всё равно использовать эту</span></button></div>');
+}
+
 /* ---------- actions ---------- */
 function act(a, el) {
   var id = el && el.getAttribute('data-id');
   switch (a) {
-    case 'pick': call('pickRoot'); break;
+    case 'pick': closeAll(); call('pickRoot'); break;
+    case 'rootok': store('okroot', S.root.id); closeSheet(); checkShares(); break;
     case 'x': closeSheet(); break;
     case 'menu':
       sheet('<h2>Меню</h2><div class="rows" style="margin-top:12px"><button class="row" data-a="refresh">Обновить</button>' +
@@ -503,6 +621,11 @@ function act(a, el) {
     case 'search': openSearch(); break;
     case 'hit': openHit(id); break;
     case 'item': {
+      if (S.sel) {
+        if (el.getAttribute('data-p') !== S.sel.parent) return;
+        if (S.sel.ids[id]) delete S.sel.ids[id]; else S.sel.ids[id] = 1;
+        paintSel(); break;
+      }
       var f = findItem(id, el.getAttribute('data-p')); if (!f) return;
       if (f.dir) openFolder(f.id, f.name); else itemSheet(f, el.getAttribute('data-p'));
       break;
@@ -521,14 +644,7 @@ function act(a, el) {
       });
       break;
     }
-    case 'idel': {
-      var df = S.cur.f;
-      confirmBox('Удалить «' + df.name + '»?', df.dir ? 'Папка будет удалена вместе со всем содержимым. Вернуть нельзя.' : 'Файл будет удалён с телефона. Вернуть нельзя.', 'Удалить', function () {
-        if (!call('remove', df.id)) toast('Не удалось удалить'); else toast('Удалено');
-        closeAll(); S.scan = null; reload();
-      });
-      break;
-    }
+    case 'idel': { var dc = S.cur; closeAll(); trash([dc.f], dc.parent); break; }
     case 'pto': pickTo(id, el.getAttribute('data-l')); break;
     case 'pin': S.cur.level.push({id: id, name: el.getAttribute('data-n')}); pickerRows(); break;
     case 'pup': S.cur.level.pop(); pickerRows(); break;
@@ -567,6 +683,30 @@ function act(a, el) {
       });
       break;
     }
+    case 'cpick': {
+      closeAll();
+      if (S.view === 'board') document.querySelectorAll('.col').forEach(function (c) { if (c.getAttribute('data-col') === id) c.scrollIntoView({inline: 'start', block: 'nearest'}); });
+      selStart(id); break;
+    }
+    case 'selx': selEnd(); break;
+    case 'selall': {
+      var els = pickEls(), had = Object.keys(S.sel.ids).length;
+      S.sel.ids = {};
+      if (had !== els.length) els.forEach(function (e) { S.sel.ids[e.getAttribute('data-id')] = 1; });
+      paintSel(); break;
+    }
+    case 'selmove': {
+      var its = selItems(), from = S.sel.parent; if (!its.length) return;
+      var ex = {}; its.forEach(function (x) { ex[x.id] = 1; });
+      S.cur = {f: null, ex: ex, parent: from, level: [{id: S.root.id, name: S.root.name}], choose: function (to, label) { bulkMove(its, from, to, label); }};
+      sheet('<h2>Перенести ' + its.length + ' ' + plural(its.length, 'объект', 'объекта', 'объектов') + ' в…</h2><div class="rows" id="mv"></div>'); pickerRows(); break;
+    }
+    case 'selshare': {
+      var sh = selItems().filter(function (x) { return !x.dir; });
+      if (sh.length) call('shareMany', JSON.stringify(sh.map(function (x) { return {id: x.id, mime: x.mime || ''}; })));
+      break;
+    }
+    case 'seldel': trash(selItems(), S.sel.parent); break;
     case 'sort': sortMode(); break;
     case 'sto': sortTo(id, el.getAttribute('data-l')); break;
     case 'sskip': {
@@ -602,6 +742,7 @@ function goBack() {
 window.handleBack = function () {
   var t = document.getElementById('tst'); if (t.style.display === 'flex') t.style.display = 'none';
   if (closeSheet()) return true;
+  if (selEnd()) return true;
   return goBack();
 };
 window.onResumeApp = function () { if (S.root && !S.sheets.length && !drag) { S.scan = null; reload(); } };
@@ -614,9 +755,14 @@ document.addEventListener('click', function (e) {
   if (el && !el.disabled) act(el.getAttribute('data-a'), el);
 }, true);
 document.addEventListener('touchstart', function (e) {
-  var card = e.target.closest('.board .card'); if (!card || e.touches.length > 1) return;
-  var t = e.touches[0];
-  press = {card: card, x: t.clientX, y: t.clientY, timer: setTimeout(function () { startDrag(card, t.clientX, t.clientY); }, 420)};
+  var card = e.target.closest('.pickable'); if (!card || S.sel || e.touches.length > 1) return;
+  var t = e.touches[0], onBoard = !!card.closest('.board');
+  press = {card: card, x: t.clientX, y: t.clientY};
+  press.timer = setTimeout(function () {
+    if (onBoard) { startDrag(card, t.clientX, t.clientY); return; }
+    if (press) press.selected = true;
+    selStart(card.getAttribute('data-p'), card.getAttribute('data-id'));
+  }, 420);
 }, {passive: true});
 document.addEventListener('touchmove', function (e) {
   var t = e.touches[0];
@@ -652,7 +798,11 @@ function edgeScroll() {
   if (dx && b) { b.style.scrollSnapType = 'none'; b.scrollLeft += dx; moveDrag(drag.x, drag.y); }
 }
 function endTouch() {
-  if (press) { clearTimeout(press.timer); press = null; }
+  if (press) {
+    clearTimeout(press.timer);
+    if (press.selected) { suppress = true; setTimeout(function () { suppress = false; }, 400); }
+    press = null;
+  }
   if (!drag) return;
   var d = drag, over = d.over;
   cancelDrag();
