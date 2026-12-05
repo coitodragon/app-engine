@@ -24,6 +24,7 @@
   .card{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;
     display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
   .card .code{font:700 17px/1 ui-monospace,Consolas,monospace;min-width:110px}
+  .card .code.long{font-size:15px;white-space:normal;max-width:150px;line-height:1.2}
   .card .desc{flex:1;font-size:12px;color:var(--muted);min-width:0}
   .card.alldone{background:var(--okbg)}
   .shot{border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:10px;
@@ -106,6 +107,7 @@ const DEFAULT_LIST = `1. MF-S20 P S ; Aft horizontal roller (double)
 9. MF-S13 ; Deck stand roller
 10. MF-F20 ; Fire wire reel
 11. MF-S18 ; Fire wire reel
+12. "Fwd Horizontal rollers" x3 ; for spring lines, 3 pieces
 13. MF-S23 P S ; Panama stand roller
 14. MF-S24 ; Panama stand roller
 15. MF-S16 ; Storage drum, emergency towing
@@ -132,7 +134,7 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 
-let listText = store.get("mc_list2", DEFAULT_LIST);
+let listText = store.get("mc_list3", DEFAULT_LIST);
 let counts = store.get("mc_counts", {});   // "MF-A02S" -> number of photos saved
 let log = store.get("mc_log", []);
 let fittings = [];                          // [{base, sides:[...], desc}]
@@ -142,27 +144,36 @@ function parseList(t){
   const out = [];
   t.split(/\r?\n/).forEach(line=>{
     const [main, desc=""] = line.split(";");
+    /* job without MF number: 12. "Fwd Horizontal rollers" x3 ; description */
+    const c = main.match(/^\s*(\d+)\s*[.)]?\s+"([^"]+)"\s*(?:[xX\u00d7]\s*(\d+))?/);
+    if(c){ out.push({no:c[1], base:c[2].trim(), sides:[""], need:+(c[3]||1), custom:true, desc:desc.trim()}); return; }
     const m = main.toUpperCase().match(/^\s*(?:(\d+)\s*[.)]?\s+)?(?:MF[-\s]?)?([A-Z])\s*(\d{1,2})\b(.*)$/);
     if(!m) return;
-    out.push({no:m[1]||"", base:"MF-"+m[2]+m[3].padStart(2,"0"), sides:m[4].match(/\b[PSC]\b/g)||[""], desc:desc.trim()});
+    out.push({no:m[1]||"", base:"MF-"+m[2]+m[3].padStart(2,"0"), sides:m[4].match(/\b[PSC]\b/g)||[""], need:1, desc:desc.trim()});
   });
   return out;
 }
 /* "MF-A02P" -> "16. MF-A02 P" (job number from PMS list, side after a space) */
 function fileBase(code){
+  const cf = fittings.find(x=>x.custom && x.base===code);
+  if(cf) return cf.no + ". " + cf.base;
   const side = /[PSC]$/.test(code.slice(4)) ? code.slice(-1) : "";
   const base = side ? code.slice(0,-1) : code;
   const f = fittings.find(x=>x.base===base);
   return (f && f.no ? f.no + ". " : "") + base + (side ? " " + side : "");
 }
 function allNames(){ return fittings.flatMap(f=>f.sides.map(s=>f.base+s)); }
-function nextName(){ return allNames().find(n=>!counts[n]); }
+function needOf(n){ const f = fittings.find(x=>x.custom && x.base===n); return f ? f.need : 1; }
+function isDone(n){ return (counts[n]||0) >= needOf(n); }
+function nextName(){ return allNames().find(n=>!isDone(n)); }
 
 function render(){
   fittings = parseList(listText);
-  const names = allNames(), done = names.filter(n=>counts[n]).length;
-  $("barFill").style.width = names.length ? (100*done/names.length)+"%" : 0;
-  $("prog").textContent = `${done} / ${names.length} photographed`;
+  const names = allNames();
+  const total = names.reduce((a,n)=>a+needOf(n),0);
+  const done = names.reduce((a,n)=>a+Math.min(counts[n]||0, needOf(n)),0);
+  $("barFill").style.width = total ? (100*done/total)+"%" : 0;
+  $("prog").textContent = `${done} / ${total} photographed`;
 
   const nx = nextName(), nb = $("nextBtn");
   if(nx){ nb.disabled=false; nb.innerHTML = `📷 ${esc(fileBase(nx))}<small>tap to take the next photo</small>`; nb.onclick = ()=>shoot(nx); }
@@ -171,13 +182,15 @@ function render(){
   const box = $("cards"); box.innerHTML = "";
   fittings.forEach(f=>{
     const c = document.createElement("div");
-    c.className = "card" + (f.sides.every(s=>counts[f.base+s]) ? " alldone" : "");
-    c.innerHTML = `<div class="code">${f.no ? f.no+". " : ""}${f.base}</div><div class="desc">${esc(f.desc)}</div>`;
+    c.className = "card" + (f.sides.every(s=>isDone(f.base+s)) ? " alldone" : "");
+    c.innerHTML = `<div class="code${f.custom ? " long" : ""}">${f.no ? f.no+". " : ""}${esc(f.base)}</div><div class="desc">${esc(f.desc)}</div>`;
     f.sides.forEach(s=>{
       const n = f.base+s, k = counts[n]||0;
       const b = document.createElement("button");
-      b.className = "shot" + (k ? " done" : "");
-      b.innerHTML = (s || "📷") + (k>1 ? `<span class="cnt">${k}</span>` : "");
+      const need = needOf(n);
+      b.className = "shot" + (k>=need ? " done" : "");
+      b.innerHTML = need>1 ? `📷 ${Math.min(k,need)}/${need}` + (k>need ? `<span class="cnt">${k}</span>` : "")
+                           : (s || "📷") + (k>1 ? `<span class="cnt">${k}</span>` : "");
       b.onclick = ()=>shoot(n);
       c.appendChild(b);
     });
@@ -247,7 +260,7 @@ $("otherBtn").onclick = ()=>{
 $("editBtn").onclick = ()=>{ $("listText").value = listText; $("dlg").showModal(); };
 $("dlgCancel").onclick = ()=>$("dlg").close();
 $("dlgDefault").onclick = ()=>{ $("listText").value = DEFAULT_LIST; };
-$("dlgSave").onclick = ()=>{ listText = $("listText").value; store.set("mc_list2", listText); $("dlg").close(); render(); };
+$("dlgSave").onclick = ()=>{ listText = $("listText").value; store.set("mc_list3", listText); $("dlg").close(); render(); };
 $("resetBtn").onclick = ()=>{
   if(!confirm("Start a new round? Ticks are cleared. Photos already saved stay on the phone.")) return;
   counts = {}; log = []; store.set("mc_counts", counts); store.set("mc_log", log); render();
