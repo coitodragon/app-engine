@@ -649,9 +649,7 @@ function edgeScroll() {
   if (!drag) return;
   drag.raf = 0;
   var b = document.querySelector('.board'), w = window.innerWidth, dx = drag.x < 40 ? -12 : drag.x > w - 40 ? 12 : 0;
-  var col = drag.over && drag.over.querySelector('.cards'), dy = 0;
-  if (dx && b) { b.style.scrollSnapType = 'none'; b.scrollLeft += dx; }
-  if (dx || dy) { moveDrag(drag.x, drag.y); }
+  if (dx && b) { b.style.scrollSnapType = 'none'; b.scrollLeft += dx; moveDrag(drag.x, drag.y); }
 }
 function endTouch() {
   if (press) { clearTimeout(press.timer); press = null; }
