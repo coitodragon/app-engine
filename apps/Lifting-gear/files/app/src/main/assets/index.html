@@ -297,11 +297,11 @@ function homeBody(q) {
   if (q) {
     const list = searchItems(q);
     if (!list.length) return '<p class="empty">Ничего не нашлось по «' + esc(q) + '».</p>';
-    return '<div class="list">' + list.map(it => '<button class="row-item" onclick="go(\'room\',\'' + jsq(it.room || NOWHERE) + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + ' · ' + esc(idLines(it).map(x => x[1]).join(' · ')) + '</span></div>' + badge(it) + '</button>').join('') + '</div>';
+    return '<div class="list">' + list.map(it => '<button class="row-item" onclick="quickFound(\'' + it.id + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + ' · ' + esc(idLines(it).map(x => x[1]).join(' · ')) + '</span></div>' + badge(it) + '</button>').join('') + '</div>';
   }
   let h = '';
   const sk = seeking().filter(inZone);
-  if (sk.length) h += '<div class="seek"><b>Ищу: ' + sk.length + '</b>' + sk.slice(0, 6).map(it => '<div>' + esc(tagOf(it)) + ' ' + esc(ONE[it.s]) + (swlOf(it) ? ' ' + esc(swlOf(it)) : '') + ' — не было в ' + esc(nameOf(it.room)) + '</div>').join('') + (sk.length > 6 ? '<div>и ещё ' + (sk.length - 6) + '…</div>' : '') + '<small>Нашли в другом месте? Откройте помещение, где он лежит → «+ Другое здесь».</small></div>';
+  if (sk.length) h += '<div class="seek"><b>Ищу: ' + sk.length + '</b>' + sk.slice(0, 6).map(it => '<div>' + esc(tagOf(it)) + ' ' + esc(ONE[it.s]) + (swlOf(it) ? ' ' + esc(swlOf(it)) : '') + ' — не было в ' + esc(nameOf(it.room)) + '</div>').join('') + (sk.length > 6 ? '<div>и ещё ' + (sk.length - 6) + '…</div>' : '') + '<small>Нашли в другом месте? Введите номер в поиске и выберите, где он лежит.</small></div>';
   const rs = rooms().map(r => Object.assign(r, { z: r.k === NOWHERE ? '' : zoneOf(r.k, r.items) }));
   const groups = view.zone ? [[view.zone, rs.filter(r => r.z === view.zone || (r.k === NOWHERE && r.items.some(inZone)))]] : [['m', rs.filter(r => r.z === 'm')], ['d', rs.filter(r => r.z === 'd')], ['', rs.filter(r => r.k === NOWHERE)]];
   groups.forEach(([z, list]) => { if (!list.length) return;
@@ -359,9 +359,16 @@ function undo(id) { const it = byId(id), r = S.round[id]; delete S.round[id]; sa
 function leaveRoom() { visit(view.room); save(); go('home'); }
 
 /* выбор помещения для позиций без места */
-function pickRoomFor(id) {
-  const opts = allRoomNames();
-  modal('<h2>Где нашли ' + esc(tagOf(byId(id))) + '?</h2><div class="list">' + opts.map(([k, n]) => '<button class="row-item" onclick="assign(\'' + id + '\',\'' + jsq(k) + '\')">' + esc(n) + '</button>').join('')
+/* поиск на главном: нашёл строп → сразу указать, где он лежит */
+function quickFound(id) {
+  const it = byId(id), k = it.room && it.room !== NOWHERE ? it.room : '';
+  pickRoomFor(id, k);
+}
+function pickRoomFor(id, cur) {
+  const opts = allRoomNames().filter(([k]) => k !== cur);
+  modal('<h2>Где нашли ' + esc(tagOf(byId(id))) + '?</h2>'
+    + (cur ? '<button class="btn ok" onclick="assign(\'' + id + '\',\'' + jsq(cur) + '\')">Там, где числится: ' + esc(nameOf(cur)) + ' ✓</button><div class="cap" style="margin-top:14px">ИЛИ В ДРУГОМ МЕСТЕ</div>' : '')
+    + '<div class="list">' + opts.map(([k, n]) => '<button class="row-item" onclick="assign(\'' + id + '\',\'' + jsq(k) + '\')">' + esc(n) + '</button>').join('')
     + '</div><label for="nr">Новое помещение</label><div class="inl"><input id="nr" placeholder="например, Steering gear room"><button class="btn dark sm" onclick="assignNew(\'' + id + '\')">OK</button></div>');
 }
 function assign(id, k) { closeModal(); markOk(id, k, true); }
