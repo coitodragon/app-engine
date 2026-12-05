@@ -205,6 +205,6 @@
     toast: toast, about: openAbout, closeAbout: closeAbout, checkUpdate: checkUpdate, build: function () { return info.build || 0; },
     info: info, config: C, open: open,
     back: function () { if (aboutOpen) { closeAbout(); return true; } return false; },
-    resume: function () { if (Date.now() - upd.lastCheck > 3600e3) checkUpdate(false); }
+    resume: function () { if (Date.now() - upd.lastCheck > 300e3) checkUpdate(false); }
   };
 })();
