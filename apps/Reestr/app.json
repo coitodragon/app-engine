@@ -1,0 +1,38 @@
+{
+  "name": "Реестр",
+  "workflowName": "Reestr",
+  "rootProject": "Reestr",
+  "package": "com.coito.reestr",
+  "apk": "Reestr.apk",
+  "keyAlias": "reestr",
+  "expectedCert": "fb04360a7dd34c097244fb81a355d7d3e1c34755654aaad298c1b77dce7ccd6c",
+  "versionPrefix": "1.0.",
+  "barColor": "#4B32C3",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "Ваши папки как доска: всё новое во «Входящих», перенос в один жест, ничего не теряется.",
+  "appAttrs": {
+    "allowBackup": "false"
+  },
+  "data": [
+    "Файлы лежат в обычной папке телефона, которую вы выбрали (например, Documents/Реестр). Они видны в приложении «Файлы» и остаются, даже если удалить Реестр.",
+    "Приложение работает только с этой папкой. В памяти приложения хранятся лишь настройки: какая папка выбрана и куда вы переносите чаще всего."
+  ],
+  "permissions": [
+    {
+      "name": "Доступ к выбранной папке",
+      "why": "показывать и переносить файлы только в той папке, которую вы сами выбрали; остальные файлы телефона приложению не видны"
+    },
+    {
+      "name": "Интернет",
+      "why": "проверять и скачивать обновления с GitHub",
+      "github": true
+    },
+    {
+      "name": "Установка приложений",
+      "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения",
+      "github": true
+    }
+  ],
+  "intentFiltersXml": "            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>"
+}
