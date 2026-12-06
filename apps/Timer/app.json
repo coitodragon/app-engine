@@ -1,0 +1,24 @@
+{
+  "name": "Интервальный таймер",
+  "workflowName": "Interval Timer",
+  "rootProject": "IntervalTimer",
+  "package": "com.coito.timer",
+  "apk": "Timer.apk",
+  "keyAlias": "timer",
+  "expectedCert": "b69f596a4faee35535d6a03b32c4f366ff2fb118268853fa958714fabf6cd605",
+  "versionPrefix": "1.",
+  "barColor": "#111111",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "Интервальный таймер для зала: работа, отдых, раунды, голос и звук. Без интернета.",
+  "data": [
+    "Пресеты, история и настройки — в памяти приложения на телефоне.",
+    "Копия — в папке Download/Timer, только если вы сами нажмёте «Сохранить копию»."
+  ],
+  "permissions": [
+    {"perm": "android.permission.VIBRATE", "name": "Вибрация", "why": "вибрировать при смене интервала"},
+    {"name": "Интернет", "why": "проверить и скачать обновление с GitHub", "github": true},
+    {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}
+  ],
+  "queriesXml": "    <queries>\n        <intent><action android:name=\"android.intent.action.TTS_SERVICE\" /></intent>\n    </queries>"
+}
