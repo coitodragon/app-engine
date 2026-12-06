@@ -1,5 +1,5 @@
 {
-  "name": "LNG Лодикатор",
+  "name": "LNG Loadicator",
   "workflowName": "LNG Loadicator",
   "rootProject": "LNGLoadicator",
   "package": "com.coito.lngload",
@@ -8,23 +8,42 @@
   "expectedCert": "e94c47711291dafa4f85692923782e2c41443afbb704df50509514c3bde619e6",
   "versionPrefix": "1.0.",
   "barColor": "#0B2230",
-  "lang": "ru",
+  "lang": "en",
   "author": "coitodragon",
-  "tagline": "Резервный лодикатор CLEAN PLANET: уровень, дифферент и крен → объём и масса груза и балласта по таблицам ShipManager, без интернета.",
-  "appAttrs": {"allowBackup": "false"},
+  "tagline": "Backup loadicator for LNGC CLEAN PLANET: tank volumes, drafts, stability (IS Code 2008) and SF/BM from the ship's ShipManager tables, offline.",
+  "appAttrs": {
+    "allowBackup": "false"
+  },
   "data": [
-    "Уровни, кондиции, план и журнал изменений хранятся в памяти приложения на этом телефоне.",
-    "PDF-отчёты и резервные копии сохраняются в Download/LNG Loadicator только по вашей кнопке.",
-    "Файлы кондиций SM (.LDP) приложение читает только тогда, когда вы сами выбираете их; они никуда не отправляются.",
-    "Таблицы танков взяты из ShipManager судна и лежат внутри приложения. Это резервный расчёт, а не одобренный классом прибор."
+    "Conditions, saved conditions, plan and change log stay in the app's storage on this phone.",
+    "PDF reports, .LDP files and backups are saved to Download/LNG Loadicator only when you tap the button.",
+    "SM condition files (.LDP) are read only when you pick them; nothing is sent anywhere.",
+    "Tank and hull tables come from the ship's ShipManager and are inside the app. This is a backup calculation, not a class-approved loading instrument."
   ],
   "permissions": [
-    {"name": "Выбор файлов", "why": "открыть файлы кондиций SM (.LDP) и резервную копию, которые вы выбираете сами; отдельного разрешения не нужно"},
-    {"name": "Папка Download/LNG Loadicator", "why": "сохранить PDF-отчёт и резервную копию по вашей кнопке; отдельного разрешения не нужно"},
-    {"name": "Интернет", "why": "проверять и скачивать обновления с GitHub", "github": true},
-    {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}
+    {
+      "name": "File picker",
+      "why": "open SM condition files (.LDP) and backups that you choose; no separate permission"
+    },
+    {
+      "name": "Download/LNG Loadicator folder",
+      "why": "save the PDF report, .LDP and backup when you tap the button; no separate permission"
+    },
+    {
+      "name": "Internet",
+      "why": "check for and download updates from GitHub",
+      "github": true
+    },
+    {
+      "name": "Install apps",
+      "why": "install a downloaded update through the Android installer, only after you confirm",
+      "github": true
+    }
   ],
   "repoAssets": [
-    {"from": "app-data/ships.js", "to": "app/src/main/assets/ships.js"}
+    {
+      "from": "app-data/ships.js",
+      "to": "app/src/main/assets/ships.js"
+    }
   ]
 }
