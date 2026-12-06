@@ -58,7 +58,7 @@
 
 <div class="wrap">
   <button id="nextBtn">📷 Next</button>
-  <div class="hint">Photo is saved straight away to <b>Pictures/Moorings</b> with the job number and fitting name, e.g. <b>16. MF-A02 P.jpg</b>. No internet needed.</div>
+  <div class="hint">Photo is saved straight away to <b>Pictures/Moorings</b> with the job number and fitting name, e.g. <b>16. MF-A02 P.jpg</b>, shrunk to about 200 KB. Over 10 MB, new photos go to <b>Moorings part 2</b>. No internet needed.</div>
 
   <div id="cards"></div>
 
@@ -203,11 +203,15 @@ function render(){
 
 /* ---- camera ---- */
 /* Native app: Android.takePhoto(code, fileName) opens the camera and saves to Pictures/Moorings */
-window.onPhotoResult = (code, fname, ok)=>{
+window.onPhotoResult = (code, fname, ok, folder)=>{
   if(!ok){ toast("Photo not saved"); return; }
+  folder = folder || "Moorings";
+  const prevFolder = store.get("mc_folder", "Moorings");
+  store.set("mc_folder", folder);
   counts[code] = (counts[code]||0) + 1; store.set("mc_counts", counts);
   log.push(fname); store.set("mc_log", log);
-  toast("Saved " + fname);
+  if(folder !== prevFolder && folder !== "Moorings") toast("10 MB reached \u2192 now saving to Pictures/" + folder);
+  else toast("Saved " + fname + (folder !== "Moorings" ? " \u00b7 " + folder : ""));
   if(navigator.vibrate) navigator.vibrate(60);
   render();
 };

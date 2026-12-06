@@ -59,6 +59,69 @@ public class MainActivity extends EngineActivity {
     volatile String lastReportMime = DOCX;
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     static final int MAXPX = 1100;
+    /** Each photo is shrunk to about 200 KB; one job (VMA attachment) may hold up to 10 MB. */
+    static final int TARGET = 200 * 1024;
+    static final long JOB_LIMIT = 10L * 1024 * 1024;
+
+    /** Decodes any picture (EXIF rotation applied) and returns a JPEG of at most TARGET bytes (or the smallest tried). */
+    byte[] shrink(Uri src) throws Exception {
+        Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), src), (dec, info, so) -> {
+            int w = info.getSize().getWidth(), h = info.getSize().getHeight(), m = Math.max(w, h);
+            if (m > 1600) { float sc = 1600f / m; dec.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); }
+            dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        int[] qs = {80, 70, 60, 50};
+        for (int step = 0; step < 8; step++) {
+            for (int q : qs) {
+                bo.reset();
+                b.compress(Bitmap.CompressFormat.JPEG, q, bo);
+                if (bo.size() <= TARGET) { b.recycle(); return bo.toByteArray(); }
+            }
+            if (Math.max(b.getWidth(), b.getHeight()) < 500) break;
+            Bitmap s2 = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * 0.8f)), Math.max(1, Math.round(b.getHeight() * 0.8f)), true);
+            if (s2 != b) b.recycle();
+            b = s2;
+        }
+        b.recycle();
+        return bo.toByteArray();
+    }
+
+    /** Rewrites a photo this app owns as a ~200 KB JPEG. Keeps the original if anything fails. */
+    void shrinkInPlace(Uri u) {
+        try {
+            if (fileSize(u) <= TARGET) return;
+            byte[] jpg = shrink(u);
+            if (jpg.length == 0) return;
+            try (OutputStream os = getContentResolver().openOutputStream(u, "wt")) {
+                if (os != null) os.write(jpg);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Photos of one job in Pictures/Maintenance/<area>/ : name -> bytes. */
+    long jobBytes(String area, String base, List<String> namesOut) {
+        long sum = 0;
+        String pre = base + " - ";
+        try (Cursor c = getContentResolver().query(EXT, new String[]{MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME},
+                MediaStore.Images.Media.RELATIVE_PATH + "=?", new String[]{ROOT + area + "/"}, null)) {
+            while (c != null && c.moveToNext()) {
+                String n = c.getString(1);
+                if (n == null || !n.startsWith(pre)) continue;
+                if (namesOut != null) namesOut.add(n);
+                sum += fileSize(ContentUris.withAppendedId(EXT, c.getLong(0)));
+            }
+        } catch (Exception ignored) { }
+        return sum;
+    }
+
+    /** "Job part 3" -> root "Job", part 3; "Job" -> part 1. */
+    static String partRoot(String base) { return base.replaceFirst("\\s+part \\d+$", ""); }
+    static int partNo(String base) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\s+part (\\d+)$").matcher(base);
+        return m.find() ? Integer.parseInt(m.group(1)) : 1;
+    }
+    static String partBase(String root, int k) { return k <= 1 ? root : root + " part " + k; }
 
     @Override
     protected EngineBridge createBridge() { return new Bridge(); }
@@ -143,6 +206,10 @@ public class MainActivity extends EngineActivity {
                 Uri u = Uri.parse(p);
                 ok = res == RESULT_OK && fileSize(u) > 0;
                 if (!ok) deleteQuiet(u);
+                else {
+                    pool.execute(() -> { shrinkInPlace(u); js("window.onPhotoResult&&onPhotoResult(true)"); });
+                    return;
+                }
             }
             js("window.onPhotoResult&&onPhotoResult(" + ok + ")");
         } else if (req == REQ_PICK) {
@@ -181,18 +248,45 @@ public class MainActivity extends EngineActivity {
         }
     }
 
-    /** Copies the chosen pictures into Pictures/Maintenance/<area>/ under the job's names. JPEG is copied as is, other formats are converted. */
+    /** Copies the chosen pictures into Pictures/Maintenance/<area>/ under the job's names, each shrunk to ~200 KB.
+     *  When the job reaches 10 MB the rest go to "<job> part 2" (then part 3…), numbered from the first free row. */
     void importPhotos(String area, String namesJson, List<Uri> uris) {
         int ok = 0, fail = 0, extra = 0;
+        String movedTo = "";
         try {
             JSONArray names = new JSONArray(namesJson);
+            java.util.regex.Pattern nm = java.util.regex.Pattern.compile("^(.*) - (Before|Work|After) (\\d+)\\.jpg$");
+            String base = null, stage = null;
+            if (names.length() > 0) {
+                java.util.regex.Matcher m = nm.matcher(names.getString(0));
+                if (m.find()) { base = m.group(1); stage = m.group(2); }
+            }
+            long used = base == null ? 0 : jobBytes(area, base, null);
+            int nextN = 0;
             for (int k = 0; k < uris.size(); k++) {
                 if (k >= names.length()) { extra++; continue; }
                 Uri src = uris.get(k), dst = null;
                 try {
-                    String type = getContentResolver().getType(src);
+                    byte[] jpg = shrink(src);
+                    if (jpg.length == 0) throw new IllegalStateException("empty");
+                    String name = names.getString(k);
+                    if (base != null && names.length() > 1 && used + jpg.length > JOB_LIMIT) {
+                        // this job is full: continue in the next part that still has room
+                        String root = partRoot(base);
+                        int p = partNo(base);
+                        long u2;
+                        List<String> have;
+                        do { p++; have = new ArrayList<>(); u2 = jobBytes(area, partBase(root, p), have); } while (u2 + jpg.length > JOB_LIMIT);
+                        base = partBase(root, p); used = u2; movedTo = base;
+                        nextN = 1;
+                        for (String h : have) {
+                            java.util.regex.Matcher m = nm.matcher(h);
+                            if (m.find() && m.group(2).equalsIgnoreCase(stage)) nextN = Math.max(nextN, Integer.parseInt(m.group(3)) + 1);
+                        }
+                    }
+                    if (nextN > 0) name = base + " - " + stage + " " + String.format(java.util.Locale.US, "%02d", nextN++) + ".jpg";
                     ContentValues v = new ContentValues();
-                    v.put(MediaStore.Images.Media.DISPLAY_NAME, names.getString(k));
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
                     v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
                     v.put(MediaStore.Images.Media.RELATIVE_PATH, ROOT + area + "/");
                     v.put(MediaStore.Images.Media.DATE_TAKEN, System.currentTimeMillis());
@@ -201,26 +295,12 @@ public class MainActivity extends EngineActivity {
                     if (dst == null) throw new IllegalStateException("insert failed");
                     try (OutputStream os = getContentResolver().openOutputStream(dst)) {
                         if (os == null) throw new IllegalStateException("cannot write");
-                        if ("image/jpeg".equalsIgnoreCase(type) || "image/jpg".equalsIgnoreCase(type)) {
-                            try (InputStream in = getContentResolver().openInputStream(src)) {
-                                if (in == null) throw new IllegalStateException("cannot read");
-                                byte[] buf = new byte[65536];
-                                int r;
-                                while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
-                            }
-                        } else {
-                            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), src), (dec, info, so) -> {
-                                int m = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
-                                dec.setTargetSampleSize(Math.max(1, m / 4000));
-                                dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                            });
-                            b.compress(Bitmap.CompressFormat.JPEG, 92, os);
-                            b.recycle();
-                        }
+                        os.write(jpg);
                     }
                     ContentValues done = new ContentValues();
                     done.put(MediaStore.Images.Media.IS_PENDING, 0);
                     getContentResolver().update(dst, done, null, null);
+                    used += jpg.length;
                     ok++;
                     js("window.onImportProgress&&onImportProgress(" + (k + 1) + "," + uris.size() + ")");
                 } catch (Throwable t) {
@@ -231,7 +311,9 @@ public class MainActivity extends EngineActivity {
         } catch (Throwable t) {
             fail++;
         }
-        js("window.onImported&&onImported(" + ok + "," + fail + ",'" + (extra > 0 ? extra + " not added (too many)" : "") + "')");
+        String msg = (extra > 0 ? extra + " not added (too many)" : "");
+        if (!movedTo.isEmpty()) msg = (msg.isEmpty() ? "" : msg + " · ") + "10 MB reached, rest in \u00ab" + movedTo + "\u00bb";
+        js("window.onImported&&onImported(" + ok + "," + fail + ",'" + jsq(msg) + "')");
     }
 
     /* ---------- report .docx ---------- */
@@ -762,6 +844,9 @@ public class MainActivity extends EngineActivity {
                 js("window.onThumb&&onThumb('" + id.replaceAll("[^0-9]", "") + "','" + data + "')");
             });
         }
+
+        @JavascriptInterface
+        public double jobBytes(String area, String base) { return MainActivity.this.jobBytes(area, base, null); }
 
         @JavascriptInterface
         public void takePhoto(final String area, final String fileName) {

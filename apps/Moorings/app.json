@@ -14,7 +14,7 @@
   "appAttrs": {"allowBackup": "false"},
   "data": [
     "The fittings list and ticks are kept in the app's storage on this phone.",
-    "Photos are saved in Pictures/Moorings on this phone."
+    "Photos are saved in Pictures/Moorings on this phone, each shrunk to about 200 KB. When that folder reaches 10 MB, new photos go to Pictures/Moorings part 2 (then part 3…)."
   ],
   "permissions": [
     {"name": "Camera (through the camera app)", "why": "take fitting photos; the app never accesses the camera directly"},

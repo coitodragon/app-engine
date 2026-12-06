@@ -279,7 +279,7 @@ function renderItem() {
     h += '<div class="rowp"><div class="rn">' + n + (empty && n === rc && n > 1 ? '<button class="rx" onclick="removeRow(\'' + it.id + '\')" aria-label="Remove row">✕</button>' : '') + '</div>' + cells + '</div>';
   }
   h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button></div>';
-  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/</div>';
+  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
   $('itemView').innerHTML = h;
   hookThumbs();
 }
@@ -291,7 +291,8 @@ function gallerySheet(id) {
     '<button class="btn" onclick="closeModal()">Cancel</button></div><p style="color:var(--mute);font-size:13px">You can pick several. They fill the empty boxes of that column from row 1, then new rows are added.</p>');
 }
 function pickGallery(itemId, stage, replaceId) {
-  const it = itemById(itemId); if (!it) return;
+  let it = itemById(itemId); if (!it) return;
+  if (!replaceId) { const t = partOf(it); if (t !== it) { it = t; itemId = t.id; view.item = t.id; render(); } }
   const rc = rowCount(it), names = [];
   const nm = n => it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
   if (replaceId) { const p = photos.find(x => x.id === replaceId); if (!p) return; names.push(nm(p.n)); }
@@ -323,10 +324,33 @@ function render() {
   if (mode === 'item') renderItem(); else if (mode === 'list') renderList(); else renderReport();
 }
 
+/* ---------- 10 MB per job (VMA attachment limit): continue in "<job> part 2" ---------- */
+const JOB_LIMIT = 10 * 1024 * 1024 - 220 * 1024;
+function jobFull(it) { try { return HAS && !!Android.jobBytes && Android.jobBytes(clean(it.area), it.base) > JOB_LIMIT; } catch (e) { return false; } }
+function partOf(it) {
+  if (!jobFull(it)) return it;
+  const root = it.base.replace(/\s+part \d+$/, ''), rootT = it.title.replace(/\s+part \d+$/, '');
+  let k = +((/\s+part (\d+)$/.exec(it.base) || [0, 1])[1]) + 1;
+  for (; k < 100; k++) {
+    const b = root + ' part ' + k;
+    let t = S.items.find(x => clean(x.area) === clean(it.area) && x.base === b);
+    if (!t) { t = { id: 'i' + (S.next++), area: it.area, title: rootT + ' part ' + k, base: b, created: Date.now() }; S.items.push(t); save(); }
+    if (t.archived) { t.archived = false; save(); }
+    if (!jobFull(t)) return t;
+  }
+  return it;
+}
+function jobSizeText(it) { try { if (!HAS || !Android.jobBytes) return ''; return '<br>Job size: ' + (Android.jobBytes(clean(it.area), it.base) / 1048576).toFixed(1) + ' / 10 MB'; } catch (e) { return ''; } }
+function firstFree(it, stage) { const rc = rowCount(it); let n = 1; while (n <= rc && slot(it, stage, n)) n++; return n; }
+
 /* ---------- camera ---------- */
 let replacing = null;
 function shoot(itemId, stage, n, replaceId) {
-  const it = itemById(itemId);
+  let it = itemById(itemId);
+  if (!replaceId) {
+    const t = partOf(it);
+    if (t !== it) { it = t; n = firstFree(t, stage); view.item = t.id; render(); toast('10 MB reached \u2192 continuing in \u00ab' + t.title + '\u00bb'); }
+  }
   if (n > rowCount(it)) { it.rows = n; save(); }
   const name = it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
   replacing = replaceId || null;
@@ -373,7 +397,7 @@ function showHelp() {
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
-    '<li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li></ol>' +
+    '<li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
     '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
 }
