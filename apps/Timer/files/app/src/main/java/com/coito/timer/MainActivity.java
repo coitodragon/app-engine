@@ -8,7 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
-import android.speech.tts.TextToSpeech;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -17,17 +17,16 @@ import android.webkit.WebSettings;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Locale;
 
-/** Interval timer: everything is in index.html. Java adds Russian voice (system TTS), keeps the screen on
- *  while a workout runs, and saves/loads the backup copy (Download/Timer/). */
+/** Interval timer: the page is index.html. Java adds the Russian voice (music is turned down while it speaks),
+ *  keeps the screen on, hands the workout to TimerService when the app leaves the screen (other app, screen off),
+ *  and saves/loads the backup copy (Download/Timer/). */
 public class MainActivity extends EngineActivity {
     static final int REQ_PICK = 4;
     static final String OUT_DIR = "Download/Timer/";
     static final long MAX_PICK = 2L * 1024 * 1024;
 
-    TextToSpeech tts;
-    volatile boolean ttsReady;
+    Voice voice;
 
     @Override
     protected EngineBridge createBridge() { return new Bridge(); }
@@ -39,16 +38,34 @@ public class MainActivity extends EngineActivity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        tts = new TextToSpeech(this, st -> {
-            if (st != TextToSpeech.SUCCESS) return;
-            int r = tts.setLanguage(new Locale("ru", "RU"));
-            ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
-        });
+        voice = new Voice(this);
+    }
+
+    /* The app leaves the screen: the service counts on, with sounds, voice and the floating circle. */
+    @Override
+    protected void onPause() {
+        if (TimerService.inst != null) {
+            if (voice != null) voice.stop();
+            TimerService.takeover();
+            js("window.toBg&&toBg()");
+        }
+        super.onPause();
+    }
+
+    /* Back on screen: the page continues from where the service is. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (TimerService.inst != null || TimerService.lastState != null) {
+            String st = TimerService.giveBack();
+            if (!st.isEmpty()) js("window.fromBg&&fromBg(" + st + ")");
+        }
     }
 
     @Override
     protected void onDestroy() {
-        if (tts != null) { tts.stop(); tts.shutdown(); }
+        if (voice != null) voice.shutdown();
+        if (isFinishing()) TimerService.stop(this);
         super.onDestroy();
     }
 
@@ -109,14 +126,37 @@ public class MainActivity extends EngineActivity {
     class Bridge extends EngineBridge {
         @JavascriptInterface
         public void speak(final String text, final double rate, final double pitch) {
-            if (!ttsReady || tts == null) return;
-            tts.setSpeechRate((float) rate);
-            tts.setPitch((float) pitch);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "t");
+            if (voice != null) voice.speak(text, (float) rate, (float) pitch);
         }
 
         @JavascriptInterface
-        public void stop() { if (tts != null) tts.stop(); }
+        public void stop() { if (voice != null) voice.stop(); }
+
+        /** Plan + state of the running workout (at start and at every change). */
+        @JavascriptInterface
+        public void svcSync(final String json) { ui.post(() -> TimerService.sync(MainActivity.this, json)); }
+
+        @JavascriptInterface
+        public void svcStop() { ui.post(() -> TimerService.stop(MainActivity.this)); }
+
+        @JavascriptInterface
+        public boolean canOverlay() { return Settings.canDrawOverlays(MainActivity.this); }
+
+        @JavascriptInterface
+        public void askOverlay() {
+            ui.post(() -> {
+                try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+                catch (Exception e) { js("window.Engine&&Engine.toast('Откройте Настройки → Приложения → Таймер → Поверх других приложений')"); }
+            });
+        }
+
+        @JavascriptInterface
+        public void askNotify() {
+            ui.post(() -> {
+                if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9);
+            });
+        }
 
         @JavascriptInterface
         public void exit() { ui.post(MainActivity.this::finish); }

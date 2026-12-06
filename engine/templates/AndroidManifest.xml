@@ -23,7 +23,7 @@
             </intent-filter>
 {{INTENT_FILTERS}}
         </activity>
-        <provider
+{{APP_XML}}        <provider
             android:name=".ApkProvider"
             android:authorities="${applicationId}.apkprovider"
             android:exported="false"

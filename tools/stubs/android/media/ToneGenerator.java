@@ -1,0 +1,1 @@
+package android.media; public class ToneGenerator { public static final int TONE_PROP_BEEP=24,TONE_PROP_BEEP2=28,TONE_CDMA_HIGH_L=58,TONE_CDMA_CALL_SIGNAL_ISDN_PING_RING=45; public ToneGenerator(int stream,int vol){} public boolean startTone(int t,int ms){return true;} public void release(){} }

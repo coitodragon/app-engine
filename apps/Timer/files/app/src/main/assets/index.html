@@ -88,6 +88,7 @@ h1{font-size:clamp(28px,8vw,36px);line-height:1.05;margin:0}
     <button class="chip" id="vphase">Голос: фазы</button>
     <button class="chip" id="voice">Голос 3-2-1</button>
     <button class="chip on" id="style">Стиль: хип-хоп</button>
+    <button class="chip" id="bub" style="display:none">Кружок поверх</button>
   </div>
   <div class="ex"><label for="exl">Упражнения по раундам</label><small>По одному на строку. Таймер покажет и назовёт каждое, а в отдыхе предупредит, что дальше.</small><textarea id="exl" placeholder="Отжимания&#10;Приседания&#10;Планка&#10;Берпи"></textarea></div>
   <section class="hist"><h2 class="D">История</h2><div class="hstat" id="hstat"></div><ul id="hlist"></ul><div class="bk"><button class="clr" id="bkSave" type="button">Сохранить копию</button><button class="clr" id="bkLoad" type="button">Загрузить копию</button><button class="clr" id="hclr" type="button">Очистить историю</button></div></section>
@@ -95,6 +96,12 @@ h1{font-size:clamp(28px,8vw,36px);line-height:1.05;margin:0}
   <button class="go D" id="start">СТАРТ</button>
 </main>
 
+<div id="ovl" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center;padding:16px">
+  <div style="background:var(--card);color:var(--ink);border-radius:22px;padding:20px;max-width:528px;width:100%">
+    <h2 class="D" style="margin:0 0 6px;font-size:28px">Кружок поверх приложений</h2>
+    <p style="margin:0 0 14px;color:var(--mut)">Уйдёшь в Spotify или другое приложение — таймер останется маленьким кружком с секундами. Нажмёшь на него — вернёшься сюда. Для этого Android попросит разрешение «Поверх других приложений».</p>
+    <div style="display:flex;gap:10px"><button type="button" id="ovlNo" style="flex:1;min-height:52px;border-radius:14px;background:var(--bg);font-weight:600">Не сейчас</button><button type="button" id="ovlYes" style="flex:1;min-height:52px;border-radius:14px;background:var(--lime);color:#111;font-weight:700">Разрешить</button></div>
+  </div></div>
 <section id="run" aria-live="polite">
   <div class="top">
     <button id="close" aria-label="Закрыть">✕</button>
@@ -135,7 +142,7 @@ let user=store.get('it.presets',[]);
 let hist=store.get('it.hist',[]);
 const exList=()=>String(cfg.ex||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const exFor=r=>{const l=exList();return l.length?l[(r-1)%l.length]:''};
-let opt={snd:true,vib:true,voice:true,phase:true,style:'hype',...store.get('it.opt',{})};
+let opt={snd:true,vib:true,voice:true,phase:true,style:'hype',bubble:true,...store.get('it.opt',{})};
 const fmt=s=>{s=Math.max(0,Math.round(s));const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -163,6 +170,7 @@ function renderSetup(){
   $('tot').textContent=fmt(build().reduce((a,p)=>a+p.d,0));
   for(const k of ['snd','vib','voice','phase'])$(k==='phase'?'vphase':k).classList.toggle('on',!!opt[k]);
   $('style').textContent=opt.style==='hype'?'Стиль: хип-хоп':'Стиль: тренер';
+  $('bub').classList.toggle('on',!!opt.bubble);
   if(document.activeElement!==$('exl'))$('exl').value=cfg.ex||'';
   renderHist();
   store.set('it.cfg',cfg);
@@ -234,12 +242,16 @@ const HYPE={
 };
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const line=k=>opt.style==='hype'?pick(HYPE[k]):PHRASE[k];
-let annT;function announce(t){if(!opt.phase)return;const p=P[i];let k=t;
-  if(t==='work'&&p&&p.r===cfg.rounds&&p.s===cfg.sets&&cfg.rounds*cfg.sets>1)k='last';
-  if(t==='work'&&opt.style==='hype')beat();
-  let txt=line(k);const nx=P[i+1];
-  if(t==='work'&&p){const e=exFor(p.r);if(e)txt=(opt.style==='hype'?txt+' ':'')+e}
+function announceText(k){const p=P[k];if(!p)return '';const t=p.t;let key=t;
+  if(t==='work'&&p.r===cfg.rounds&&p.s===cfg.sets&&cfg.rounds*cfg.sets>1)key='last';
+  let txt=line(key);const nx=P[k+1];
+  if(t==='work'){const e=exFor(p.r);if(e)txt=(opt.style==='hype'?txt+' ':'')+e}
   else if(nx&&nx.t==='work'){const e=exFor(nx.r);if(e)txt+=' Далее: '+e}
+  return txt}
+let SAY=[];
+let annT;function announce(t){if(!opt.phase)return;
+  if(t==='work'&&opt.style==='hype')beat();
+  const txt=SAY[i]||announceText(i);
   clearTimeout(annT);annT=setTimeout(()=>speak(txt),opt.style==='hype'&&t==='work'?650:380)}
 /* boom-bap stinger: kick, kick, snare */
 function noise(at,dur,vol,hp){if(!ac)return;const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);for(let j=0;j<d.length;j++)d[j]=Math.random()*2-1;n.buffer=b;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=hp;const g=ac.createGain(),t=ac.currentTime+at;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(f).connect(g).connect(ac.destination);n.start(t)}
@@ -249,7 +261,7 @@ function beat(){if(!opt.snd||!ac)return;kick(.12);noise(.12,.05,.25,7000);kick(.
 /* ---- engine ---- */
 const NAME={prep:'ПОДГОТОВКА',work:'РАБОТА',rest:'ОТДЫХ',setRest:'ОТДЫХ СЕТА'};
 const BG={prep:'var(--yel)',work:'var(--lime)',rest:'var(--red)',setRest:'var(--blue)'};
-let P=[],i=0,end=0,pausedRem=0,running=false,lastSec=-1,timer,lock;
+let P=[],i=0,end=0,pausedRem=0,running=false,lastSec=-1,timer,lock,bgMode=false;
 const now=()=>performance.now();
 /* resume after crash / accidental close: state saved every second */
 const LIVE_MAX=12*3600e3;
@@ -263,27 +275,50 @@ function renderResume(){const L=getLive(),box=$('resume');if(!L||$('run').classL
 function resumeLive(){const L=getLive();if(!L){renderResume();return}
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   cfg={...L.cfg};renderSetup();P=build();i=Math.max(0,Math.min(L.i,P.length-1));pausedRem=Math.min(L.rem||P[i].d*1000,P[i].d*1000);running=false;lastSec=-1;
-  $('run').className='show';draw(pausedRem);setPP();renderResume()}
+  SAY=P.map((_,k)=>announceText(k));$('run').className='show';draw(pausedRem);setPP();renderResume();svc()}
+/* ---- Android: the workout goes on when the app is not on screen (TimerService) ---- */
+const HASSVC=!!(window.Android&&Android.svcSync);
+function presetName(){const all=[...BUILTIN,...user],pr=all.find(x=>same(x.c,cfg));return pr?pr.n:'Своя тренировка'}
+function svc(){if(!HASSVC)return;const r=$('run');
+  if(!r.classList.contains('show')||r.classList.contains('done')||!P.length){try{Android.svcStop()}catch(e){}return}
+  const rem=running?end-now():pausedRem;
+  try{Android.svcSync(JSON.stringify({P:P.map(p=>[p.t,p.d,p.r,p.s]),L:P.map(p=>(p.t==='work'&&exFor(p.r)?exFor(p.r):NAME[p.t])),S:SAY,
+    i,rem:Math.max(0,Math.round(rem)),running,rounds:cfg.rounds,sets:cfg.sets,title:presetName(),doneSay:line('done'),
+    o:{snd:opt.snd,vib:opt.vib,voice:opt.voice,phase:opt.phase,style:opt.style,bubble:opt.bubble}}))}catch(e){}}
+window.toBg=()=>{if(!$('run').classList.contains('show')||$('run').classList.contains('done'))return;
+  bgMode=true;clearInterval(timer);clearTimeout(annT);try{speechSynthesis.cancel()}catch(e){}saveLive()};
+window.fromBg=st=>{if(!bgMode&&!$('run').classList.contains('show'))return;bgMode=false;if(!st||!P.length)return;
+  i=Math.max(0,Math.min(P.length-1,st.i|0));lastSec=-1;
+  if(st.done){finish(true);return}
+  if(st.running){end=now()+st.rem;running=true;clearInterval(timer);timer=setInterval(tick,50);wake(true);tick()}
+  else{running=false;pausedRem=st.rem;clearInterval(timer);draw(pausedRem);wake(false)}
+  setPP();saveLive()};
+$('bub').addEventListener('click',()=>{opt.bubble=!opt.bubble;store.set('it.opt',opt);renderSetup();
+  if(opt.bubble&&window.Android&&Android.canOverlay&&!Android.canOverlay())Android.askOverlay();svc()});
+if(HASSVC)$('bub').style.display='';
+function firstRunAsk(){if(!HASSVC)return;try{Android.askNotify()}catch(e){}
+  if(opt.bubble&&Android.canOverlay&&!Android.canOverlay()&&!store.get('it.askedOverlay',false)){store.set('it.askedOverlay',true);
+    $('ovl').style.display='flex'}}
 async function wake(on){try{window.Android&&Android.keepScreen&&Android.keepScreen(!!on)}catch(e){}try{if(on&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}}
 function begin(){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  P=build();i=0;end=now()+P[0].d*1000;running=true;lastSec=-1;
+  P=build();SAY=P.map((_,k)=>announceText(k));i=0;end=now()+P[0].d*1000;running=true;lastSec=-1;bgMode=false;
   $('run').className='show';wake(true);
   if(P[0].t==='work')SND.start();
   announce(P[0].t);
-  clearInterval(timer);timer=setInterval(tick,50);tick();saveLive();renderResume();
+  clearInterval(timer);timer=setInterval(tick,50);tick();saveLive();renderResume();svc();firstRunAsk();
 }
 function enter(k,base){
   i=k;if(i>=P.length){finish();return}
   end=base+P[i].d*1000;lastSec=-1;
-  const t=P[i].t;if(t==='work')SND.start();else if(t==='setRest')SND.set();else SND.stop();announce(t);
+  const t=P[i].t;if(t==='work')SND.start();else if(t==='setRest')SND.set();else SND.stop();announce(t);svc();
 }
-function finish(){running=false;clearInterval(timer);clearLive();
+function finish(quiet){running=false;bgMode=false;clearInterval(timer);clearLive();try{HASSVC&&Android.svcStop()}catch(e){}
   {const all=[...BUILTIN,...user],pr=all.find(x=>same(x.c,cfg));hist.push({d:Date.now(),n:pr?pr.n:'Своя тренировка',s:P.reduce((a,x)=>a+x.d,0)});hist=hist.slice(-200);store.set('it.hist',hist);renderHist()}$('run').className='show done';$('run').style.background='';
   $('phase').textContent='ГОТОВО!';$('time').textContent='0:00';$('next').textContent='Отличная работа';
-  $('arc').style.strokeDashoffset=0;$('left').textContent='0:00';setPP();SND.done();if(opt.phase){clearTimeout(annT);annT=setTimeout(()=>speak(line('done')),1300)}wake(false)}
+  $('arc').style.strokeDashoffset=0;$('left').textContent='0:00';setPP();if(!quiet){SND.done();if(opt.phase){clearTimeout(annT);annT=setTimeout(()=>speak(line('done')),1300)}}wake(false)}
 function tick(){
-  if(!running)return;
+  if(!running||bgMode)return;
   let rem=end-now();
   while(rem<=0&&running){const base=end;enter(i+1,base);if(!running)return;rem=end-now()}
   const sec=Math.ceil(rem/1000);
@@ -307,14 +342,14 @@ function setPP(){
   $('ppi').innerHTML=done?'<path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/>':running?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M7 4v16l13-8z"/>';
   $('pp').setAttribute('aria-label',done?'Заново':running?'Пауза':'Продолжить');
 }
-function pause(){if(!running)return;clearTimeout(annT);pausedRem=end-now();running=false;clearInterval(timer);setPP();wake(false);try{speechSynthesis.cancel()}catch(e){}try{window.Android&&Android.stop()}catch(e){}saveLive()}
-function resume(){end=now()+pausedRem;running=true;lastSec=Math.ceil(pausedRem/1000);clearInterval(timer);timer=setInterval(tick,50);setPP();wake(true)}
+function pause(){if(!running)return;clearTimeout(annT);pausedRem=end-now();running=false;clearInterval(timer);setPP();wake(false);try{speechSynthesis.cancel()}catch(e){}try{window.Android&&Android.stop()}catch(e){}saveLive();svc()}
+function resume(){end=now()+pausedRem;running=true;bgMode=false;lastSec=Math.ceil(pausedRem/1000);clearInterval(timer);timer=setInterval(tick,50);setPP();wake(true);svc()}
 function jump(k){
   k=Math.max(0,Math.min(P.length-1,k));i=k;lastSec=-1;
   if(running)end=now()+P[i].d*1000;else{pausedRem=P[i].d*1000;draw(pausedRem)}
   if(running)announce(P[i].t);
   if(running)tick();
-  saveLive();
+  saveLive();svc();
 }
 $('start').addEventListener('click',()=>{begin();setPP()});
 $('pp').addEventListener('click',()=>{
@@ -324,9 +359,9 @@ $('pp').addEventListener('click',()=>{
 $('skip').addEventListener('click',()=>{if($('run').classList.contains('done'))return;if(i>=P.length-1){finish();return}jump(i+1)});
 $('prev').addEventListener('click',()=>{if($('run').classList.contains('done')){$('run').className='show';running=false;jump(P.length-1);setPP();return}
   const el=running?P[i].d*1000-(end-now()):P[i].d*1000-pausedRem;jump(el>2000?i:i-1)});
-$('close').addEventListener('click',()=>{saveLive();running=false;clearTimeout(annT);try{speechSynthesis.cancel()}catch(e){}clearInterval(timer);wake(false);$('run').className='';$('run').style.background='';renderResume()});
+$('close').addEventListener('click',()=>{saveLive();running=false;clearTimeout(annT);try{speechSynthesis.cancel()}catch(e){}clearInterval(timer);wake(false);$('run').className='';$('run').style.background='';renderResume();svc()});
 document.addEventListener('keydown',e=>{if(!$('run').classList.contains('show'))return;if(e.key===' '){e.preventDefault();$('pp').click()}if(e.key==='ArrowRight')$('skip').click();if(e.key==='ArrowLeft')$('prev').click();if(e.key==='Escape')$('close').click()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveLive();else if(running){wake(true);tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveLive();else if(running&&!bgMode){wake(true);tick()}});
 window.addEventListener('pagehide',saveLive);
 $('resGo').addEventListener('click',resumeLive);
 $('resX').addEventListener('click',clearLive);
@@ -354,6 +389,7 @@ $('bkLoad').addEventListener('click',()=>{
   const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=()=>{const f=i.files[0];if(f)f.text().then(applyCopy)};i.click();
 });
 if(window.Engine&&Engine.about){const b=document.createElement('button');b.className='clr';b.type='button';b.textContent='О приложении';b.onclick=()=>Engine.about();document.querySelector('.bk').appendChild(b)}
+$('ovlNo').onclick=()=>{$('ovl').style.display='none'};$('ovlYes').onclick=()=>{$('ovl').style.display='none';if(running)pause();try{Android.askOverlay()}catch(e){}};
 renderSetup();renderResume();
 if(!window.Android&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

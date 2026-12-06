@@ -1,1 +1,2 @@
-package android.view; public interface WindowManager { class LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=128,FLAG_SECURE=8192; } }
+package android.view; public interface WindowManager { void addView(View v, ViewGroup.LayoutParams p); void updateViewLayout(View v, ViewGroup.LayoutParams p); void removeView(View v);
+class LayoutParams extends ViewGroup.LayoutParams { public static final int FLAG_KEEP_SCREEN_ON=128,FLAG_SECURE=8192,FLAG_NOT_FOCUSABLE=8,FLAG_LAYOUT_NO_LIMITS=512,TYPE_APPLICATION_OVERLAY=2038; public int x,y,gravity; public LayoutParams(){super(0,0);} public LayoutParams(int w,int h,int type,int flags,int format){super(w,h);} } }

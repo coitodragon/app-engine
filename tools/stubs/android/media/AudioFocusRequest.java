@@ -1,0 +1,1 @@
+package android.media; public final class AudioFocusRequest { public static class Builder { public Builder(int g){} public Builder setAudioAttributes(AudioAttributes a){return this;} public AudioFocusRequest build(){return null;} } }

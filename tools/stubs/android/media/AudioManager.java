@@ -1,1 +1,1 @@
-package android.media; public class AudioManager { public static final int STREAM_MUSIC=3; }
+package android.media; public class AudioManager { public static final int STREAM_MUSIC=3,STREAM_ALARM=4,AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK=3,AUDIOFOCUS_GAIN_TRANSIENT=2; public int requestAudioFocus(AudioFocusRequest r){return 1;} public int abandonAudioFocusRequest(AudioFocusRequest r){return 1;} }

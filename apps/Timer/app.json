@@ -13,12 +13,19 @@
   "tagline": "Интервальный таймер для зала: работа, отдых, раунды, голос и звук. Без интернета.",
   "data": [
     "Пресеты, история и настройки — в памяти приложения на телефоне.",
+    "Голос — синтезатор речи Android на телефоне; ничего не отправляется в интернет.",
     "Копия — в папке Download/Timer, только если вы сами нажмёте «Сохранить копию»."
   ],
   "permissions": [
     {"perm": "android.permission.VIBRATE", "name": "Вибрация", "why": "вибрировать при смене интервала"},
+    {"perm": "android.permission.POST_NOTIFICATIONS", "name": "Уведомления", "why": "показать идущую тренировку с обратным отсчётом и кнопками «Пауза» и «Стоп»"},
+    {"perm": "android.permission.FOREGROUND_SERVICE", "name": "Работа в фоне", "why": "таймер считает, звучит и говорит, когда вы в другом приложении или экран выключен"},
+    {"perm": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE", "name": "Работа в фоне (Android 14+)", "why": "то же: тренировка идёт, пока приложение не на экране"},
+    {"perm": "android.permission.WAKE_LOCK", "name": "Не засыпать", "why": "телефон не усыпляет таймер при выключенном экране, только пока идёт тренировка"},
+    {"perm": "android.permission.SYSTEM_ALERT_WINDOW", "name": "Поверх других приложений", "why": "маленький кружок с секундами, когда вы в Spotify или другом приложении; включается только с вашего разрешения"},
     {"name": "Интернет", "why": "проверить и скачать обновление с GitHub", "github": true},
     {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}
   ],
+  "appXml": "        <service\n            android:name=\".TimerService\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"specialUse\">\n            <property\n                android:name=\"android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE\"\n                android:value=\"Interval workout timer: keeps counting with sound and voice cues while the user is in another app or the screen is off\" />\n        </service>\n",
   "queriesXml": "    <queries>\n        <intent><action android:name=\"android.intent.action.TTS_SERVICE\" /></intent>\n    </queries>"
 }

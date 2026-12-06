@@ -87,6 +87,7 @@ def project(app_dir):
         'ICON': cfg.get('icon', '@mipmap/ic_launcher'),
         'APP_ATTRS': ''.join('        android:%s="%s"\n' % (k, v) for k, v in cfg.get('appAttrs', {}).items()),
         'INTENT_FILTERS': cfg.get('intentFiltersXml', ''),
+        'APP_XML': cfg.get('appXml', ''),
     })
     files['app/src/play/AndroidManifest.xml'] = T('play.AndroidManifest.xml')
     files['app/src/main/res/values/engine.xml'] = fill(T('engine.xml'), {'BAR_COLOR': cfg['barColor'], 'APK': cfg['apk']})
