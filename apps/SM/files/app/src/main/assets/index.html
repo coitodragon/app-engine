@@ -6,229 +6,176 @@
 <meta name="theme-color" content="#0b2230">
 <title>LNG Лодикатор</title>
 <style>
-/* VOICE: calm cargo-control-room instrument, clinical, no decoration
-   IDEA: a CCR mimic panel — the ship's tanks drawn as gauges that fill as you type
-   PICTURE: side profile of the four membrane tanks (cargo) / IAS-style plan of P&S ballast tanks
-   COLOUR: steel-white ground, deep hull ink #0b2230, LNG cyan #0aa5c8 liquid, orange #ff6a13 for limits
-   TYPE: Barlow + Barlow Semi Condensed tabular readouts; LAYOUT: sticky trim/list rail, tabs, totals bar at bottom */
-:root{color-scheme:light dark;--bg:light-dark(#eef1f2,#0a1318);--card:light-dark(#ffffff,#111d24);--ink:light-dark(#0b2230,#e3edf1);--mut:light-dark(#5b6d78,#8ea3ae);--line:light-dark(#d5dde1,#21323c);--hull:light-dark(#0b2230,#1b3442);--liq:#0aa5c8;--liq2:light-dark(#bfe9f3,#0d4253);--warn:#ff6a13;--ok:light-dark(#0f8a5f,#3ccf94);--in:light-dark(#f6f9fa,#0c171d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* v2: CCR night instrument. Dark by default (bridge / CCR at night), light theme in settings.
+   Hull ink #0b2230, LNG cyan #33c3e6, ballast blue #3d7fd6, limits amber #ffb547, fail red #ff6b6b */
+:root{color-scheme:dark;--bg:#08141b;--card:#0f212b;--card2:#0b1c25;--ink:#e4eef2;--mut:#9ab0bc;--line:#1e3542;--line2:#2a4757;--hull:#0b2230;--liq:#33c3e6;--bal:#3d7fd6;--warn:#ffb547;--bad:#ff7b7b;--ok:#5fd39a;--in:#08141b;--onliq:#06202a}
+:root[data-theme=light]{color-scheme:light;--bg:#eef2f4;--card:#ffffff;--card2:#f4f7f8;--ink:#0b2230;--mut:#4f6470;--line:#d3dde2;--line2:#b9c8cf;--liq:#07738f;--bal:#2f6fc4;--warn:#b25e00;--bad:#c62828;--ok:#137a4f;--in:#f6f9fa;--onliq:#ffffff}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-.num,input.v{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+.n,input.v{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,a,input,select{-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--liq);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.top{background:var(--hull);color:#e4eef2;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:8px;align-items:center}
+.top h1{flex:1 1 0;margin:0;font:600 19px/1.15 "Barlow Semi Condensed",sans-serif}
+.top h1 small{display:block;font:500 13px Barlow,system-ui,sans-serif;color:#a9c0cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;flex:none;border-radius:10px;border:1px solid #24414f;background:#102c3b;color:#e4eef2;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ib:disabled{opacity:.35}
+.ib svg,.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+main{padding:12px 14px;max-width:760px;margin:0 auto}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.card h2,.h2{margin:0 0 6px;font:600 16px/1.2 Barlow,system-ui,sans-serif}
+.lbl{font-size:12px;color:var(--mut)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.tile b{display:block;font:700 22px/1.15 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tile.w{border:2px solid var(--warn);padding:7px 9px}.tile.w .lbl,.tile.w b{color:var(--warn)}
+.tile.x{border:2px solid var(--bad);padding:7px 9px}.tile.x .lbl,.tile.x b{color:var(--bad)}
+.big{font:700 26px/1.1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut)}
+.wn{color:var(--warn)}.bad{color:var(--bad)}.okc{color:var(--ok)}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--ink);padding:0 14px;font:600 15px Barlow,system-ui,sans-serif;cursor:pointer}
+.btn.pri{background:var(--liq);color:var(--onliq);border-color:var(--liq)}
+.btn.sm{min-height:40px;padding:0 10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;min-height:44px;padding:0 10px;font-weight:600;font-size:14px;color:var(--mut);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input.v,select{height:46px;border:1px solid var(--line2);border-radius:10px;background:var(--in);color:var(--ink);font-size:20px;font-weight:600;padding:0 10px;width:100%}
+select{font:600 15px Barlow,system-ui,sans-serif}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px}
+.chips button{flex:none;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line2);background:transparent;color:var(--mut);font-weight:600;font-size:14px;cursor:pointer}
+.chips button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rail{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);margin:-12px -14px 10px;padding:8px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}
+.rail .ax label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.axr{display:flex;gap:6px}
+.raill{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mut)}
+.raill button{border:1px solid var(--line2);background:transparent;border-radius:999px;min-height:36px;padding:0 12px;cursor:pointer;font-size:13px;color:var(--ink)}
+.ct{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
+.gauge{height:80px;border:1.5px solid var(--line2);border-radius:4px;position:relative;overflow:hidden}
+.gauge i{position:absolute;left:0;right:0;bottom:0;background:var(--liq);opacity:.85}
+.gauge u{position:absolute;left:0;right:0;top:1%;border-top:2px solid var(--warn)}
+.ct.hot .gauge i{background:var(--warn)}
+.ct input.v{font-size:22px;font-weight:700;margin-top:2px}
+.ct .r{text-align:right}.ct .r .lbl{white-space:nowrap}.ct .r b{display:block;font:700 20px/1.15 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.was{font-size:12px;color:var(--warn);min-height:0}
+.was button{border:0;background:none;color:var(--liq);padding:4px 0;cursor:pointer;font-size:12px;text-decoration:underline}
+.sumbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;background:var(--hull);color:#e4eef2;border:1px solid #24414f;border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.sumbar .lbl{color:#a9c0cc}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.list button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 74px 84px;gap:8px;align-items:center;min-height:48px;padding:6px 2px;background:none;border:0;color:var(--ink);text-align:left;cursor:pointer;font-size:14px}
+.list button span:nth-child(n+2){text-align:right;font-family:"Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.list button span:nth-child(3){font-weight:600}
+.list .vm{color:var(--liq)}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;flex:1}.bar i{display:block;height:100%;border-radius:5px;background:var(--liq)}
+.bar.w i{background:var(--warn)}.bar.x i{background:var(--bad)}
+.brow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.brow>span:first-child{width:28px;font-size:13px;color:var(--mut)}
+.brow>span:last-child{width:110px;white-space:nowrap;text-align:right;font-weight:600}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl thead th{border-top:0;font-size:12px;color:var(--mut);font-weight:500}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal}
+.tbl tfoot td,.tbl tfoot th{border-top:2px solid var(--line2);font-weight:700;color:var(--liq)}
+.scroll{overflow-x:auto}
+.ptab th,.ptab td{padding:6px 6px}.ptab td:first-child,.ptab th:first-child{position:sticky;left:0;background:var(--card);z-index:1;white-space:nowrap}
+.ptab input{width:70px;height:36px;border:1px solid var(--line2);border-radius:8px;background:var(--in);color:var(--ink);font:600 15px "Barlow Semi Condensed",sans-serif;text-align:right;padding:0 6px}
+.ptab .grp td{background:var(--card2);font-weight:700}
+.cond{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.cond:first-child{border-top:0}
+.cond .s{font-size:13px;color:var(--mut)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card2);border-top:1px solid var(--line);padding:4px 4px calc(6px + env(safe-area-inset-bottom))}
+.nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;background:none;color:var(--mut);font-size:12px;font-weight:600;cursor:pointer}
+.nav button[aria-current=page]{color:var(--liq)}
+.dlg{position:fixed;inset:0;z-index:20;background:rgba(3,10,14,.6);display:flex;align-items:flex-end;justify-content:center}
+.dlg[hidden]{display:none}
+.dlg>div{background:var(--card);color:var(--ink);border-radius:20px 20px 0 0;border-top:1px solid var(--line2);max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:10px 16px calc(18px + env(safe-area-inset-bottom))}
+.dlg .grab{width:40px;height:4px;border-radius:2px;background:var(--line2);margin:0 auto 10px}
+.dlg h2{font:600 19px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.sh .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sh .res div{background:var(--in);border-radius:10px;padding:8px 10px}
+.sh .res b{display:block;font:700 18px "Barlow Semi Condensed",sans-serif}
+.sh input.v{height:56px;font-size:28px;border:2px solid var(--liq)}
+.qk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font-size:16px;text-align:left;cursor:pointer;padding:0 4px}
+.alert{border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.alert.x{border-color:var(--bad);color:var(--bad)}
+svg text{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
 </style>
 </head>
 <body>
-<style>
-.top{background:var(--hull);color:#e8f3f7;padding:calc(8px + env(safe-area-inset-top)) max(4vw,12px) 8px;display:flex;gap:8px;align-items:center}.top h1 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top h1{flex:1 1 0 !important;font:600 19px/1.1 "Barlow Semi Condensed",sans-serif;margin:0;flex:1 1 auto;letter-spacing:.2px}
-.top h1 small{display:block;font:500 13px Barlow,system-ui,sans-serif;opacity:.7}
-.ib{min-width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e8f3f7;padding:0 12px;cursor:pointer;font-weight:600}
-.ib:disabled{opacity:.35}
-.ib:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--liq);outline-offset:2px}
-.rail{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:8px max(4vw,12px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}.ax input.v{width:100%}
-.ax label{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
-.axr{display:flex;gap:6px}
-.axr input{width:100%;flex:1 1 70px}
-.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:0 0 auto}
-.seg button{border:0;background:transparent;padding:0 9px;min-height:46px;cursor:pointer;font-weight:600;font-size:14px;color:var(--mut)}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-input.v,select{height:48px;border:1px solid var(--line);border-radius:10px;background:var(--in);color:var(--ink);font-size:20px;padding:0 10px;font-weight:600}
-select{font:600 16px Barlow,system-ui,sans-serif;height:44px}
-.raill{grid-column:1/-1;display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
-.raill button{border:1px solid var(--line);background:transparent;border-radius:999px;min-height:34px;padding:0 10px;cursor:pointer;font-size:13px}
-.tabs{display:flex;gap:4px;padding:8px max(4vw,12px) 0;overflow-x:auto;scrollbar-width:none}
-.tabs button{flex:none;border:0;background:transparent;min-height:44px;padding:0 14px;border-radius:10px 10px 0 0;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--liq)}
-main{padding:12px max(4vw,12px);max-width:1240px;margin:0 auto}
-.panel{display:none}.panel.on{display:block}
-</style>
 <header class="top">
-  <h1>LNG Лодикатор<small id="shipLbl">загрузка данных…</small></h1>
-  <button class="ib" id="undo" title="Отменить" aria-label="Отменить">↶</button>
-  <button class="ib" id="redo" title="Вернуть" aria-label="Вернуть">↷</button>
+  <h1 id="ttl">LNG Лодикатор<small id="sub">загрузка данных…</small></h1>
+  <button class="ib" id="undo" aria-label="Отменить"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
+  <button class="ib" id="menuBtn" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </header>
-<section class="rail" aria-label="Дифферент и крен">
-  <div class="ax"><label for="trim">Дифферент, м</label>
-    <div class="axr"><input class="v" id="trim" inputmode="decimal" autocomplete="off" placeholder="0.00">
-    <div class="seg" id="trimDir"><button data-v="-1" aria-pressed="true">Корма</button><button data-v="1" aria-pressed="false">Нос</button></div></div></div>
-  <div class="ax"><label for="heel">Крен, °</label>
-    <div class="axr"><input class="v" id="heel" inputmode="decimal" autocomplete="off" placeholder="0.00">
-    <div class="seg" id="heelDir"><button data-v="-1" aria-pressed="false">Лев</button><button data-v="1" aria-pressed="true">Прав</button></div></div></div>
-  <div class="raill"><span id="tlInfo" class="num"></span><button id="draftsBtn" aria-expanded="false">Из осадок</button><button id="zeroTL">Без крена/дифф.</button></div>
-  <div id="drafts" hidden style="grid-column:1/-1">
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
-      <div class="ax"><label for="dF">Нос F</label><input class="v" id="dF" inputmode="decimal"></div>
-      <div class="ax"><label for="dA">Корма A</label><input class="v" id="dA" inputmode="decimal"></div>
-      <div class="ax"><label for="dP">Мидель P</label><input class="v" id="dP" inputmode="decimal"></div>
-      <div class="ax"><label for="dS">Мидель S</label><input class="v" id="dS" inputmode="decimal"></div>
-    </div>
-    <p style="margin:6px 0 0;font-size:13px;color:var(--mut)">Дифферент = F − A на перпендикулярах, крен = atan((S − P)/B), B = <span id="beamLbl"></span> м. Значения переносятся в поля выше.</p>
-  </div>
-</section>
-<nav class="tabs" role="tablist">
-  <button role="tab" data-t="cargo" aria-selected="true">Груз</button>
-  <button role="tab" data-t="ballast" aria-selected="false">Балласт</button>
-  <button role="tab" data-t="other" aria-selected="false">Прочие танки</button>
-  <button role="tab" data-t="plan" aria-selected="false">План (LDP)</button>
-  <button role="tab" data-t="report" aria-selected="false">Отчёт</button>
-  <button role="tab" data-t="log" aria-selected="false">Журнал</button>
-  <button role="tab" data-t="set" aria-selected="false">Настройки</button>
-</nav>
 <main>
-<style>
-.fig{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:12px}
-.fig svg{display:block;width:100%;height:auto}
-.opts{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}
-.opts .ax{flex:1 1 150px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:10px}
-.tk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
-.tk h3{margin:0;font:600 16px/1.2 "Barlow Semi Condensed",sans-serif;display:flex;justify-content:space-between;gap:8px}
-.tk h3 span{color:var(--mut);font-weight:500}
-.tk input.v{font-size:28px;height:56px;width:100%}
-.was{font-size:13px;color:var(--mut);min-height:18px}
-.was button{border:0;background:none;color:var(--liq);padding:0;cursor:pointer;font-size:13px;text-decoration:underline}
-.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px;color:var(--mut)}
-.res b{display:block;color:var(--ink);font:600 16px "Barlow Semi Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.big{font:700 clamp(26px,7vw,34px)/1 "Barlow Semi Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.big small{font-size:15px;color:var(--mut);font-weight:500}
-.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--liq)}
-.hot .bar i{background:var(--warn)}.hot .pct{color:var(--warn)}
-.wn{color:var(--warn);font-size:13px;font-weight:600}
-.tbl{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
-.tbl th,.tbl td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-.tbl th{font-size:13px;color:var(--mut);font-weight:600}
-.tbl td:first-child,.tbl th:first-child{text-align:left;white-space:normal}
-.tbl input.v{width:96px;height:44px;font-size:18px;text-align:right}
-.tbl tfoot td{font-weight:700}
-.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600;cursor:pointer}
-.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.note{font-size:13px;color:var(--mut)}
-.scroll{overflow-x:auto}
-.ptab th,.ptab td{padding:7px 8px}.ptab td:first-child,.ptab th:first-child{position:sticky;left:0;white-space:nowrap;background:var(--card);z-index:1}.ptab input{width:74px;height:38px;border:1px solid var(--line);border-radius:8px;background:var(--in);color:var(--ink);font:600 15px "Barlow Semi Condensed",system-ui,sans-serif;text-align:right;padding:0 6px}.ptab .grp td{background:var(--in);font-weight:700}.ptab .grp td:first-child{background:var(--in)}
-.tl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.trow{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
-.trow .tn{font-weight:600;line-height:1.2}
-.trow input.v{width:100%;text-align:right;height:48px}
-.trow .tr{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
-.trow .tr b{color:var(--ink);font-weight:600}
-.sgi{width:70px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--in);color:var(--ink);font-size:16px;padding:0 6px}
-.trow.tot2{background:var(--in);font-weight:700}
-@media(min-width:760px){.trow{grid-template-columns:minmax(0,1.3fr) 130px minmax(0,2fr)}.trow .tr{grid-column:auto}}
-h2{font:600 22px/1.15 "Barlow Semi Condensed",system-ui,sans-serif;margin:6px 0 10px}
-</style>
+<section class="panel on" id="p-ov" aria-label="Обзор кондиции"></section>
 
-<section class="panel on" id="p-cargo">
-  <div class="fig"><svg id="prof" viewBox="0 0 800 210" role="img" aria-label="Профиль грузовых танков"></svg></div>
-  <div class="opts">
-    <div class="ax"><label for="gC">Уровнемер</label><select id="gC"></select></div>
-    <div class="ax"><label for="dens">Плотность LNG, т/м³</label><input class="v" id="dens" inputmode="decimal" placeholder="0.460"></div>
-    <div class="ax" style="flex:0 0 auto"><button class="btn" id="photoC" hidden>Считать с фото CTMS</button></div>
+<section class="panel" id="p-cargo" aria-label="Груз">
+  <div class="rail" aria-label="Дифферент и крен">
+    <div class="ax"><label for="trim">Дифферент, м</label>
+      <div class="axr"><input class="v" id="trim" inputmode="decimal" autocomplete="off" placeholder="0.00">
+      <div class="seg" id="trimDir"><button data-v="-1" aria-pressed="true">Корма</button><button data-v="1" aria-pressed="false">Нос</button></div></div></div>
+    <div class="ax"><label for="heel">Крен, °</label>
+      <div class="axr"><input class="v" id="heel" inputmode="decimal" autocomplete="off" placeholder="0.0">
+      <div class="seg" id="heelDir"><button data-v="-1" aria-pressed="false">Лев</button><button data-v="1" aria-pressed="true">Прав</button></div></div></div>
+    <div class="raill"><span id="tlInfo" class="n"></span><button id="draftsBtn" aria-expanded="false">Из осадок</button><button id="zeroTL">Ровно</button><button id="calcTL" hidden>Расчётные</button></div>
+    <div id="drafts" hidden style="grid-column:1/-1">
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+        <div class="ax"><label for="dF">Нос F</label><input class="v" id="dF" inputmode="decimal"></div>
+        <div class="ax"><label for="dA">Корма A</label><input class="v" id="dA" inputmode="decimal"></div>
+        <div class="ax"><label for="dP">Мидель P</label><input class="v" id="dP" inputmode="decimal"></div>
+        <div class="ax"><label for="dS">Мидель S</label><input class="v" id="dS" inputmode="decimal"></div>
+      </div>
+      <p class="note" style="margin:6px 0 0">Дифферент = F − A, крен = atan((S − P)/B), B = <span id="beamLbl"></span> м.</p>
+    </div>
   </div>
-  <div class="grid" id="cargoCards"></div>
-  <p class="note">Уровень вводится как на CTMS (raw level от дна танка) в метрах; число больше 100 считается миллиметрами. Поправки на дифферент и крен берутся по измеренному уровню, затем объём — из основной таблицы.</p>
+  <div class="g2" style="margin-bottom:10px">
+    <div><label class="lbl" for="gC">Уровнемер</label><select id="gC"></select></div>
+    <div><label class="lbl" for="dens">Плотность LNG, т/м³</label><input class="v" id="dens" inputmode="decimal" placeholder="0.460"></div>
+  </div>
+  <div id="cargoCards"></div>
+  <p class="note"><span style="display:inline-block;width:14px;border-top:2px solid var(--warn);vertical-align:middle"></span> предел налива 99 %. Уровень — как на CTMS (raw level), м; число больше 100 считается миллиметрами. Поправки на дифферент и крен — по таблицам SM.</p>
+  <button class="btn sm" id="photoC" hidden>Считать с фото CTMS</button>
+  <div class="sumbar" aria-live="polite"><div><div class="lbl" id="cTotL">Итого</div><div class="big" id="cTotV">—</div></div><div class="big" id="cTotM" style="color:var(--liq);font-size:22px">—</div></div>
 </section>
 
-<section class="panel" id="p-ballast">
-  <div class="fig"><svg id="plan" viewBox="0 0 800 190" role="img" aria-label="План балластных танков"></svg></div>
-  <div class="opts">
-    <div class="ax"><label for="gT">Источник уровня</label><select id="gT"></select></div>
-    <div class="ax"><label for="sgB">Плотность балласта</label><input class="v" id="sgB" inputmode="decimal" placeholder="1.025"></div>
-    <div class="ax" style="flex:0 0 auto"><button class="btn" id="photoB" hidden>Считать с фото IAS</button></div>
-  </div>
-  <div class="tl" id="ballTbl"></div>
-  <p class="note">Тип 2 (как в SM): поправка на крен к уровню, затем объём из таблицы «объём по дифференту».</p>
+<section class="panel" id="p-tk" aria-label="Танки">
+  <div class="chips" role="tablist" id="tkChips"></div>
+  <div class="card" id="tkPlanWrap"><svg id="tkPlan" viewBox="0 0 340 150" role="img" aria-label="План балластных танков: цвет показывает заполнение, нажмите на танк"></svg></div>
+  <div class="row" id="tkOpts"></div>
+  <ul class="list" id="tkList"></ul>
+  <button class="btn sm" id="photoB" hidden style="margin-top:8px">Считать с фото IAS</button>
+  <div class="sumbar"><div><div class="lbl" id="tkTotL">Итого</div><div class="big" id="tkTotV">—</div></div><div class="big" id="tkTotM" style="color:var(--liq);font-size:22px">—</div></div>
 </section>
 
-<section class="panel" id="p-other">
-  <div id="otherWrap"></div>
-</section>
-
-<section class="panel" id="p-plan">
-  <h2>План по кондициям SM</h2>
-  <p class="note">Откройте файлы кондиций ShipManager (.LDP), можно несколько сразу. Объёмы и плотности берутся из файла, дифферент — тот, что указан в кондиции для пересчёта замеров (его можно поправить). Уровни считаются по таблицам SM при крене 0.</p>
-  <div class="row">
-    <button class="btn pri" id="ldpBtn">Открыть .LDP</button><input type="file" id="ldpIn" accept=".ldp,.LDP,application/octet-stream" multiple hidden>
-    <select id="planView" style="height:44px"><option value="vol">Объём, м³</option><option value="lvl">Уровень по SM</option><option value="raw">Уровень радара при дифференте</option><option value="pct">% заполнения</option><option value="t">Тонны</option></select>
-    <button class="btn" id="planClear">Очистить</button>
-  </div>
-  <div id="planWrap"></div>
-  <div class="row" id="planBtns" hidden>
-    <button class="btn" id="cpCargoV">Копировать груз, м³ (4 строки)</button>
-    <button class="btn" id="cpBallV">Копировать балласт, м³ (11 строк)</button>
-    <button class="btn" id="cpLvls">Копировать уровни</button>
-    <button class="btn" id="cpAll">Копировать всю таблицу</button>
-    <button class="btn pri" id="planPdf">PDF плана</button>
-  </div>
-  <p class="note" id="planMsg" role="status"></p>
-</section>
-
-<section class="panel" id="p-report">
-  <h2>Отчёт</h2>
-  <div class="opts">
-    <div class="ax"><label for="rName">Название кондиции</label><input class="v" id="rName" style="font-size:16px" placeholder="Arrival / Departure…"></div>
-    <div class="ax"><label for="rPort">Порт</label><input class="v" id="rPort" style="font-size:16px"></div>
-    <div class="ax"><label for="rVoy">Рейс</label><input class="v" id="rVoy" style="font-size:16px"></div>
-    <div class="ax"><label for="rBy">Officer</label><input class="v" id="rBy" style="font-size:16px"></div>
-  </div>
-  <div class="row">
-    <button class="btn pri" id="pdfBtn">Скачать PDF</button>
-    <button class="btn" id="copyPlan">Копировать для Cargo Plan</button>
-    <button class="btn" id="copyTxt">Копировать текстом</button>
-    <span class="note" id="repMsg" role="status"></span>
-  </div>
-  <div id="repView"></div>
-  <h2 style="margin-top:20px">Сохранённые кондиции</h2>
-  <div class="row"><button class="btn pri" id="saveCond">Сохранить текущую</button><button class="btn" id="newCond">Новая (очистить уровни)</button></div>
-  <div id="condList"></div>
-</section>
-
-<section class="panel" id="p-log">
-  <h2>Журнал изменений</h2>
-  <p class="note">Каждое изменение сохраняется: что было, что стало и когда. Нажмите «вернуть», чтобы восстановить прежнее значение.</p>
-  <div id="logList"></div>
-</section>
-
-<section class="panel" id="p-set">
-  <h2>Настройки и данные</h2>
-  <div class="opts">
-    <div class="ax"><label for="shipSel">Судно / набор таблиц</label><select id="shipSel"></select></div>
-  </div>
-  <p class="note" id="shipSrc"></p>
-  <label class="row"><input type="checkbox" id="oRC" style="width:22px;height:22px"> Округлять поправки до 1 мм (как в печатных таблицах и примерах расчёта)</label>
-  <label class="row"><input type="checkbox" id="oRL" style="width:22px;height:22px"> Округлять исправленный уровень до 1 мм перед входом в таблицу</label>
-  <div class="row"><button class="btn pri" id="bkSave">Сохранить копию в файл</button><button class="btn" id="bkLoad">Восстановить из файла</button><input type="file" id="bkIn" accept=".json,application/json" hidden></div>
-  <p class="note">Копия: текущая кондиция, сохранённые кондиции, план и журнал. Сохраняйте перед переустановкой или сменой телефона.</p>
-  <div class="row"><button class="btn" id="expBtn">Копировать копию текстом</button><button class="btn" id="impBtn">Вставить копию текстом</button><button class="btn" id="aboutBtn" hidden>О приложении</button></div>
-  <textarea id="impTxt" hidden style="width:100%;min-height:120px;font:14px monospace;border-radius:10px;border:1px solid var(--line);background:var(--in);color:var(--ink);padding:8px"></textarea>
-  <h2 style="margin-top:18px">Проверка расчёта</h2>
-  <div id="selftest" class="note"></div>
-</section>
+<section class="panel" id="p-rep" aria-label="Отчёт"></section>
+<section class="panel" id="p-plan" aria-label="План по кондициям SM"></section>
+<section class="panel" id="p-log" aria-label="Журнал"></section>
+<section class="panel" id="p-const" aria-label="Константы"></section>
+<section class="panel" id="p-set" aria-label="Настройки"></section>
 </main>
 
-<style>
-.tot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--hull);color:#e8f3f7;padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:0 -6px 20px rgba(0,0,0,.18)}
-.tot div{font-size:12px;opacity:.95}
-.tot b{display:block;font:700 clamp(18px,5vw,24px)/1.1 "Barlow Semi Condensed",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.dlg{position:fixed;inset:0;z-index:20;background:rgba(5,15,20,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
-.dlg[hidden]{display:none}
-.dlg>div{background:var(--card);color:var(--ink);border-radius:16px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.on{opacity:1}
-</style>
-<footer class="tot" aria-live="polite">
-  <div>Груз, м³<b id="tV">—</b></div>
-  <div>Груз, т<b id="tM">—</b></div>
-  <div>Балласт, т<b id="tB">—</b></div>
-</footer>
-<div class="dlg" id="dlg" hidden><div id="dlgBody"></div></div>
+<nav class="nav" aria-label="Разделы">
+  <button data-t="ov" aria-current="page"><svg viewBox="0 0 24 24"><path d="M2 16h20l-2 4H5z"/><path d="M6 16V9h12v7"/></svg>Обзор</button>
+  <button data-t="cargo"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 13h16"/></svg>Груз</button>
+  <button data-t="tk"><svg viewBox="0 0 24 24"><path d="M3 12c3-6 15-6 18 0-3 6-15 6-18 0z"/><path d="M12 7v10"/></svg>Танки</button>
+  <button data-t="rep"><svg viewBox="0 0 24 24"><path d="M8 4h8l4 4v12H4V4h4"/><path d="M8 12h8M8 16h5"/></svg>Отчёт</button>
+  <button data-t="plan"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/></svg>План</button>
+</nav>
+<div class="dlg" id="dlg" hidden><div id="dlgBody" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="fileIn" accept="image/*" capture="environment" hidden>
-
+<input type="file" id="ldpIn" accept=".ldp,.LDP,application/octet-stream" multiple hidden>
+<input type="file" id="bkIn" accept=".json,application/json" hidden>
 <script src="ships.js"></script>
 <script>
 // Tank calculation engine — mirrors ShipManager-88 / calibration-table method.
@@ -320,15 +267,169 @@ ENG.otherLevelFor = function (t, gauge, V, trim, heel, opt) {
 
 </script>
 <script>
+// STAB: loading condition, floating position, intact stability (IS Code 2008) and longitudinal
+// strength — port of the ShipManager-88 method (verified against SM printouts Cond 1 / 39 / 85).
+const STAB = (() => {
+  function seg(xs, x) {
+    const n = xs.length;
+    if (x <= xs[0]) return [0, 0];
+    if (x >= xs[n - 1]) return [n - 2, 1];
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+    const d = xs[lo + 1] - xs[lo];
+    return [lo, d ? (x - xs[lo]) / d : 0];
+  }
+  const ip = (xs, ys, x) => { const [i, t] = seg(xs, x); return ys[i] + t * (ys[i + 1] - ys[i]); };
+  // first-match search used by SM-style volume tables (non-decreasing, may repeat)
+  function ipv(xs, ys, x) {
+    if (x <= xs[0]) return ys[0];
+    for (let i = 1; i < xs.length; i++) if (x <= xs[i]) {
+      const d = xs[i] - xs[i - 1]; return d ? ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / d : ys[i];
+    }
+    return ys[ys.length - 1];
+  }
+  function spline(xs, ys) {
+    const n = xs.length, h = [], al = Array(n).fill(0), l = Array(n).fill(0), mu = Array(n).fill(0), z = Array(n).fill(0);
+    for (let i = 0; i < n - 1; i++) h.push(xs[i + 1] - xs[i]);
+    for (let i = 1; i < n - 1; i++) al[i] = 3 / h[i] * (ys[i + 1] - ys[i]) - 3 / h[i - 1] * (ys[i] - ys[i - 1]);
+    l[0] = 1;
+    for (let i = 1; i < n - 1; i++) { l[i] = 2 * (xs[i + 1] - xs[i - 1]) - h[i - 1] * mu[i - 1]; mu[i] = h[i] / l[i]; z[i] = (al[i] - h[i - 1] * z[i - 1]) / l[i]; }
+    const c = Array(n).fill(0), b = [], d = [];
+    for (let j = n - 2; j >= 0; j--) {
+      c[j] = z[j] - mu[j] * c[j + 1];
+      b[j] = (ys[j + 1] - ys[j]) / h[j] - h[j] * (c[j + 1] + 2 * c[j]) / 3;
+      d[j] = (c[j + 1] - c[j]) / (3 * h[j]);
+    }
+    return x => { let j = 0; while (j < n - 2 && x > xs[j + 1]) j++; const dx = x - xs[j]; return ys[j] + b[j] * dx + c[j] * dx * dx + d[j] * dx * dx * dx; };
+  }
+
+  function make(S) {
+    const MID = S.mid, LBP = S.lbp, H = S.hydro, FX = S.frames.x, FN = S.frames.no, NF = FX.length;
+    const props = (k, V) => {
+      const t = S.tanks[k];
+      return { lcg: ipv(t.v, t.l, V), tcg: ipv(t.v, t.t, V), vcg: ipv(t.v, t.k, V), inertia: ipv(t.v, t.i, V), snd: ipv(t.v, t.s, V) };
+    };
+    const volFromSnd = (k, s) => { const t = S.tanks[k]; return s <= 0 ? 0 : ip(t.s, t.v, s); };
+    function hrow(b, D) {
+      const xs = H.D[b];
+      const [i, t] = seg(xs, D), f = a => a[b][i] + t * (a[b][i + 1] - a[b][i]);
+      return { d: H.d[i] + t * (H.d[i + 1] - H.d[i]), tpc: f(H.tpc), mtc: f(H.mtc), lcb: f(H.lcb), lcf: f(H.lcf), kmt: f(H.kmt) };
+    }
+    function floatPos(W, lcg, rho) {
+      const De = W * 1.025 / rho, rows = H.trims.map((_, b) => hrow(b, De)), fv = rows.map(r => r.lcb - lcg);
+      let i0 = -1, a = 0;
+      for (let i = 1; i < rows.length; i++) if ((fv[i - 1] <= 0 && fv[i] >= 0) || (fv[i - 1] >= 0 && fv[i] <= 0)) { i0 = i; break; }
+      if (i0 < 0) i0 = Math.abs(fv[0]) < Math.abs(fv[fv.length - 1]) ? 1 : rows.length - 1;
+      a = fv[i0 - 1] !== fv[i0] ? fv[i0 - 1] / (fv[i0 - 1] - fv[i0]) : 0;
+      const t = H.trims[i0 - 1] + a * (H.trims[i0] - H.trims[i0 - 1]);
+      const r = {}; for (const k of ['d', 'tpc', 'mtc', 'lcb', 'lcf', 'kmt']) r[k] = rows[i0 - 1][k] + a * (rows[i0][k] - rows[i0 - 1][k]);
+      const eq = hrow(H.trims.indexOf(0), De).d;
+      const out = t < H.trims[0] || t > H.trims[H.trims.length - 1];
+      return { trim: t, mean: r.d, fwd: r.d + t / 2, aft: r.d - t / 2, eq, kmt: r.kmt, tpc: r.tpc, mtc: r.mtc, lcb: r.lcb, lcf: r.lcf, out };
+    }
+    // c = {vol:[48], sg:[48], consts:[{n,w,lcg,vcg,tcg,ae,fe}], rho}
+    function condition(c) {
+      const items = [];
+      for (let k = 0; k < S.tanks.length; k++) {
+        const tk = S.tanks[k], V = c.vol[k] || 0, sg = c.sg[k] || 0, w = V * sg, p = props(k, V);
+        let mode = tk.fsm, fs;
+        if (V <= 0) { fs = 0; mode = 'A'; }
+        else if (mode === 'M') fs = tk.imax * sg;
+        else if (mode === 'Z') fs = 0;
+        else fs = V >= tk.cap - 1e-6 ? 0 : p.inertia * sg;
+        items.push({ k, n: tk.n, vol: V, sg, w, lcg: p.lcg, vcg: p.vcg, tcg: p.tcg, fsm: fs, mode, pct: tk.cap ? 100 * V / tk.cap : 0, ae: tk.ae, fe: tk.fe });
+      }
+      for (const q of c.consts) if (q.w) items.push({ k: q.n, n: q.n, w: q.w, lcg: q.lcg, vcg: q.vcg, tcg: q.tcg || 0, fsm: 0, mode: '', ae: q.ae, fe: q.fe });
+      const dwt = items.reduce((a, i) => a + i.w, 0), L = S.light;
+      const W = dwt + L.w;
+      const sum = f => items.reduce((a, i) => a + i.w * i[f], 0);
+      const lcg = (sum('lcg') + L.w * L.lcg) / W, tcg = sum('tcg') / W, vm = sum('vcg') + L.w * L.vcg;
+      const fsm = items.reduce((a, i) => a + i.fsm, 0), kg = vm / W, ggo = fsm / W;
+      const fp = floatPos(W, lcg, c.rho || 1.025);
+      const gm = fp.kmt - kg, gom = gm - ggo;
+      const heel = gom > 0 ? Math.atan(tcg / gom) * 180 / Math.PI : NaN;
+      return Object.assign({ items, dwt, disp: W, lcg, tcg, kg, vm, fsm, ggo, gm, gom, heel, rho: c.rho || 1.025 }, fp);
+    }
+    function knAt(D, trim) {
+      const K = S.kn, t = Math.min(Math.max(trim, K.trims[0]), K.trims[K.trims.length - 1]);
+      const i = Math.min(Math.floor(t - K.trims[0]), K.trims.length - 2), f = t - K.trims[0] - i;
+      const blk = b => { const [j, u] = seg(K.disp[b], D); return K.v[b][j].map((x, a) => x + u * (K.v[b][j + 1][a] - x)); };
+      const A = blk(i), B = blk(i + 1); return A.map((x, a) => x + f * (B[a] - x));
+    }
+    function floodAt(D, trim) {
+      const F = S.flood, t = Math.min(Math.max(trim, F.trims[0]), F.trims[F.trims.length - 1]);
+      const i = Math.min(Math.floor(t - F.trims[0]), F.trims.length - 2), f = t - F.trims[0] - i;
+      const col = c => ip(F.disp, F.v.map(r => r[c]), D);
+      const a = col(i), b = col(i + 1); return a + f * (b - a);
+    }
+    function stability(r) {
+      const rad = Math.PI / 180, kn = knAt(r.disp, r.trim), KGc = r.kg + r.ggo, at = Math.abs(r.tcg);
+      const ang = [0].concat(S.kn.ang), gz = [-at].concat(kn.map((k, a) => k - KGc * Math.sin(S.kn.ang[a] * rad) - at * Math.cos(S.kn.ang[a] * rad)));
+      const f = spline(ang, gz), af = floodAt(r.disp, r.trim);
+      let amax = 0, gmax = -1e9;
+      for (let a = 0; a <= 60; a += 0.5) { const g = f(a); if (g > gmax) { gmax = g; amax = a; } }
+      const a30 = 30 / 8 * (f(0) + 3 * f(10) + 3 * f(20) + f(30)) * rad;
+      const lim = Math.min(40, af), hh = lim / 4;
+      const a40 = hh / 3 * (f(0) + 4 * f(hh) + 2 * f(2 * hh) + 4 * f(3 * hh) + f(4 * hh)) * rad;
+      const crit = [
+        { n: 'Начальная GoM', v: r.gom, req: 0.15, u: 'м' },
+        { n: 'Угол max GZ', v: amax, req: 25, u: '°' },
+        { n: 'GZ при 30°', v: f(30), req: 0.20, u: 'м' },
+        { n: 'Площадь 0–30°', v: a30, req: 0.055, u: 'м·рад' },
+        { n: lim < 40 ? 'Площадь 0–θf' : 'Площадь 0–40°', v: a40, req: 0.090, u: 'м·рад' },
+        { n: lim < 40 ? 'Площадь 30–θf' : 'Площадь 30–40°', v: a40 - a30, req: 0.030, u: 'м·рад' },
+      ];
+      crit.forEach(c => { c.ok = c.v >= c.req; });
+      const curve = []; for (let a = 0; a <= 60; a += 2.5) curve.push([a, f(a)]);
+      return { kn, ang, gz, flood: af, gzmax: gmax, angmax: amax, crit, ok: crit.every(c => c.ok), curve };
+    }
+    // ---- strength ----
+    const frX = fr => ip(FN, FX, fr);
+    function cumTrap(w, lcg, a, b, out) {
+      const L = b - a;
+      if (L <= 0) { for (let j = 0; j < NF; j++) if (FX[j] >= a) out[j] += w; return; }
+      let e = (lcg - a) / L; e = Math.min(Math.max(e, 1 / 3), 2 / 3);
+      const Sx = 2 * w / L, q0 = (2 - 3 * e) * Sx, q1 = (3 * e - 1) * Sx;
+      for (let j = 0; j < NF; j++) { const u = Math.min(Math.max(FX[j] - a, 0), L); out[j] += q0 * u + (q1 - q0) * u * u / (2 * L); }
+    }
+    function sectArea(j, T) {
+      if (T <= 0) return 0; const B = S.bj, [i, t] = seg(B.h, T);
+      return B.a[i][j] + t * (B.a[i + 1][j] - B.a[i][j]);
+    }
+    function strength(r) {
+      const L = S.light, wc = L.cum.map(v => v * L.w / L.cum[NF - 1]);
+      for (const it of r.items) if (it.w) cumTrap(it.w, it.lcg + MID, it.ae, it.fe, wc);
+      const A = FX.map((x, j) => sectArea(j, r.mean + r.trim * (x - MID) / LBP));
+      const bc = [0]; for (let j = 0; j < NF - 1; j++) bc.push(bc[j] + (A[j] + A[j + 1]) / 2 * (FX[j + 1] - FX[j]) * r.rho);
+      const k = r.disp / bc[NF - 1];
+      let sf = wc.map((w, j) => w - bc[j] * k);
+      let bm = [0]; for (let j = 0; j < NF - 1; j++) bm.push(bm[j] + (sf[j] + sf[j + 1]) / 2 * (FX[j + 1] - FX[j]));
+      const x0 = FX[0], Lt = FX[NF - 1] - x0, E = bm[NF - 1];
+      bm = bm.map((b, j) => b - E * (FX[j] - x0) / Lt); sf = sf.map(s => s - E / Lt);
+      const al = S.allow, rows = al.show.map(fr => {
+        const x = frX(fr), i = al.fr.indexOf(fr), s = ip(FX, sf, x), b = ip(FX, bm, x), A_ = al.sf[i], B_ = al.bm[i];
+        const p = (v, pos, neg) => Math.abs(v) / (v >= 0 ? pos : neg) * 100;
+        return { fr, x, sf: s, bm: b, sea: [p(s, A_[0], A_[1]), p(b, B_[0], B_[1])], port: [p(s, A_[2], A_[3]), p(b, B_[2], B_[3])], allow: { sf: A_, bm: B_ } };
+      });
+      const mx = (m, c) => rows.reduce((a, q) => q[m][c] > a.v ? { v: q[m][c], fr: q.fr } : a, { v: 0, fr: null });
+      return { x: FX, sf, bm, rows, sea: { sf: mx('sea', 0), bm: mx('sea', 1) }, port: { sf: mx('port', 0), bm: mx('port', 1) } };
+    }
+    return { S, props, volFromSnd, condition, stability, strength, floatPos, knAt };
+  }
+  return { make };
+})();
+</script>
+<script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('lngl.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('lngl.'+k,JSON.stringify(v))}catch(e){}}};
 const f=(x,d)=>x==null||!isFinite(x)?'—':x.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
-const fe=(x,d)=>x==null||!isFinite(x)?'':x.toFixed(d);
 const num=s=>{if(s==null)return null;s=String(s).trim().replace(',','.').replace(/\s/g,'');if(s===''||s==='-'||s==='.')return null;const v=Number(s);return isFinite(v)?v:null};
-let SHIPS=[],ship=null,tab='cargo';
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1800)}
+const sgn=(x,d)=>{const z=Math.abs(x)<0.5*10**-d;return(z?'':x>0?'+':'−')+f(z?0:Math.abs(x),d)};
+let SHIPS=[],ship=null,E=null,tab='ov',prevTab='ov',tkGrp='ballast',CUR=null;
+const LIMIT=99; // % fill limit, cargo and ballast (user decision 06.12.2026)
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000)}
 
 // ---------- data unpack ----------
 function ugrid(g){return{cols:g.cols,h:g.h.map(x=>x/1000),v:g.v.map(r=>r.map(y=>y/g.s))}}
@@ -339,180 +440,278 @@ function unpack(p){
   return p}
 
 // ---------- state + history ----------
-const blank=()=>({trim:null,trimDir:-1,heel:null,heelDir:1,gC:null,gT:null,dens:0.46,sgB:1.025,cargo:{},tanks:{},sg:{},drafts:{},name:'',port:'',voy:'',by:''});
-let st=LS.get('state',null), opts=LS.get('opts',{roundCorr:true,roundLevel:false});
-let hist=LS.get('hist',[]), hp=LS.get('hp',hist.length); // hp: number of applied entries
-const lastVal={}; // previous committed values per key for "было"
+const blank=()=>({trim:null,trimDir:-1,heel:null,heelDir:1,gC:null,gT:null,dens:0.46,sgB:1.025,cargo:{},tanks:{},sg:{},vol:{},drafts:{},name:'',port:'',voy:'',by:'',cgrp:0,cw:{},rho:1.025,smode:'sea'});
+let st=LS.get('state',null), opts=LS.get('opts',{roundCorr:true,roundLevel:false,theme:'dark'});
+let hist=LS.get('hist',[]), hp=LS.get('hp',hist.length);
 function get(k){const p=k.split('|');let o=st;for(const x of p){if(o==null)return null;o=o[x]}return o??null}
 function put(k,v){const p=k.split('|');let o=st;for(let i=0;i<p.length-1;i++){o[p[i]]??={};o=o[p[i]]}if(v==null)delete o[p.at(-1)];else o[p.at(-1)]=v}
-function commit(k,v,label){
-  const old=get(k); if(old===v||(old==null&&v==null))return;
-  hist=hist.slice(0,hp); hist.push({k,o:old,n:v,t:Date.now(),l:label||k,s:st.ship}); if(hist.length>800)hist=hist.slice(-800); hp=hist.length;
-  put(k,v); save(); recalc();
+function commit(k,v,label){commitMany([[k,v]],label)}
+function commitMany(list,label){
+  const ch=list.map(([k,v])=>[k,get(k),v]).filter(([k,o,n])=>!(o===n||(o==null&&n==null)));if(!ch.length)return;
+  hist=hist.slice(0,hp);
+  hist.push(ch.length===1?{k:ch[0][0],o:ch[0][1],n:ch[0][2],t:Date.now(),l:label||ch[0][0],s:st.ship}:{m:ch,t:Date.now(),l:label,s:st.ship});
+  if(hist.length>800)hist=hist.slice(-800);hp=hist.length;
+  ch.forEach(([k,o,n])=>put(k,n));save();recalc();
 }
-function undo(){if(hp<=0)return;const h=hist[--hp];put(h.k,h.o);save();renderAll();toast('Отменено: '+h.l)}
-function redo(){if(hp>=hist.length)return;const h=hist[hp++];put(h.k,h.n);save();renderAll();toast('Возвращено: '+h.l)}
-function save(){LS.set('state',st);LS.set('hist',hist);LS.set('hp',hp);$('#undo').disabled=hp<=0;$('#redo').disabled=hp>=hist.length}
+function applyH(h,dir){if(h.m)h.m.forEach(([k,o,n])=>put(k,dir?n:o));else if(h.k!=='*')put(h.k,dir?h.n:h.o)}
+function undo(){if(hp<=0)return;const h=hist[--hp];applyH(h,0);save();renderAll();toast('Отменено: '+h.l)}
+function redo(){if(hp>=hist.length)return;const h=hist[hp++];applyH(h,1);save();renderAll();toast('Возвращено: '+h.l)}
+function save(){LS.set('state',st);LS.set('hist',hist);LS.set('hp',hp);$('#undo').disabled=hp<=0}
 function prevOf(k){for(let i=hp-1;i>=0;i--){const h=hist[i];if(h.k===k&&h.o!=null&&h.o!==get(k))return{v:h.o,t:h.t}}return null}
 
-// ---------- calc ----------
+// ---------- tank model ----------
 const T=()=>{const v=num(st.trim);return v==null?0:Math.abs(v)*st.trimDir};
 const H=()=>{const v=num(st.heel);return v==null?0:Math.abs(v)*st.heelDir};
 function lvl(raw){let v=num(raw);if(v==null)return null;if(v>100)v=v/1000;return v}
-function cargoRes(i){const t=ship.cargo[i],L=lvl(st.cargo[i]);if(L==null)return null;return ENG.cargo(t,st.gC,L,T(),H(),opts)}
-function tankRes(t){const L=num(st.tanks[t.name]);if(L==null)return null;const g=t['trimvol_'+st.gT]?st.gT:(t.trimvol_F?'F':'N');const r=ENG.other(t,g,L,T(),H(),opts);r.g=g;return r}
+const liveLvl={};
+function cargoRes(i){const t=ship.cargo[i],L=lvl(liveLvl[i]!=null?liveLvl[i]:st.cargo[i]);if(L==null)return null;return ENG.cargo(t,st.gC,L,T(),H(),opts)}
+const gOf=t=>t['trimvol_'+st.gT]?st.gT:(t.trimvol_F?'F':'N');
+function tankRes(t){if(t.sm){const s=num(st.tanks[t.name]);if(s==null)return null;return{V:E.volFromSnd(t.idx-1,s),Vmax:t.cap,Hc:s,cHeel:0,warn:[],g:'SM'}}
+  const L=num(st.tanks[t.name]);if(L==null)return null;const g=gOf(t);const r=ENG.other(t,g,L,T(),H(),opts);r.g=g;return r}
+const GRP_SG={ballast:null,fuel:0.99,lube:0.9,water:1,misc:1};
+let TK=[]; // all non-cargo tanks of the ship (+ SM-only tanks)
+function buildTK(){TK=ship.tanks.slice();
+  if(E){const have=new Set(TK.map(t=>t.idx-1));E.S.tanks.forEach((s,k)=>{if(k<4||have.has(k))return;
+    const grp=/L\.O\./.test(s.n)?'lube':/GCU|M\.D\.O|M\.G\.O/.test(s.n)?'fuel':'misc';
+    TK.push({name:s.n,idx:k+1,grp,sg:/GCU/.test(s.n)?1:grp==='lube'?0.9:1,sm:true,cap:s.cap})})}
+  TK.forEach(t=>{t.k=t.idx-1;t.cap??=(E&&ship.stab&&t.k<E.S.tanks.length?E.S.tanks[t.k].cap:null);
+    if(t.cap==null){const tv=t.trimvol_F||t.trimvol_N;t.cap=tv?Math.max(...tv.v[tv.v.length-1]):0}})}
 const sgOf=t=>num(st.sg[t.name])??(t.grp==='ballast'?(num(st.sgB)??1.025):t.sg);
-function totals(){
-  let V=0,M=0,B=0,BV=0,n=0;const d=num(st.dens)??0.46;
-  ship.cargo.forEach((t,i)=>{const r=cargoRes(i);if(r){V+=r.V;n++}});M=V*d;
-  ship.tanks.forEach(t=>{if(t.grp!=='ballast')return;const r=tankRes(t);if(r){BV+=r.V;B+=r.V*sgOf(t)}});
+const capC=i=>{const m=ship.cargo[i].main_N;return m.v[m.v.length-1]/1000};
+// volume of tank: direct volume (from .LDP or typed) wins, else from level
+function cargoVol(i){const dv=st.vol[i];if(dv!=null&&liveLvl[i]==null)return{V:+dv,mode:'V'};const r=cargoRes(i);return r?{V:r.V,mode:'L',r}:null}
+function tankVol(t){const dv=st.vol[t.k];if(dv!=null)return{V:+dv,mode:'V'};const r=tankRes(t);return r?{V:r.V,mode:'L',r}:null}
+function stabInput(){const n=E.S.tanks.length,vol=Array(n).fill(0),sg=Array(n).fill(0);const d=num(st.dens)??0.46;
+  for(let i=0;i<4;i++){const c=cargoVol(i);vol[i]=c?c.V:0;sg[i]=d}
+  TK.forEach(t=>{const c=tankVol(t);if(t.k<n){vol[t.k]=c?c.V:0;sg[t.k]=sgOf(t)}});
+  return{vol,sg,consts:constItems(),rho:num(st.rho)??1.025}}
+function constItems(){if(!E)return[];return E.S.consts.map((q,i)=>({n:q.n,ae:q.ae,fe:q.fe,lcg:q.lcg,vcg:q.vcg,tcg:0,w:cwOf(i)}))}
+function cwOf(i){const o=st.cw?.[i];if(o!=null&&num(o)!=null)return num(o);const q=E.S.consts[i];return st.cgrp==='ldp'?0:q.w[st.cgrp||0]}
+function totals(){let V=0,M=0,B=0,BV=0,n=0;const d=num(st.dens)??0.46;
+  for(let i=0;i<ship.cargo.length;i++){const c=cargoVol(i);if(c){V+=c.V;n++}}M=V*d;
+  TK.forEach(t=>{if(t.grp!=='ballast')return;const c=tankVol(t);if(c){BV+=c.V;B+=c.V*sgOf(t)}});
   return{V,M,B,BV,n}}
+function compute(){CUR=null;if(!E)return;try{const r=E.condition(stabInput());CUR={r,s:E.stability(r),g:E.strength(r)}}catch(e){console.error(e)}}
 
-// ---------- render: rail ----------
+// ---------- overview ----------
+const trimTxt=t=>Math.abs(t)<0.005?'ровный киль':t<0?'на корму':'на нос';
+const heelTxt=h=>Math.abs(h)<0.05?'прямо':h<0?'Л':'П';
+function profileSVG(fill,trim){const W=340,yk=92,yd=30,sc=(yd-yk)/26;// metres → px (depth 26 m)
+  const caps=[0,1,2,3].map(capC);let g=`<path d="M8 30 L300 30 Q322 30 332 52 L326 92 L30 92 Q12 92 8 70 Z" fill="var(--card2)" stroke="var(--line2)" stroke-width="1.5"/><rect x="14" y="14" width="36" height="16" fill="var(--card2)" stroke="var(--line2)"/>`;
+  const boxes=[[66,56],[126,56],[186,56],[246,46]];
+  [3,2,1,0].forEach((i,k)=>{const[x,w]=boxes[k],p=Math.max(0,Math.min(1,(fill[i]||0)/100)),h=50*p;
+    g+=k<3?`<rect x="${x}" y="36" width="${w}" height="50" fill="var(--bg)" stroke="var(--line2)"/><rect x="${x}" y="${86-h}" width="${w}" height="${h}" fill="var(--liq)" opacity=".85"/>`:`<path d="M246 36L292 36L284 86L246 86Z" fill="var(--bg)" stroke="var(--line2)"/><clipPath id="cp1"><path d="M246 36L292 36L284 86L246 86Z"/></clipPath><rect clip-path="url(#cp1)" x="246" y="${86-h}" width="46" height="${h}" fill="var(--liq)" opacity=".85"/>`;
+    g+=`<text x="${x+w/2}" y="48" text-anchor="middle" font-size="11" font-weight="600" fill="${p>0.75?'var(--onliq)':'var(--ink)'}">№${i+1} ${fill[i]==null?'—':f(fill[i],1)}</text>`});
+  if(CUR){const r=CUR.r,ya=yk+r.aft*sc,yf=yk+r.fwd*sc,cl=v=>Math.max(4,Math.min(108,v));g+=`<line x1="2" y1="${cl(ya)}" x2="338" y2="${cl(yf)}" stroke="var(--bal)" stroke-width="1.6" stroke-dasharray="5 3"/>`}
+  g+=`<text x="4" y="108" font-size="11" fill="var(--mut)">Корма A</text><text x="336" y="108" font-size="11" fill="var(--mut)" text-anchor="end">Нос F</text>`;
+  return`<svg width="100%" viewBox="0 0 ${W} 112" role="img" aria-label="Профиль судна и ватерлиния">${g}</svg>`}
+function renderOv(){
+  const tt=totals(),fill=[0,1,2,3].map(i=>{const c=cargoVol(i);return c?c.V/capC(i)*100:null});
+  let h='';
+  if(!E||!CUR){h+=`<div class="card">${profileSVG(fill,0)}<p class="note">Остойчивость, осадки и прочность считаются для CLEAN PLANET по данным ShipManager судна. Для набора «${esc(ship.short)}» доступны объёмы и массы.</p></div>`;
+    h+=totalsHTML(tt);$('#p-ov').innerHTML=h;return}
+  const r=CUR.r,s=CUR.s,g=CUR.g,md=st.smode==='port'?'port':'sea',SF=g[md].sf,BM=g[md].bm;
+  const al=[];const empty=!tt.n&&!TK.some(t=>tankVol(t));
+  if(empty)al.push(['','Танки не заполнены — считается порожнее судно с константами. Введите груз и танки или откройте .LDP в «Плане».']);
+  if(!s.ok)al.push(['x','Не выполнены критерии остойчивости IS Code 2008 — см. подробности.']);
+  if(SF.v>100||BM.v>100)al.push(['x',`Прочность: превышение допускаемого (${md==='sea'?'море':'порт'}) — SF ${f(SF.v,0)} %, BM ${f(BM.v,0)} %.`]);
+  else if(SF.v>90||BM.v>90)al.push(['',`Прочность близка к пределу: SF ${f(SF.v,0)} %, BM ${f(BM.v,0)} %.`]);
+  if(r.fwd<6.525&&!empty)al.push(['','Осадка носом меньше 6.525 м — минимум по прочности днища в штормовую погоду (сообщение SM).']);
+  if(Math.max(r.fwd,r.aft,r.mean)>12.525+0.0005)al.push(['x','Осадка больше летней 12.525 м.']);
+  if(r.out)al.push(['','Дифферент вне таблиц гидростатики — значения на краю.']);
+  const over=[];for(let i=0;i<4;i++)if(fill[i]>LIMIT)over.push('№'+(i+1));TK.forEach(t=>{const c=tankVol(t);if(c&&t.cap&&c.V/t.cap*100>LIMIT+1e-9)over.push(t.name)});
+  if(over.length)al.push(['',`Выше ${LIMIT} %: ${over.join(', ')}.`]);
+  h+=al.map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join('');
+  h+=`<div class="card">${profileSVG(fill)}<div class="g3" style="margin-top:4px"><div><div class="lbl">Корма A</div><div class="big">${f(r.aft,3)}</div></div><div style="text-align:center"><div class="lbl">Средняя</div><div class="big">${f(r.mean,3)}</div></div><div style="text-align:right"><div class="lbl">Нос F</div><div class="big">${f(r.fwd,3)}</div></div></div></div>`;
+  const hw=Math.abs(r.heel)>=0.5;
+  h+=`<div class="g3" style="margin-bottom:10px">
+  <div class="tile"><div class="lbl">Дифферент</div><b>${sgn(r.trim,2)}</b><div class="lbl">м, ${trimTxt(r.trim)}</div></div>
+  <div class="tile${hw?' w':''}"><div class="lbl">Крен</div><b>${isFinite(r.heel)?f(Math.abs(r.heel),1)+'° '+heelTxt(r.heel):'—'}</b><div class="lbl">${hw?'проверьте P/S':'TCG '+f(r.tcg,3)+' м'}</div></div>
+  <div class="tile"><div class="lbl">KMT</div><b>${f(r.kmt,2)}</b><div class="lbl">м · KG ${f(r.kg,2)}</div></div>
+  <div class="tile${r.gom<0.15?' x':''}"><div class="lbl">GoM</div><b class="${r.gom>=0.15?'okc':''}">${f(r.gom,2)}</b><div class="lbl">м, ≥ 0.15 ${r.gom>=0.15?'✓':'✗'}</div></div>
+  <div class="tile"><div class="lbl">Водоизм.</div><b>${f(r.disp,0)}</b><div class="lbl">т · ρ ${f(r.rho,3)}</div></div>
+  <div class="tile"><div class="lbl">Draft Eq</div><b>${f(r.eq,3)}</b><div class="lbl">м</div></div></div>`;
+  const bc=v=>v>100?' x':v>90?' w':'';
+  h+=`<div class="card"><div class="row" style="margin:0 0 4px;justify-content:space-between"><h2 style="margin:0">Прочность</h2><div class="seg" id="smode"><button data-v="sea" aria-pressed="${md==='sea'}">Море</button><button data-v="port" aria-pressed="${md==='port'}">Порт</button></div></div>
+  <div class="brow"><span>SF</span><div class="bar${bc(SF.v)}"><i style="width:${Math.min(100,SF.v)}%"></i></div><span class="n">${f(SF.v,0)} % · шп. ${SF.fr}</span></div>
+  <div class="brow"><span>BM</span><div class="bar${bc(BM.v)}"><i style="width:${Math.min(100,BM.v)}%"></i></div><span class="n">${f(BM.v,0)} % · шп. ${BM.fr}</span></div>
+  <div class="row" style="margin:6px 0 0;justify-content:space-between"><span class="${s.ok?'okc':'bad'}" style="font-size:14px">${s.ok?'✓':'✗'} IS Code 2008: ${s.crit.filter(c=>c.ok).length} из 6 · GZ max ${f(s.gzmax,2)} м при ${f(s.angmax,1)}°</span><button class="btn sm" id="ovMore">Подробно</button></div></div>`;
+  h+=totalsHTML(tt,r);
+  $('#p-ov').innerHTML=h;
+  $('#smode').onclick=e=>{const b=e.target.closest('button');if(b)commit('smode',b.dataset.v,'Режим прочности')};
+  $('#ovMore').onclick=openStabDetails;
+}
+function totalsHTML(tt,r){const capT=[0,1,2,3].reduce((a,i)=>a+capC(i),0);
+  return`<div class="g2"><div class="tile"><div class="lbl">Груз LNG · ${tt.n?f(tt.V/capT*100,2)+' %':'—'}</div><b>${tt.n?f(tt.V,1)+' м³':'—'}</b><div class="lbl n" style="font-size:14px">${tt.n?f(tt.M,1)+' т':''}</div></div>
+  <div class="tile"><div class="lbl">${r?'Дедвейт':'Балласт'}</div><b>${r?f(r.dwt,1)+' т':f(tt.B,1)+' т'}</b><div class="lbl" style="font-size:14px">${r?'балласт '+f(tt.B,1)+' т':''}</div></div></div>`}
+function openStabDetails(){if(!CUR)return;const r=CUR.r,s=CUR.s,g=CUR.g,md=st.smode==='port'?'port':'sea',mi=md==='sea'?0:2;
+  const W=320,Hh=150,mx=Math.max(0.5,...s.curve.map(p=>p[1]));const X=a=>20+a/60*(W-30),Y=v=>Hh-20-(v/mx)*(Hh-35);
+  const path=s.curve.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(Math.max(-mx*0.2,p[1])).toFixed(1)).join(' ');
+  let ax='';for(const a of[0,10,20,30,40,50,60])ax+=`<text x="${X(a)}" y="${Hh-5}" text-anchor="middle" font-size="10" fill="var(--mut)">${a}°</text><line x1="${X(a)}" y1="${Hh-20}" x2="${X(a)}" y2="15" stroke="var(--line)"/>`;
+  const svg=`<svg width="100%" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Диаграмма GZ"><line x1="20" y1="${Y(0)}" x2="${W-10}" y2="${Y(0)}" stroke="var(--line2)"/>${ax}<path d="${path}" fill="none" stroke="var(--liq)" stroke-width="2"/><line x1="${X(Math.min(60,s.flood))}" y1="15" x2="${X(Math.min(60,s.flood))}" y2="${Hh-20}" stroke="var(--warn)" stroke-dasharray="4 3"/><text x="${X(s.angmax)}" y="${Y(s.gzmax)-6}" text-anchor="middle" font-size="11" fill="var(--ink)">${f(s.gzmax,2)} м</text></svg>`;
+  openDlg(`<div class="grab"></div><h2>Остойчивость (IS Code 2008)</h2>${svg}<p class="note">GoZ = KN − (KG + GGo)·sinθ − |TCG|·cosθ. Угол заливания ${f(s.flood,1)}° (оранжевая линия).</p>
+  <table class="tbl"><thead><tr><th>Критерий</th><th>Факт</th><th>Норма</th><th></th></tr></thead><tbody>${s.crit.map(c=>`<tr><td>${esc(c.n)}</td><td class="n">${f(c.v,3)}</td><td class="n">≥ ${f(c.req,3)}</td><td class="${c.ok?'okc':'bad'}">${c.ok?'✓':'✗'}</td></tr>`).join('')}</tbody></table>
+  <table class="tbl" style="margin-top:8px"><tbody>${[['Водоизмещение, т',f(r.disp,1)],['Дедвейт, т',f(r.dwt,1)],['LCG / LCB, м',f(r.lcg,3)+' / '+f(r.lcb,3)],['KG, м',f(r.kg,3)],['GM / GGo / GoM, м',f(r.gm,3)+' / '+f(r.ggo,3)+' / '+f(r.gom,3)],['Свободные поверхности, т·м',f(r.fsm,1)],['MTC, т·м/см · TPC, т/см',f(r.mtc,1)+' · '+f(r.tpc,2)],['LCF, м',f(r.lcf,3)]].map(([a,b])=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`).join('')}</tbody></table>
+  <h2 style="margin-top:14px">Прочность · ${md==='sea'?'море':'порт'}</h2><div class="scroll"><table class="tbl"><thead><tr><th>Шп.</th><th>SF, т</th><th>%</th><th>BM, т·м</th><th>%</th></tr></thead><tbody>${g.rows.map(q=>{const p=q[md];return`<tr><td>${q.fr}</td><td class="n">${f(q.sf,0)}</td><td class="n ${p[0]>100?'bad':p[0]>90?'wn':''}">${f(p[0],0)}</td><td class="n">${f(q.bm,0)}</td><td class="n ${p[1]>100?'bad':p[1]>90?'wn':''}">${f(p[1],0)}</td></tr>`}).join('')}</tbody></table></div>
+  <p class="note">Резервный расчёт по таблицам ShipManager судна. Сверка с распечатками SM: вес, ЦТ, GM, GZ и критерии — точно; осадки ±4 мм; SF ±150 т; BM ±1.5 % от допускаемого. Не заменяет одобренный классом прибор.</p><div class="row"><button class="btn" data-close>Закрыть</button></div>`)}
+
+// ---------- cargo ----------
 function renderRail(){
-  $('#trim').value=st.trim??'';$('#heel').value=st.heel??'';
+  if(document.activeElement!==$('#trim'))$('#trim').value=st.trim??'';if(document.activeElement!==$('#heel'))$('#heel').value=st.heel??'';
   $$('#trimDir button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===st.trimDir));
   $$('#heelDir button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===st.heelDir));
-  const t=T(),h=H();
-  $('#tlInfo').textContent=`Расчёт: trim ${t>0?'+':''}${t.toFixed(2)} м (${t<0?'by stern':t>0?'by head':'even keel'}), list ${h>0?'+':''}${h.toFixed(2)}° (${h<0?'port':h>0?'stbd':'upright'})`;
-  ['dF','dA','dP','dS'].forEach(k=>{$('#'+k).value=st.drafts[k]??''});
+  const t=T(),h=H();$('#tlInfo').textContent=`В поправках: ${sgn(t,2)} м, ${sgn(h,2)}°`;$('#calcTL').hidden=!CUR;
+  ['dF','dA','dP','dS'].forEach(k=>{if(document.activeElement!==$('#'+k))$('#'+k).value=st.drafts[k]??''});
 }
-// ---------- render: cargo ----------
 function renderCargoCards(){
   const gs=ship.gauges.cargo;$('#gC').innerHTML=Object.entries(gs).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
   if(!gs[st.gC])st.gC=Object.keys(gs)[0];$('#gC').value=st.gC;$('#dens').value=st.dens??'';
-  $('#cargoCards').innerHTML=ship.cargo.map((t,i)=>`<article class="tk" id="ck${i}">
-    <h3>${esc(t.name.replace(' CARGO TANK',''))} · cargo tank<span class="pct num" id="cp${i}"></span></h3>
-    <input class="v" id="cl${i}" data-k="cargo|${i}" data-l="${esc(t.name)} level" inputmode="decimal" autocomplete="off" placeholder="уровень, м" aria-label="${esc(t.name)} raw level">
-    <div class="was" id="cw${i}"></div>
-    <div class="bar"><i id="cb${i}" style="width:0"></i></div>
-    <div class="big" id="cv${i}">— <small>м³</small></div>
-    <div class="res"><div>Попр. дифф.<b id="ct${i}">—</b></div><div>Попр. крен<b id="ch${i}">—</b></div><div>Испр. уровень<b id="cc${i}">—</b></div></div>
-    <div class="wn" id="cx${i}"></div></article>`).join('');
+  $('#cargoCards').innerHTML=ship.cargo.map((t,i)=>`<article class="card ct" id="ck${i}"><div class="gauge" aria-hidden="true"><i id="cb${i}" style="height:0"></i><u></u></div>
+    <div><div style="font-weight:600;font-size:15px">№${i+1} <span class="was" id="cw${i}"></span></div><label class="lbl" for="cl${i}" id="cll${i}">Уровень, м</label>
+    <input class="v" id="cl${i}" data-k="cargo|${i}" data-l="Танк №${i+1}, уровень" inputmode="decimal" autocomplete="off" placeholder="—"></div>
+    <div class="r"><b id="cv${i}">—</b><div class="lbl" id="cp${i}">м³</div><div class="n" style="font-size:14px;color:var(--mut)" id="cm${i}"></div></div>
+    <div class="note" id="cx${i}" style="grid-column:1/-1;display:none"></div></article>`).join('');
   ship.cargo.forEach((t,i)=>{$('#cl'+i).value=st.cargo[i]??''});
 }
-function updCargo(){
-  const d=num(st.dens)??0.46;
-  ship.cargo.forEach((t,i)=>{
-    const r=cargoRes(i);const p=r?r.V/r.Vmax*100:0;
-    $('#cv'+i).innerHTML=r?`${f(r.V,3)} <small>м³ · ${f(r.V*d,1)} т</small>`:'— <small>м³</small>';
-    $('#ct'+i).textContent=r?(r.cTrim*1000>0?'+':'')+f(r.cTrim*1000,opts.roundCorr?0:1)+' мм':'—';
-    $('#ch'+i).textContent=r?(r.cHeel*1000>0?'+':'')+f(r.cHeel*1000,opts.roundCorr?0:1)+' мм':'—';
-    $('#cc'+i).textContent=r?f(r.Hc,3)+' м':'—';
-    $('#cp'+i).textContent=r?f(p,2)+'%':'';$('#cb'+i).style.width=Math.min(100,p)+'%';
-    $('#ck'+i).classList.toggle('hot',p>98.5);
-    const w=r?r.warn.map(x=>({trim:'дифферент вне таблицы — взят край',heel:'крен вне таблицы — взят край',level:'уровень вне таблицы'}[x])):[];
-    if(p>98.5)w.push('выше 98.5% (предел загрузки)');
-    $('#cx'+i).textContent=w.join(' · ');
-    const pv=prevOf('cargo|'+i);$('#cw'+i).innerHTML=pv?`было ${esc(pv.v)} · ${new Date(pv.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} <button data-rest="cargo|${i}" data-v="${esc(pv.v)}">вернуть</button>`:'';
+function updCargo(){const d=num(st.dens)??0.46;let V=0,n=0;
+  ship.cargo.forEach((t,i)=>{const c=cargoVol(i),cap=capC(i),p=c?c.V/cap*100:0;if(c){V+=c.V;n++}
+    const inp=$('#cl'+i);
+    if(c&&c.mode==='V'){if(document.activeElement!==inp){inp.value='';inp.placeholder=f(ENG.cargoRawFor(t,st.gC||'N',c.V,T(),H(),opts),3)}$('#cll'+i).textContent='Объём из кондиции · уровень ≈'}
+    else{inp.placeholder='—';$('#cll'+i).textContent='Уровень, м'}
+    $('#cv'+i).textContent=c?f(c.V,3):'—';$('#cp'+i).textContent=c?'м³ · '+f(p,2)+' %':'м³';$('#cm'+i).textContent=c?f(c.V*d,1)+' т':'';
+    $('#cb'+i).style.height=Math.min(100,p)+'%';$('#ck'+i).classList.toggle('hot',p>LIMIT);
+    const r=c?.r,w=r?r.warn.map(x=>({trim:'дифферент вне таблицы — взят край',heel:'крен вне таблицы — взят край',level:'уровень вне таблицы'}[x])):[];
+    if(r)w.unshift(`поправки: дифф. ${sgn(r.cTrim*1000,0)} мм, крен ${sgn(r.cHeel*1000,0)} мм → ${f(r.Hc,3)} м`);
+    if(p>LIMIT)w.push(`выше ${LIMIT} %`);const cx=$('#cx'+i);cx.textContent=w.join(' · ');cx.style.display=w.length?'':'none';cx.className=p>LIMIT||(r&&r.warn.length)?'note wn':'note';
+    const pv=prevOf('cargo|'+i);$('#cw'+i).innerHTML=pv?`было ${esc(pv.v)} · <button data-rest="cargo|${i}" data-v="${esc(pv.v)}">вернуть</button>`:'';
   });
-  drawProfile();
+  const capT=[0,1,2,3].reduce((a,i)=>a+capC(i),0);
+  $('#cTotL').textContent='Итого'+(n?' · '+f(V/capT*100,2)+' %':'');$('#cTotV').textContent=n?f(V,3)+' м³':'—';$('#cTotM').textContent=n?f(V*d,1)+' т':'—';
 }
-function drawProfile(){
-  const s=$('#prof');const order=[3,2,1,0];const n=ship.cargo.length;
-  const x0=70,x1=740,y0=30,y1=170;let x=x0;const gap=8;
-  const caps=ship.cargo.map(t=>{const m=t.main_N;return m.v[m.v.length-1]});const tot=caps.reduce((a,b)=>a+b,0);
-  let g=`<path d="M20 175 L40 190 L770 190 L790 150 L785 20 L760 20 L760 25 L60 25 L40 25 Q22 60 20 175Z" fill="var(--hull)" opacity=".12"/>`;
-  g+=`<line x1="10" y1="190" x2="795" y2="190" stroke="var(--mut)" stroke-width="1"/>`;
-  order.forEach((i,k)=>{if(i>=n)return;const w=(x1-x0-gap*(n-1))*caps[i]/tot;const r=cargoRes(i);const fr=r?Math.max(0,Math.min(1,r.Hc/r.top)):0;
-    const hh=y1-y0, ly=y1-hh*fr, ch=14;
-    const clip=`M${x+ch} ${y0}H${x+w-ch}L${x+w} ${y0+ch}V${y1-ch}L${x+w-ch} ${y1}H${x+ch}L${x} ${y1-ch}V${y0+ch}Z`;
-    g+=`<clipPath id="tc${i}"><path d="${clip}"/></clipPath><path d="${clip}" fill="var(--liq2)" opacity=".35"/>`;
-    g+=`<rect clip-path="url(#tc${i})" x="${x}" y="${ly}" width="${w}" height="${y1-ly}" fill="var(--liq)"/>`;
-    g+=`<path d="${clip}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
-    g+=`<text x="${x+w/2}" y="${y0+22}" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">No.${i+1}</text>`;
-    g+=`<text x="${x+w/2}" y="${Math.min(y1-8,Math.max(y0+44,ly-6))}" text-anchor="middle" font-size="15" fill="var(--ink)" font-family="Barlow Semi Condensed, system-ui, sans-serif">${r?f(r.V/r.Vmax*100,1)+'%':''}</text>`;
-    x+=w+gap});
-  g+=`<text x="12" y="16" font-size="13" fill="var(--mut)">AFT</text><text x="788" y="16" text-anchor="end" font-size="13" fill="var(--mut)">FWD</text>`;
-  s.innerHTML=g;
+
+// ---------- tanks ----------
+const GN={ballast:'Балласт',fuel:'Топливо',lube:'Масло',misc:'Прочее'};
+const grpOf=t=>t.grp==='water'?'misc':t.grp;
+const tkList=g=>TK.filter(t=>grpOf(t)===g);
+function renderTanks(){
+  const groups=Object.keys(GN).filter(g=>tkList(g).length);if(!groups.includes(tkGrp))tkGrp=groups[0]||'ballast';
+  $('#tkChips').innerHTML=groups.map(g=>`<button role="tab" data-g="${g}" aria-selected="${g===tkGrp}">${GN[g]}</button>`).join('');
+  $('#tkPlanWrap').hidden=tkGrp!=='ballast';
+  const gs=ship.gauges.tanks;
+  $('#tkOpts').innerHTML=tkGrp==='ballast'?`<div style="flex:1 1 150px"><label class="lbl" for="gT">Источник уровня</label><select id="gT">${Object.entries(gs).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><div style="flex:1 1 110px"><label class="lbl" for="sgB">Плотность балласта</label><input class="v" id="sgB" data-k="sgB" data-l="Плотность балласта" inputmode="decimal" placeholder="1.025"></div>`:'';
+  if(tkGrp==='ballast'){if(!gs[st.gT])st.gT=Object.keys(gs)[0];$('#gT').value=st.gT;$('#sgB').value=st.sgB??'';$('#gT').onchange=e=>commit('gT',e.target.value,'Источник уровня балласта')}
+  updTanks();
 }
-// ---------- render: ballast ----------
-function ballastTanks(){return ship.tanks.filter(t=>t.grp==='ballast')}
-function renderBallast(){
-  const gs=ship.gauges.tanks;$('#gT').innerHTML=Object.entries(gs).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');
-  if(!gs[st.gT])st.gT=Object.keys(gs)[0];$('#gT').value=st.gT;$('#sgB').value=st.sgB??'';
-  $('#ballTbl').innerHTML=tankTable(ballastTanks(),'b');
+function tkRowHTML(t){const c=tankVol(t),sg=sgOf(t);const e=c?(c.mode==='V'?`<span class="vm">${f(c.V,1)} м³</span>`:f(num(st.tanks[t.name]),3)+' м'):'—';
+  return`<li><button data-tk="${t.k}"><span>${esc(t.name)}${c&&t.cap?` <span class="note">${f(c.V/t.cap*100,1)} %</span>`:''}</span><span>${e}</span><span>${c?f(c.V*sg,1)+' т':''}</span></button></li>`}
+function updTanks(){const L=tkList(tkGrp);$('#tkList').innerHTML=L.map(tkRowHTML).join('');
+  let V=0,M=0;L.forEach(t=>{const c=tankVol(t);if(c){V+=c.V;M+=c.V*sgOf(t)}});
+  $('#tkTotL').textContent='Итого · '+GN[tkGrp];$('#tkTotV').textContent=f(V,1)+' м³';$('#tkTotM').textContent=f(M,1)+' т';
+  if(tkGrp==='ballast')drawPlan();
 }
-function tankTable(list,p){
-  return list.map(t=>{const id=p+ship.tanks.indexOf(t);return`<div class="trow" id="r${id}"><div class="tn">${esc(t.name)}<div class="was" id="w${id}"></div></div><input class="v" id="i${id}" data-k="tanks|${esc(t.name)}" data-l="${esc(t.name)}" inputmode="decimal" autocomplete="off" placeholder="м" value="${esc(st.tanks[t.name]??'')}" aria-label="${esc(t.name)} уровень, м"><div class="tr num"><span><b id="v${id}">—</b> м³</span><span><b id="p${id}">—</b> %</span><span><b id="m${id}">—</b> т</span><span id="h${id}"></span>${p[0]==='o'?`<label>SG <input class="sgi num" data-k="sg|${esc(t.name)}" data-l="SG ${esc(t.name)}" inputmode="decimal" value="${esc(st.sg[t.name]??'')}" placeholder="${esc(t.sg)}"></label>`:''}</div></div>`}).join('')+`<div class="trow tot2"><div class="tn">Итого</div><div></div><div class="tr num"><span><b id="${p}V">—</b> м³</span><span><b id="${p}M">—</b> т</span></div></div>`;
-}
-function updTable(list,p){
-  let V=0,M=0;list.forEach(t=>{const id=p+ship.tanks.indexOf(t);const r=tankRes(t);const el=$('#v'+id);if(!el)return;
-    const sg=sgOf(t);
-    $('#h'+id).textContent=r?'крен '+(r.cHeel>0?'+':'')+f(r.cHeel*100,1)+' см · SG '+f(sg,3)+(r.warn.length?' · вне таблицы':''):'';
-    el.textContent=r?f(r.V,1):'—';$('#p'+id).textContent=r?f(r.V/r.Vmax*100,1):'—';$('#m'+id).textContent=r?f(r.V*sg,1):'—';
-    if(r){V+=r.V;M+=r.V*sg}
-    $('#r'+id).style.color=r&&r.warn.length?'var(--warn)':'';
-    const pv=prevOf('tanks|'+t.name);$('#w'+id).innerHTML=pv?`было ${esc(pv.v)} <button data-rest="tanks|${esc(t.name)}" data-v="${esc(pv.v)}">вернуть</button>`:'';});
-  if($('#'+p+'V')){$('#'+p+'V').textContent=f(V,1);$('#'+p+'M').textContent=f(M,1)}
-}
-function drawPlan(){
-  const s=$('#plan');const L=ballastTanks();const cells=[];
-  // pair P/S by base name
-  const base=n=>n.replace(/\((P|S|C)\)/,'').trim();const groups=[];
-  L.forEach(t=>{const b=base(t.name);let g=groups.find(x=>x.b===b);if(!g){g={b,P:null,S:null,C:null};groups.push(g)}const m=t.name.match(/\((P|S|C)\)/);g[m?m[1]:'C']=t});
-  const ord=groups.slice().reverse(); // aft..fwd: tables list fwd first; APT last
-  const apt=ord.findIndex(g=>/A\.P\.T/.test(g.b));if(apt>0){const a=ord.splice(apt,1)[0];ord.unshift(a)}
-  const W=760/ord.length;let g=`<rect x="20" y="20" width="760" height="150" rx="40" fill="var(--hull)" opacity=".08"/>`;
-  const cell=(t,x,y,w,h)=>{if(!t)return'';const r=tankRes(t);const fr=r?Math.min(1,r.V/r.Vmax):0;const id='b'+ship.tanks.indexOf(t);
-    return`<g data-focus="i${id}" style="cursor:pointer"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="var(--liq2)" opacity=".5"/><rect x="${x}" y="${y+h*(1-fr)}" width="${w}" height="${h*fr}" rx="6" fill="var(--liq)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="none" stroke="var(--ink)"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)" font-family="Barlow Semi Condensed, system-ui, sans-serif">${r?f(r.V/r.Vmax*100,0)+'%':'—'}</text></g>`};
-  ord.forEach((gr,k)=>{const x=24+k*W,w=W-8;const nm=gr.b.replace('W.B.T.','WBT').replace('FWD ','F').replace('NO.','');
-    if(gr.C){g+=cell(gr.C,x,45,w,100)}else{g+=cell(gr.P,x,26,w,62)+cell(gr.S,x,92,w,62)}
-    g+=`<text x="${x+w/2}" y="182" text-anchor="middle" font-size="12" fill="var(--mut)">${esc(nm)}</text>`});
-  g+=`<text x="6" y="60" font-size="12" fill="var(--mut)">P</text><text x="6" y="126" font-size="12" fill="var(--mut)">S</text><text x="780" y="14" text-anchor="end" font-size="12" fill="var(--mut)">FWD</text><text x="24" y="14" font-size="12" fill="var(--mut)">AFT</text>`;
-  s.innerHTML=g;
-}
-// ---------- other tanks ----------
-const GN={fuel:'Топливо',lube:'Масло',water:'Вода',misc:'Прочие'};
-function renderOther(){
-  const groups=['fuel','lube','water','misc'];
-  $('#otherWrap').innerHTML=groups.map(gk=>{const L=ship.tanks.filter(t=>t.grp===gk);if(!L.length)return'';return`<h2>${GN[gk]}</h2><div class="tl" id="o-${gk}">${tankTable(L,'o'+gk)}</div>`}).join('')||'<p class="note">В этом наборе таблиц прочих танков нет.</p>';
-}
-function updOther(){['fuel','lube','water','misc'].forEach(gk=>updTable(ship.tanks.filter(t=>t.grp===gk),'o'+gk))}
+function drawPlan(){const B=tkList('ballast'),by=n=>B.find(t=>t.name.replace(/\s/g,'')===n.replace(/\s/g,''));
+  const op=t=>{const c=t&&tankVol(t);return c&&t.cap?Math.max(0.12,Math.min(1,c.V/t.cap)):0.08};
+  const cell=(t,x,y,w,h,lab)=>{if(!t)return'';const c=tankVol(t),p=c&&t.cap?c.V/t.cap*100:null;
+    return`<g data-tk="${t.k}" style="cursor:pointer" role="button" aria-label="${esc(t.name)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bal)" opacity="${op(t)}" stroke="${p>LIMIT?'var(--warn)':'var(--bg)'}" stroke-width="${p>LIMIT?2.5:1}"/><text x="${x+w/2}" y="${y+h/2-1}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${lab}</text><text x="${x+w/2}" y="${y+h/2+11}" text-anchor="middle" font-size="10" fill="var(--ink)">${p==null?'':f(p,0)+'%'}</text></g>`};
+  let g=`<path d="M10 40 L292 40 Q334 75 292 110 L10 110 Z" fill="var(--card2)" stroke="var(--line2)" stroke-width="1.5"/>`;
+  g+=cell(by('A.P.T.(C)'),14,58,30,34,'APT');
+  [[4,48,54],[3,104,56],[2,162,56],[1,220,52]].forEach(([n,x,w])=>{g+=cell(by(`NO.${n} W.B.T.(P)`),x,42,w,32,n+'P')+cell(by(`NO.${n} W.B.T.(S)`),x,76,w,32,n+'S')});
+  g+=cell(by('NO.2 FWD W.B.T.(C)'),274,52,22,46,'F2')+cell(by('NO.1 FWD W.B.T.(C)'),298,56,22,38,'F1');
+  g+=`<text x="10" y="30" font-size="11" fill="var(--mut)">Левый борт P</text><text x="10" y="132" font-size="11" fill="var(--mut)">Правый борт S</text><text x="330" y="132" font-size="11" fill="var(--mut)" text-anchor="end">Нос</text>`;
+  $('#tkPlan').innerHTML=g}
+// tank sheet
+let shK=null,shMode='L';
+function openTank(k){const t=TK.find(x=>x.k===k);if(!t)return;shK=k;const c=tankVol(t);shMode=c&&c.mode==='V'?'V':'L';renderSheet()}
+function renderSheet(){const t=TK.find(x=>x.k===shK);if(!t)return;const c=tankVol(t),sg=sgOf(t);
+  const val=shMode==='V'?(st.vol[t.k]??(c?c.V.toFixed(2):'')):(st.tanks[t.name]??'');
+  openDlg(`<div class="sh"><div class="grab"></div><div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">${esc(t.name)}</h2><span class="note">полный ${f(t.cap,2)} м³</span></div>
+  <div class="row"><div class="seg" id="shMode"><button data-v="L" aria-pressed="${shMode==='L'}">Замер, м</button><button data-v="V" aria-pressed="${shMode==='V'}">Объём, м³</button></div>${t.grp!=='ballast'?`<label class="note" style="display:flex;align-items:center;gap:6px">SG <input class="v" id="shSg" style="width:80px;height:40px;font-size:16px" inputmode="decimal" value="${esc(st.sg[t.name]??'')}" placeholder="${esc(t.sg)}"></label>`:''}</div>
+  <input class="v" id="shIn" inputmode="decimal" autocomplete="off" value="${esc(val)}" aria-label="${shMode==='V'?'Объём, м³':'Замер, м'}">
+  <div class="res"><div><span class="lbl">Заполнено</span><b id="shP">—</b></div><div><span class="lbl">Объём, м³</span><b id="shV">—</b></div><div><span class="lbl">Масса, т</span><b id="shM">—</b></div></div>
+  <div class="note" id="shN"></div>
+  <div class="qk" style="margin:10px 0"><button class="btn sm" data-q="0">Пусто</button><button class="btn sm" data-q="50">50 %</button><button class="btn sm" data-q="${LIMIT}">${LIMIT} %</button><button class="btn sm" data-q="clr">Сброс</button></div>
+  <div class="row"><button class="btn" id="shPrev" style="flex:1">← Пред.</button><button class="btn pri" id="shNext" style="flex:2">Готово · след. →</button></div></div>`);
+  const upd=()=>{const c=tankVol(t);$('#shP').textContent=c&&t.cap?f(c.V/t.cap*100,1)+' %':'—';$('#shV').textContent=c?f(c.V,2):'—';$('#shM').textContent=c?f(c.V*sgOf(t),1):'—';
+    const r=c?.r;$('#shN').textContent=r?(t.sm?'Таблица SM (ровный киль).':`Поправка на крен ${sgn(r.cHeel*100,1)} см → ${f(r.Hc,3)} м; объём по дифференту ${sgn(T(),2)} м.`+(r.warn.length?' Вне таблицы — взят край.':'')):(c&&c.mode==='V'?'Объём введён напрямую.':'');
+    $('#shN').className=c&&t.cap&&c.V/t.cap*100>LIMIT?'note wn':'note'};
+  const apply=v=>{const x=num(v);if(shMode==='V')commitMany([['vol|'+t.k,x==null?null:x],['tanks|'+t.name,null]],t.name+', объём');else commitMany([['tanks|'+t.name,x==null?null:String(x)],['vol|'+t.k,null]],t.name+', замер');upd();updTanks()};
+  upd();const inp=$('#shIn');setTimeout(()=>{inp.focus();inp.select()},60);
+  inp.onchange=()=>apply(inp.value);inp.onkeydown=e=>{if(e.key==='Enter'){apply(inp.value);step(1)}};
+  $('#shMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(inp.value!=='')apply(inp.value);shMode=b.dataset.v;renderSheet()};
+  if($('#shSg'))$('#shSg').onchange=e=>{const v=num(e.target.value);commit('sg|'+t.name,v==null?null:String(v),'SG '+t.name);upd();updTanks()};
+  $$('.qk [data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;if(q==='clr')commitMany([['vol|'+t.k,null],['tanks|'+t.name,null]],t.name+', сброс');else commitMany([['vol|'+t.k,Math.round(t.cap*q)/100],['tanks|'+t.name,null]],t.name+', '+q+' %');renderSheet();updTanks()});
+  const step=d=>{if(inp.value!==String(val))apply(inp.value);const L=tkList(grpOf(t)),i=L.indexOf(t),n=L[i+d];if(n)openTank(n.k);else{closeDlg();updTanks()}};
+  $('#shPrev').onclick=()=>step(-1);$('#shNext').onclick=()=>step(1)}
 
 // ---------- report ----------
-function reportRows(){
-  const d=num(st.dens)??0.46;
-  const c=ship.cargo.map((t,i)=>{const r=cargoRes(i);return{name:t.name,raw:lvl(st.cargo[i]),r,m:r?r.V*d:null}});
-  const b=ship.tanks.map(t=>({t,r:tankRes(t)})).filter(x=>x.r);
-  return{c,b,d}}
-function renderReport(){
-  ['name','port','voy','by'].forEach(k=>{$('#r'+k[0].toUpperCase()+k.slice(1)).value=st[k]??''});
-  const R=reportRows(),tt=totals();
-  let h=`<div class="scroll"><table class="tbl"><thead><tr><th>Tank</th><th>Raw, m</th><th>Trim, mm</th><th>List, mm</th><th>Corr, m</th><th>Volume, m³</th><th>%</th><th>Mass, t</th></tr></thead><tbody>`;
-  R.c.forEach(x=>{h+=`<tr><td>${esc(x.name.replace(' CARGO TANK',''))}</td><td class="num">${x.raw==null?'':x.raw.toFixed(3)}</td><td class="num">${x.r?f(x.r.cTrim*1000,0):''}</td><td class="num">${x.r?f(x.r.cHeel*1000,0):''}</td><td class="num">${x.r?x.r.Hc.toFixed(3):''}</td><td class="num">${x.r?f(x.r.V,3):''}</td><td class="num">${x.r?f(x.r.V/x.r.Vmax*100,2):''}</td><td class="num">${x.r?f(x.m,1):''}</td></tr>`});
-  h+=`</tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td><td class="num">${f(tt.V,3)}</td><td></td><td class="num">${f(tt.M,1)}</td></tr></tfoot></table></div>`;
-  if(R.b.length){h+=`<div class="scroll" style="margin-top:10px"><table class="tbl"><thead><tr><th>Tank</th><th>Level, m</th><th>Volume, m³</th><th>SG</th><th>Weight, t</th></tr></thead><tbody>`+R.b.map(x=>`<tr><td>${esc(x.t.name)}</td><td class="num">${f(num(st.tanks[x.t.name]),2)}</td><td class="num">${f(x.r.V,1)}</td><td class="num">${f(sgOf(x.t),3)}</td><td class="num">${f(x.r.V*sgOf(x.t),1)}</td></tr>`).join('')+`</tbody></table></div>`}
-  $('#repView').innerHTML=h;
-  renderConds();
-}
+function condSources(){const S=[{id:'cur',name:'Текущая',vol:()=>[0,1,2,3].map(i=>cargoVol(i)?.V??0),d:()=>num(st.dens)??0.46}];
+  LS.get('conds',[]).forEach((c,i)=>S.push({id:'c'+i,name:(c.st.name||'Без названия')+' · '+new Date(c.t).toLocaleDateString('ru-RU'),vol:()=>c.vols||withState(c.st,()=>[0,1,2,3].map(j=>cargoVol(j)?.V??0)),d:()=>num(c.st.dens)??0.46}));
+  (st.plan||[]).forEach((c,i)=>S.push({id:'p'+i,name:'LDP: '+c.name,vol:()=>c.vol.slice(0,4),d:()=>c.sg[0]}));return S}
+function withState(s,fn){const keep=st;st=Object.assign(blank(),JSON.parse(JSON.stringify(s)));try{return fn()}finally{st=keep}}
+function renderRep(){const S=condSources();st.repA??='cur';st.repB??='cur';if(!S.find(x=>x.id===st.repA))st.repA='cur';if(!S.find(x=>x.id===st.repB))st.repB='cur';
+  const A=S.find(x=>x.id===st.repA),B=S.find(x=>x.id===st.repB),va=A.vol(),vb=B.vol();
+  const opt=sel=>S.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${esc(x.name)}</option>`).join('');
+  let h=`<div class="g2" style="margin-bottom:10px"><div><label class="lbl" for="repA">Замер 1 · до</label><select id="repA">${opt(st.repA)}</select></div><div><label class="lbl" for="repB">Замер 2 · после</label><select id="repB">${opt(st.repB)}</select></div></div>`;
+  const sa=va.reduce((a,b)=>a+b,0),sb=vb.reduce((a,b)=>a+b,0);
+  h+=`<div class="card"><table class="tbl"><thead><tr><th>Танк</th><th>До, м³</th><th>После, м³</th><th>Δ, м³</th></tr></thead><tbody>${[0,1,2,3].map(i=>`<tr><th scope="row">№${i+1}</th><td class="n">${f(va[i],3)}</td><td class="n">${f(vb[i],3)}</td><td class="n" style="font-weight:700">${sgn(vb[i]-va[i],3)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><th scope="row">Итого</th><td class="n">${f(sa,3)}</td><td class="n">${f(sb,3)}</td><td class="n">${sgn(sb-sa,3)}</td></tr><tr><th scope="row">т</th><td class="n">${f(sa*A.d(),1)}</td><td class="n">${f(sb*B.d(),1)}</td><td class="n">${sgn(sb*B.d()-sa*A.d(),1)}</td></tr></tfoot></table></div>`;
+  h+=`<div class="g3" style="margin-bottom:10px"><button class="btn pri" id="pdfBtn">PDF</button><button class="btn" id="shareBtn">Поделиться</button><button class="btn" id="copyPlan">Копировать</button></div><p class="note" id="repMsg" role="status"></p>`;
+  h+=`<div class="card"><h2>Данные для отчёта</h2><div class="g2">${[['name','Кондиция'],['port','Порт'],['voy','Рейс'],['by','Officer']].map(([k,l])=>`<div><label class="lbl" for="r_${k}">${l}</label><input class="v" style="font-size:16px" id="r_${k}" data-k="${k}" data-l="Отчёт: ${l}" value="${esc(st[k]??'')}"></div>`).join('')}</div></div>`;
+  h+=`<div class="card"><div class="row" style="justify-content:space-between;margin:0 0 4px"><h2 style="margin:0">Сохранённые кондиции</h2></div><div class="row"><button class="btn sm pri" id="saveCond">Сохранить текущую</button><button class="btn sm" id="newCond">Новая (очистить)</button></div><div id="condList"></div></div>`;
+  $('#p-rep').innerHTML=h;renderConds();
+  $('#repA').onchange=e=>{st.repA=e.target.value;save();renderRep()};$('#repB').onchange=e=>{st.repB=e.target.value;save();renderRep()};
+  $('#pdfBtn').onclick=()=>makePDF(false);$('#shareBtn').onclick=()=>makePDF(true);$('#copyPlan').onclick=()=>copy(planTSV(),'Скопировано — вставьте в таблицу Cargo Plan');
+  $('#saveCond').onclick=saveCond;$('#newCond').onclick=newCond}
+function renderConds(){const L=LS.get('conds',[]);const el=$('#condList');if(!el)return;
+  el.innerHTML=L.length?L.map((c,i)=>`<div class="cond"><div><b>${esc(c.st.name||'Без названия')}</b><div class="s">${esc(new Date(c.t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))} · ${f(c.V,0)} м³${c.gom!=null?' · GoM '+f(c.gom,2):''}</div></div><div class="row" style="margin:0"><button class="btn sm" data-load="${i}">Открыть</button><button class="btn sm" data-del="${i}" aria-label="Удалить">×</button></div></div>`).join(''):'<p class="note">Пока пусто. Текущая кондиция сохраняется сама; сюда кладутся снимки для отчёта «до / после».</p>'}
+function snapshot(){return{t:Date.now(),ship:ship.short,V:totals().V,vols:[0,1,2,3].map(i=>cargoVol(i)?.V??0),gom:CUR?.r.gom,st:JSON.parse(JSON.stringify(st))}}
+function saveCond(){const L=LS.get('conds',[]);L.unshift(snapshot());LS.set('conds',L.slice(0,60));renderRep();toast('Кондиция сохранена')}
+function newCond(){const L=LS.get('conds',[]);L.unshift(snapshot());LS.set('conds',L.slice(0,60));
+  const ch=[];Object.keys(st.cargo).forEach(k=>ch.push(['cargo|'+k,null]));Object.keys(st.tanks).forEach(k=>ch.push(['tanks|'+k,null]));Object.keys(st.vol||{}).forEach(k=>ch.push(['vol|'+k,null]));ch.push(['name',null]);
+  commitMany(ch,'Новая кондиция');renderAll();toast('Прежняя сохранена, танки очищены')}
+function reportRows(){const d=num(st.dens)??0.46;
+  const c=ship.cargo.map((t,i)=>{const v=cargoVol(i);return{name:t.name,raw:v?.mode==='L'?lvl(st.cargo[i]):null,r:v?.r,V:v?.V,cap:capC(i),m:v?v.V*d:null}});
+  const b=TK.map(t=>({t,c:tankVol(t)})).filter(x=>x.c);return{c,b,d}}
 function planTSV(){const R=reportRows();const L=[['Tank','Raw level m','Corr level m','Volume m3','%','Mass t'].join('\t')];
-  R.c.forEach(x=>L.push([x.name,x.raw?.toFixed(3)??'',x.r?.Hc.toFixed(3)??'',x.r?x.r.V.toFixed(3):'',x.r?(x.r.V/x.r.Vmax*100).toFixed(2):'',x.r?x.m.toFixed(1):''].join('\t')));
+  R.c.forEach(x=>L.push([x.name,x.raw?.toFixed(3)??'',x.r?.Hc.toFixed(3)??'',x.V!=null?x.V.toFixed(3):'',x.V!=null?(x.V/x.cap*100).toFixed(2):'',x.m!=null?x.m.toFixed(1):''].join('\t')));
   const tt=totals();L.push(['TOTAL','','',tt.V.toFixed(3),'',tt.M.toFixed(1)].join('\t'));
   L.push('');L.push(['Tank','Level m','Volume m3','SG','Weight t'].join('\t'));
-  R.b.forEach(x=>L.push([x.t.name,num(st.tanks[x.t.name]),x.r.V.toFixed(1),sgOf(x.t),(x.r.V*sgOf(x.t)).toFixed(1)].join('\t')));
-  L.push('');L.push(`Trim\t${T().toFixed(2)}\tList\t${H().toFixed(2)}`);return L.join('\n')}
-async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){openDlg(`<h2>Скопируйте вручную</h2><textarea style="width:100%;min-height:240px;font:13px monospace" readonly>${esc(txt)}</textarea><div class="row"><button class="btn" data-close>Закрыть</button></div>`)}}
-function makePDF(){
+  R.b.forEach(x=>L.push([x.t.name,x.c.mode==='L'?num(st.tanks[x.t.name]):'',x.c.V.toFixed(1),sgOf(x.t),(x.c.V*sgOf(x.t)).toFixed(1)].join('\t')));
+  L.push('');L.push(`Trim\t${T().toFixed(2)}\tList\t${H().toFixed(2)}`);
+  if(CUR){const r=CUR.r;L.push(`Draft F\t${r.fwd.toFixed(3)}\tA\t${r.aft.toFixed(3)}\tMean\t${r.mean.toFixed(3)}`);L.push(`Displacement\t${r.disp.toFixed(1)}\tDWT\t${r.dwt.toFixed(1)}\tGoM\t${r.gom.toFixed(3)}`)}
+  return L.join('\n')}
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch(e){openDlg(`<h2>Скопируйте вручную</h2><textarea style="width:100%;min-height:240px;font:13px monospace;background:var(--in);color:var(--ink)" readonly>${esc(txt)}</textarea><div class="row"><button class="btn" data-close>Закрыть</button></div>`)}}
+let shareAfter=false;
+function makePDF(share){shareAfter=!!share;
   const d=PDFDoc();const R=reportRows(),tt=totals();const dt=new Date();
-  d.text(40,48,'CARGO / BALLAST QUANTITY REPORT',15,{b:1});
-  d.text(40,66,`Data set: ${ship.short}    Condition: ${st.name||''}    Port: ${st.port||''}    Voyage: ${st.voy||''}`,9);
-  d.text(40,79,`Date/time: ${dt.toLocaleDateString('en-GB')} ${dt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}    Trim: ${T().toFixed(2)} m (${T()<0?'by stern':T()>0?'by head':'even keel'})    List: ${H().toFixed(2)} deg (${H()<0?'port':H()>0?'stbd':'upright'})`,9);
+  d.text(40,48,'CARGO / BALLAST QUANTITY & STABILITY REPORT',14,{b:1});
+  d.text(40,66,`Vessel: ${ship.short}    Condition: ${st.name||''}    Port: ${st.port||''}    Voyage: ${st.voy||''}`,9);
+  d.text(40,79,`Date/time: ${dt.toLocaleDateString('en-GB')} ${dt.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}    Trim used for corrections: ${T().toFixed(2)} m    List: ${H().toFixed(2)} deg`,9);
   d.text(40,92,`Gauge: ${st.gC==='F'?'Float (backup)':'Radar (main)'}    LNG density: ${(num(st.dens)??0.46).toFixed(4)} t/m3    Ballast SG: ${(num(st.sgB)??1.025).toFixed(3)}`,9);
   const cc=[{w:95,a:'l'},{w:60},{w:58},{w:58},{w:62},{w:72},{w:48},{w:62}];
   let y=pdfTable(d,40,104,cc,['Cargo tank','Raw m','Trim mm','List mm','Corr m','Volume m3','% full','Mass t'],
-    R.c.map(x=>[x.name.replace(' CARGO TANK',''),x.raw?.toFixed(3)??'',x.r?(x.r.cTrim*1000).toFixed(0):'',x.r?(x.r.cHeel*1000).toFixed(0):'',x.r?.Hc.toFixed(3)??'',x.r?x.r.V.toFixed(3):'',x.r?(x.r.V/x.r.Vmax*100).toFixed(2):'',x.r?x.m.toFixed(1):'']),
+    R.c.map(x=>[x.name.replace(' CARGO TANK',''),x.raw?.toFixed(3)??(x.V!=null?'vol':''),x.r?(x.r.cTrim*1000).toFixed(0):'',x.r?(x.r.cHeel*1000).toFixed(0):'',x.r?.Hc.toFixed(3)??'',x.V!=null?x.V.toFixed(3):'',x.V!=null?(x.V/x.cap*100).toFixed(2):'',x.m!=null?x.m.toFixed(1):'']),
     ['TOTAL','','','','',tt.V.toFixed(3),'',tt.M.toFixed(1)]);
-  if(R.b.length){const bc=[{w:160,a:'l'},{w:60},{w:70},{w:80},{w:55},{w:90}];
-    y=pdfTable(d,40,y+12,bc,['Tank','Level m','Heel corr cm','Volume m3','SG','Weight t'],
-      R.b.map(x=>[x.t.name,num(st.tanks[x.t.name]).toFixed(2),(x.r.cHeel*100).toFixed(1),x.r.V.toFixed(1),sgOf(x.t).toFixed(3),(x.r.V*sgOf(x.t)).toFixed(1)]),
-      ['BALLAST TOTAL','','',tt.BV.toFixed(1),'',tt.B.toFixed(1)])}
-  if(y>720){d.page();y=40}
-  d.text(40,y+34,`Officer: ${st.by||''}  ______________        Chief Officer: ______________        Master: ______________`,9);
-  d.text(40,d.H-24,`Backup calculation from ship calibration tables (${ship.src}). Not a class-approved loading instrument output.`,7);
-  saveBlob(d.blob(),`Quantity_${(st.name||'report').replace(/[^\w-]+/g,'_')}_${dt.toISOString().slice(0,10)}.pdf`,$('#repMsg'));
+  if(R.b.length){const bc=[{w:170,a:'l'},{w:60},{w:80},{w:55},{w:55},{w:90}];
+    y=pdfTable(d,40,y+12,bc,['Tank','Level m','Volume m3','%','SG','Weight t'],
+      R.b.map(x=>[x.t.name,x.c.mode==='L'?num(st.tanks[x.t.name]).toFixed(2):'vol',x.c.V.toFixed(1),x.t.cap?(x.c.V/x.t.cap*100).toFixed(1):'',sgOf(x.t).toFixed(3),(x.c.V*sgOf(x.t)).toFixed(1)]),null)}
+  if(CUR){const r=CUR.r,s=CUR.s,g=CUR.g,md=st.smode==='port'?'port':'sea';if(y>560){d.page();y=40}else y+=16;
+    d.text(40,y+10,'STABILITY & STRENGTH',11,{b:1});y+=16;
+    y=pdfTable(d,40,y,[{w:150,a:'l'},{w:80},{w:150,a:'l'},{w:80}],['Item','Value','Item','Value'],[
+      ['Displacement t',r.disp.toFixed(1),'Draft fore m',r.fwd.toFixed(3)],['Deadweight t',r.dwt.toFixed(1),'Draft aft m',r.aft.toFixed(3)],
+      ['LCG m',r.lcg.toFixed(3),'Draft mean m',r.mean.toFixed(3)],['KG m',r.kg.toFixed(3),'Trim m',r.trim.toFixed(3)],
+      ['KMT m',r.kmt.toFixed(3),'Heel deg',isFinite(r.heel)?r.heel.toFixed(2):''],['GM / GGo m',r.gm.toFixed(3)+' / '+r.ggo.toFixed(3),'Draft equiv. m',r.eq.toFixed(3)],
+      ['GoM m',r.gom.toFixed(3),'Sea water SG',r.rho.toFixed(3)]],null);
+    y=pdfTable(d,40,y+8,[{w:200,a:'l'},{w:80},{w:80},{w:60}],['IS Code 2008 criterion','Actual','Required','Check'],
+      s.crit.map(c=>[c.n.replace('Начальная','Initial').replace('Угол max GZ','Angle at max GZ deg').replace('GZ при 30°','GZ at 30 deg m').replace('Площадь','Area').replace('θf','flood'),c.v.toFixed(3),c.req.toFixed(3),c.ok?'YES':'NO']),null);
+    if(y>620){d.page();y=40}
+    y=pdfTable(d,40,y+8,[{w:60,a:'l'},{w:80},{w:60},{w:90},{w:60}],[`Frame (${md})`,'SF t','SF %','BM t-m','BM %'],
+      g.rows.map(q=>[String(q.fr),q.sf.toFixed(0),q[md][0].toFixed(0),q.bm.toFixed(0),q[md][1].toFixed(0)]),null)}
+  if(y>740){d.page();y=40}
+  d.text(40,y+30,`Officer: ${st.by||''}  ______________        Chief Officer: ______________        Master: ______________`,9);
+  d.text(40,d.H-24,`Backup calculation from ship's ShipManager-88 data (${ship.src}). Not a class-approved loading instrument output.`,7);
+  saveBlob(d.blob(),`Report_${(st.name||'condition').replace(/[^\w-]+/g,'_')}_${dt.toISOString().slice(0,10)}.pdf`,$('#repMsg'));
 }
-// ---------- tiny offline PDF writer (Helvetica, ASCII) ----------
 const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const asc=s=>String(s??'').replace(/[–—]/g,'-').replace(/³/g,'3').replace(/[^\x20-\x7e]/g,'');
 function PDFDoc(W=595,Hh=842){const pages=[];let c=null;
@@ -549,197 +748,217 @@ async function saveBlob(blob,fn,msgEl){
   if(dl){try{await dl.save({filename:fn,data:blob});msgEl.textContent='Сохранено: '+fn}catch(e){msgEl.textContent='Сохранение отменено.'}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msgEl.textContent='Файл: '+fn}
 
+
+
 // ---------- SM condition files (.LDP) ----------
-function readPStr(dv,off){const n=dv.getUint8(off);let s='';for(let i=0;i<n&&off+1+i<dv.byteLength;i++)s+=String.fromCharCode(dv.getUint8(off+1+i));return s.trim()}
+function readPStr(dv,off){const n=dv.getUint8(off);let s='';for(let i=0;i<n&&i<40&&off+1+i<dv.byteLength;i++)s+=String.fromCharCode(dv.getUint8(off+1+i));return s.trim()}
 function parseLDP(buf,fname){
   const dv=new DataView(buf);if(buf.byteLength<6100)throw new Error('не похоже на файл кондиции SM');
-  let sgOff=924;const ok=o=>{const a=dv.getFloat64(o,true);return a>0.3&&a<0.7&&dv.getFloat64(o+32,true)===1.025};
-  if(!ok(sgOff)){sgOff=-1;for(let o=0;o<1600;o++)if(ok(o)){sgOff=o;break}if(sgOff<0)throw new Error('не найден блок плотностей')}
-  const N=47,sg=[],vol=[],fl=[];for(let i=0;i<N;i++){sg.push(dv.getFloat64(sgOff+i*8,true));vol.push(dv.getFloat64(sgOff+384+i*8,true))}
-  for(let i=0;i<N;i++)fl.push(String.fromCharCode(dv.getUint8(5882+i*5)));
-  const trim=dv.getFloat64(6080,true);
+  const d=o=>dv.getFloat64(o,true);if(!(d(924)>0.3&&d(924)<0.7))throw new Error('не найден блок плотностей');
+  const N=48,sg=[],vol=[],fl=[];for(let i=0;i<N;i++){sg.push(d(924+i*8));vol.push(d(1308+i*8));fl.push(String.fromCharCode(dv.getUint8(5827+i*5)))}
+  const consts=[];for(let i=0;i<9;i++){const o=2464+(27+i)*88;consts.push({n:readPStr(dv,o),w:d(o+48)})}
+  const rho=d(6072),trim=d(6080);
   const nm=fname.replace(/\.ldp$/i,'').replace(/^[0-9a-f]{8}-/,'').replace(/_/g,' ').trim();
-  return{name:nm,file:fname,officer:readPStr(dv,4),voy:readPStr(dv,276),from:readPStr(dv,477),to:readPStr(dv,548),sg,vol,fl,trim:isFinite(trim)&&Math.abs(trim)<10?+trim.toFixed(2):0}}
-const RANK=n=>{n=n.toLowerCase();const r=[[/arr|прибыт/,0],[/25/,1],[/50/,2],[/75/,3],[/ramp|\brd\b|rd_|_rd|ramp/,4],[/compl|оконч/,5],[/dep|отход/,6]];for(const[k,v]of r)if(k.test(n))return v;return 9};
-function planRows(){ // [{label, kind:'c'|'b', t, i(ldp index)}]
-  const R=ship.cargo.map((t,i)=>({label:'CT#'+(i+1),kind:'c',t,i}));
-  const B=ship.tanks.filter(t=>t.grp==='ballast').map(t=>({label:t.name,kind:'b',t,i:t.idx-1}));
-  return{R,B}}
-function planCell(c,row,view){
-  const V=c.vol[row.i]||0,sg=c.sg[row.i]||(row.kind==='c'?0.46:1.025);
+  return{name:nm,file:fname,officer:readPStr(dv,4),voy:readPStr(dv,276),from:readPStr(dv,477),to:readPStr(dv,548),sg,vol,fl,consts,rho:rho>0.9&&rho<1.1?rho:1.025,trim:isFinite(trim)&&Math.abs(trim)<10?+trim.toFixed(2):0}}
+const RANK=n=>{n=n.toLowerCase();const r=[[/arr|прибыт/,0],[/25/,1],[/50/,2],[/75/,3],[/ramp|\brd\b|rd_|_rd/,4],[/compl|оконч/,5],[/dep|отход/,6]];for(const[k,v]of r)if(k.test(n))return v;return 9};
+function ldpCond(c){if(!E)return null;const consts=E.S.consts.map((q,i)=>{const m=c.consts?.find(x=>x.n===q.n);return{n:q.n,ae:q.ae,fe:q.fe,lcg:q.lcg,vcg:q.vcg,tcg:0,w:m?m.w:q.w[0]}});
+  const vol=c.vol.slice(0,48),sg=c.sg.slice(0,48);while(vol.length<48){vol.push(0);sg.push(1)}
+  try{const r=E.condition({vol,sg,consts,rho:c.rho||1.025});return{r,s:E.stability(r),g:E.strength(r)}}catch(e){return null}}
+function planRows(){const R=ship.cargo.map((t,i)=>({label:'CT#'+(i+1),kind:'c',t,i}));
+  const B=ship.tanks.filter(t=>t.grp==='ballast').map(t=>({label:t.name,kind:'b',t,i:t.idx-1}));return{R,B}}
+function planCell(c,row,view){const V=c.vol[row.i]||0,sg=c.sg[row.i]||(row.kind==='c'?0.46:1.025);
   if(view==='vol')return V;if(view==='t')return V*sg;
   if(row.kind==='c'){const m=row.t.main_N;const vmax=m.v[m.v.length-1]/1000;if(view==='pct')return V/vmax*100;
     if(view==='lvl')return ENG.mainLevel(row.t,'N',V);return ENG.cargoRawFor(row.t,'N',V,c.trim,0,opts)}
   const g=row.t['trimvol_'+(st.gT||'N')]?(st.gT||'N'):(row.t.trimvol_F?'F':'N');const tv=row.t['trimvol_'+g];const vmax=Math.max(...tv.v[tv.v.length-1]);
   if(view==='pct')return V/vmax*100;return ENG.otherLevelFor(row.t,g,V,c.trim,0,opts)}
 const VD={vol:[0,'м³'],t:[1,'т'],pct:[1,'%'],lvl:[3,'м'],raw:[3,'м']};
+let planView='vol';
 function renderPlan(){
   const P=(st.plan||[]).slice().sort((a,b)=>RANK(a.name)-RANK(b.name));st.plan=P;
-  const view=$('#planView').value,dg=VD[view][0];$('#planBtns').hidden=!P.length;
-  if(!P.length){$('#planWrap').innerHTML='<p class="note">Кондиции ещё не загружены.</p>';return}
-  const{R,B}=planRows();const fmt=v=>v==null||!isFinite(v)?'':f(v,dg);
-  const tot=(rows,c)=>rows.reduce((a,r)=>a+(view==='t'?c.vol[r.i]*c.sg[r.i]:c.vol[r.i]||0),0);
-  let h=`<div class="scroll"><table class="tbl ptab"><thead><tr><th>${esc(VD[view][1])}</th>${P.map((c,k)=>`<th>${esc(c.name)}<div class="note">${esc(c.voy||'')}</div></th>`).join('')}</tr>
-  <tr><td>Trim, м (− корма)</td>${P.map((c,k)=>`<td><input data-ptrim="${k}" value="${esc(c.trim)}" inputmode="decimal"></td>`).join('')}</tr>
-  <tr><td>LNG, т/м³</td>${P.map(c=>`<td class="num">${f(c.sg[0],5)}</td>`).join('')}</tr></thead><tbody>`;
-  const body=(rows,lab)=>{let x='';rows.forEach(r=>{x+=`<tr><td>${esc(r.label)}</td>${P.map(c=>`<td class="num">${fmt(planCell(c,r,view))}</td>`).join('')}</tr>`});
-    if(view==='vol'||view==='t'){x+=`<tr class="grp"><td>${lab}</td>${P.map(c=>`<td class="num">${f(tot(rows,c),dg)}</td>`).join('')}</tr><tr><td>DIFF</td>${P.map((c,k)=>`<td class="num">${k?f(tot(rows,c)-tot(rows,P[k-1]),dg):'NA'}</td>`).join('')}</tr>`}return x};
-  h+=body(R,'TOTAL груз')+`<tr><td colspan="${P.length+1}" style="height:8px;padding:0"></td></tr>`+body(B,'TOTAL балласт');
-  h+=`</tbody><tfoot><tr><td></td>${P.map((c,k)=>`<td><button class="btn" data-popen="${k}" style="min-height:36px;padding:0 8px">В калькулятор</button> <button class="btn" data-pdel="${k}" style="min-height:36px;padding:0 8px" aria-label="Убрать">×</button></td>`).join('')}</tr></tfoot></table></div>`;
-  $('#planWrap').innerHTML=h;
-  const unk=P.some(c=>c.fl.slice(15).some(x=>x==='S'));$('#planMsg').textContent=`Кондиций: ${P.length}. ${P[0].from&&P[0].to?esc(P[0].from)+' → '+esc(P[0].to)+'. ':''}`;
+  let h=`<div class="row" style="justify-content:space-between;margin-top:0"><h2 class="h2" style="margin:0">План по кондициям SM</h2><button class="btn sm pri" id="ldpBtn">+ .LDP</button></div>`;
+  if(!P.length){$('#p-plan').innerHTML=h+`<p class="note">Откройте файлы кондиций ShipManager (.LDP), можно несколько сразу. Для каждой кондиции приложение посчитает осадки, остойчивость и прочность, а таблица ниже даст объёмы и уровни для формы Cargo Plan.</p><p class="note" id="planMsg" role="status"></p>`;$('#ldpBtn').onclick=()=>pickFiles('#ldpIn',loadLDPs);return}
+  h+=`<div class="card">`+P.map((c,k)=>{const x=ldpCond(c);const cv=c.vol.slice(0,4).reduce((a,b)=>a+b,0);let s='';
+    if(x){const md=st.smode==='port'?'port':'sea',w=x.g[md],hw=Math.abs(x.r.heel)>=0.5,bad=!x.s.ok||w.sf.v>100||w.bm.v>100;
+      s=`<span class="${bad?'bad':hw?'wn':''}">F ${f(x.r.fwd,2)} · A ${f(x.r.aft,2)} · GoM ${f(x.r.gom,2)} · SF ${f(w.sf.v,0)} % · BM ${f(w.bm.v,0)} %${hw?' · крен '+f(Math.abs(x.r.heel),1)+'° '+heelTxt(x.r.heel):''} · IS ${x.s.ok?'✓':'✗'}</span>`}
+    return`<div class="cond"><div><b>${esc(c.name)}</b> <span class="note n">${f(cv,0)} м³</span><div class="s n">${s}</div></div><div class="row" style="margin:0;flex:none"><button class="btn sm" data-popen="${k}">Открыть</button><button class="btn sm" data-pdel="${k}" aria-label="Убрать">×</button></div></div>`}).join('')+`</div>`;
+  h+=`<p class="note">${P[0].voy?'Рейс '+esc(P[0].voy)+'. ':''}${P[0].from&&P[0].to?esc(P[0].from)+' → '+esc(P[0].to)+'. ':''}«Открыть» переносит объёмы, плотности и константы кондиции в калькулятор.</p>`;
+  h+=`<div class="row"><select id="planView" style="width:auto;flex:1">${Object.entries({vol:'Объём, м³',lvl:'Уровень по SM',raw:'Уровень радара при дифференте',pct:'% заполнения',t:'Тонны'}).map(([k,v])=>`<option value="${k}"${k===planView?' selected':''}>${v}</option>`).join('')}</select></div>`;
+  const{R,B}=planRows(),dg=VD[planView][0];const fmt=v=>v==null||!isFinite(v)?'':f(v,dg);
+  const tot=(rows,c)=>rows.reduce((a,r)=>a+(planView==='t'?c.vol[r.i]*c.sg[r.i]:c.vol[r.i]||0),0);
+  h+=`<div class="card scroll" style="padding:4px 6px"><table class="tbl ptab"><thead><tr><th>${esc(VD[planView][1])}</th>${P.map(c=>`<th>${esc(c.name)}</th>`).join('')}</tr></thead><tbody>
+  <tr><td>Trim, м</td>${P.map((c,k)=>`<td><input data-ptrim="${k}" value="${esc(c.trim)}" inputmode="decimal" aria-label="Trim ${esc(c.name)}"></td>`).join('')}</tr>
+  <tr><td>LNG, т/м³</td>${P.map(c=>`<td class="n">${f(c.sg[0],4)}</td>`).join('')}</tr>`;
+  const body=(rows,lab)=>{let x='';rows.forEach(r=>{x+=`<tr><td>${esc(r.label)}</td>${P.map(c=>`<td class="n">${fmt(planCell(c,r,planView))}</td>`).join('')}</tr>`});
+    if(planView==='vol'||planView==='t'){x+=`<tr class="grp"><td>${lab}</td>${P.map(c=>`<td class="n">${f(tot(rows,c),dg)}</td>`).join('')}</tr>`}return x};
+  h+=body(R,'TOTAL груз')+body(B,'TOTAL балласт')+`</tbody></table></div>`;
+  h+=`<div class="g2"><button class="btn sm" id="cpCargoV">Груз, м³</button><button class="btn sm" id="cpBallV">Балласт, м³</button><button class="btn sm" id="cpLvls">Уровни</button><button class="btn sm" id="cpAll">Вся таблица</button></div><div class="row"><button class="btn pri" id="planPdf">PDF плана</button><button class="btn" id="planClear">Очистить</button></div><p class="note" id="planMsg" role="status"></p>`;
+  $('#p-plan').innerHTML=h;
+  $('#ldpBtn').onclick=()=>pickFiles('#ldpIn',loadLDPs);$('#planView').onchange=e=>{planView=e.target.value;renderPlan()};
+  $('#planClear').onclick=()=>{st.plan=[];save();renderPlan()};
+  $('#cpCargoV').onclick=()=>copy(planTSVrows(planRows().R,'vol'),'Скопировано: вставьте в Summary, ячейка C16');
+  $('#cpBallV').onclick=()=>copy(planTSVrows(planRows().B,'vol'),'Скопировано: вставьте в Summary, ячейка C22');
+  $('#cpLvls').onclick=()=>{const{R,B}=planRows();copy('Cargo corrected level, mm\n'+st.plan.map(c=>c.name).join('\t')+'\n'+R.map(r=>st.plan.map(c=>Math.round(planCell(c,r,'lvl')*1000)).join('\t')).join('\n')+'\n\nBallast sounding, m\n'+planTSVrows(B,'lvl').replace(/(\d+\.\d\d)\d/g,'$1'),'Уровни скопированы')};
+  $('#cpAll').onclick=()=>{const{R,B}=planRows();copy(['Tank\t'+st.plan.map(c=>c.name).join('\t'),'Trim\t'+st.plan.map(c=>c.trim).join('\t'),...R.map(r=>r.label+'\t'+planTSVrows([r],planView)),...B.map(r=>r.label+'\t'+planTSVrows([r],planView))].join('\n'),'Таблица скопирована')};
+  $('#planPdf').onclick=planPDF;
 }
 function planTSVrows(rows,view){const P=st.plan,dg=VD[view][0];return rows.map(r=>P.map(c=>{const v=planCell(c,r,view);return view==='vol'?Math.round(v):(+v).toFixed(dg)}).join('\t')).join('\n')}
-let pickCb=null;
-const b64buf=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
-window.onFilesPicked=list=>{const cb=pickCb;pickCb=null;if(cb)cb((list||[]).map(x=>({name:x.name,buf:b64buf(x.b64)})))};
-function bindInput(sel,cb){const el=$(sel);el.onchange=async()=>{const out=[];for(const f of el.files)out.push({name:f.name,buf:await f.arrayBuffer()});el.value='';cb(out)}}
-function pickFiles(inputSel,cb){if(window.Android&&typeof Android.pickFiles==='function'){pickCb=cb;Android.pickFiles();return}
-  bindInput(inputSel,cb);$(inputSel).click()}
-function loadLDPs(files){let n=0,errs=[];st.plan??=[];
-  for(const file of files){try{const c=parseLDP(file.buf,file.name);st.plan=st.plan.filter(x=>x.file!==c.file);st.plan.push(c);n++}catch(er){errs.push(file.name+': '+er.message)}}
-  save();renderPlan();if(n)toast(`Загружено кондиций: ${n}`);$('#planMsg').textContent=errs.join(' · ')}
-$('#ldpBtn').onclick=()=>pickFiles('#ldpIn',loadLDPs);bindInput('#ldpIn',loadLDPs);
-$('#planView').onchange=renderPlan;
-$('#planClear').onclick=()=>{st.plan=[];save();renderPlan()};
-$('#planWrap').addEventListener('change',e=>{const k=e.target.dataset.ptrim;if(k==null)return;const v=num(e.target.value);st.plan[+k].trim=v??0;save();renderPlan()});
-$('#planWrap').addEventListener('click',e=>{const d=e.target.closest('[data-pdel]');if(d){st.plan.splice(+d.dataset.pdel,1);save();renderPlan();return}
-  const o=e.target.closest('[data-popen]');if(!o)return;const c=st.plan[+o.dataset.popen];const{R,B}=planRows();
-  hist=hist.slice(0,hp);const push=(k,n,l)=>{const old=get(k);if(old===n)return;hist.push({k,o:old,n,t:Date.now(),l});put(k,n)};
-  push('trim',String(Math.abs(c.trim)),'Trim из '+c.name);push('trimDir',c.trim>0?1:-1,'Trim dir');push('heel',null,'Крен');push('dens',String(c.sg[0]),'Плотность LNG из '+c.name);
-  R.forEach(r=>push('cargo|'+r.i,c.vol[r.i]>0?ENG.cargoRawFor(r.t,st.gC||'N',c.vol[r.i],c.trim,0,opts).toFixed(3):null,r.t.name+' из '+c.name));
-  B.forEach(r=>{const g=r.t['trimvol_'+(st.gT||'N')]?(st.gT||'N'):(r.t.trimvol_F?'F':'N');push('tanks|'+r.t.name,c.vol[r.i]>0?ENG.otherLevelFor(r.t,g,c.vol[r.i],c.trim,0,opts).toFixed(3):null,r.t.name+' из '+c.name)});
-  push('name',c.name,'Название');hp=hist.length;save();renderAll();$('.tabs button[data-t=cargo]').click();toast('Кондиция открыта: уровни посчитаны из объёмов')});
-$('#cpCargoV').onclick=()=>copy(planTSVrows(planRows().R,'vol'),'Скопировано: вставьте в Summary, ячейка C16');
-$('#cpBallV').onclick=()=>copy(planTSVrows(planRows().B,'vol'),'Скопировано: вставьте в Summary, ячейка C22');
-$('#cpLvls').onclick=()=>{const{R,B}=planRows();copy('Cargo corrected level, mm\n'+st.plan.map(c=>c.name).join('\t')+'\n'+R.map(r=>st.plan.map(c=>Math.round(planCell(c,r,'lvl')*1000)).join('\t')).join('\n')+'\n\nBallast sounding, m\n'+planTSVrows(B,'lvl').replace(/(\d+\.\d\d)\d/g,'$1'),'Уровни скопированы')};
-$('#cpAll').onclick=()=>{const view=$('#planView').value,{R,B}=planRows();copy(['Tank\t'+st.plan.map(c=>c.name).join('\t'),'Trim\t'+st.plan.map(c=>c.trim).join('\t'),...R.map((r,i)=>r.label+'\t'+planTSVrows([r],view)),...B.map(r=>r.label+'\t'+planTSVrows([r],view))].join('\n'),'Таблица скопирована')};
-$('#planPdf').onclick=()=>{const P=st.plan;if(!P.length)return;const d=PDFDoc(842,595);const{R,B}=planRows();
+function planPDF(){const P=st.plan;if(!P.length)return;const d=PDFDoc(842,595);const{R,B}=planRows();
   d.text(30,34,'CARGO / BALLAST PLAN FROM LOADICATOR CONDITIONS',14,{b:1});
   d.text(30,50,`Vessel data: ${ship.short}   Voyage: ${P[0].voy||''}   ${P[0].from||''} - ${P[0].to||''}   Generated ${new Date().toLocaleString('en-GB')}`,9);
   const cols=[{w:130,a:'l'},...P.map(()=>({w:Math.min(95,(782-130)/P.length)}))];
-  const vol=(rows)=>rows.map(r=>[r.label,...P.map(c=>f(c.vol[r.i],0).replace(/\s/g,' '))]);
+  const vol=rows=>rows.map(r=>[r.label,...P.map(c=>f(c.vol[r.i],0).replace(/\s/g,' '))]);
   const sum=rows=>P.map(c=>rows.reduce((a,r)=>a+c.vol[r.i],0));
+  const X=P.map(ldpCond);
   let y=pdfTable(d,30,62,cols,['m3',...P.map(c=>c.name)],[['Trim m (- stern)',...P.map(c=>c.trim.toFixed(2))],...vol(R)],['CARGO TOTAL',...sum(R).map(v=>f(v,0))]);
   y=pdfTable(d,30,y+8,cols,['Ballast m3',...P.map(c=>c.name)],vol(B),['BALLAST TOTAL',...sum(B).map(v=>f(v,0))]);
+  if(X[0]){const md=st.smode==='port'?'port':'sea';if(y>420){d.page();y=30}
+    y=pdfTable(d,30,y+8,cols,['Calculated',...P.map(c=>c.name)],[['Draft F / A m',...X.map(x=>x?x.r.fwd.toFixed(2)+' / '+x.r.aft.toFixed(2):'')],['GoM m',...X.map(x=>x?x.r.gom.toFixed(2):'')],['Heel deg',...X.map(x=>x?x.r.heel.toFixed(2):'')],[`Max SF / BM % (${md})`,...X.map(x=>x?x.g[md].sf.v.toFixed(0)+' / '+x.g[md].bm.v.toFixed(0):'')],['IS Code 2008',...X.map(x=>x?(x.s.ok?'YES':'NO'):'')]])}
   if(y>440){d.page();y=30}
   y=pdfTable(d,30,y+8,cols,['Level',...P.map(c=>c.name)],[...R.map(r=>[r.label+' corr. mm',...P.map(c=>String(Math.round(planCell(c,r,'lvl')*1000)))]),...B.map(r=>[r.label+' m',...P.map(c=>planCell(c,r,'lvl').toFixed(2))])]);
   d.text(30,d.H-20,`Levels from ship's ShipManager tables, heel 0, trim as per condition. Backup calculation - not a class-approved loading instrument output.`,7.5);
-  saveBlob(d.blob(),`Plan_${(P[0].voy||'conditions')}_${new Date().toISOString().slice(0,10)}.pdf`,$('#planMsg'))};
+  shareAfter=false;saveBlob(d.blob(),`Plan_${(P[0].voy||'conditions')}_${new Date().toISOString().slice(0,10)}.pdf`,$('#planMsg'))}
+let pickCb=null;
+const b64buf=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
+window.onFilesPicked=list=>{const cb=pickCb;pickCb=null;if(cb)cb((list||[]).map(x=>({name:x.name,buf:b64buf(x.b64)})))};
+function bindInput(sel,cb){const el=$(sel);el.onchange=async()=>{const out=[];for(const fl of el.files)out.push({name:fl.name,buf:await fl.arrayBuffer()});el.value='';cb(out)}}
+function pickFiles(inputSel,cb){if(window.Android&&typeof Android.pickFiles==='function'){pickCb=cb;Android.pickFiles();return}bindInput(inputSel,cb);$(inputSel).click()}
+function loadLDPs(files){let n=0,errs=[];st.plan??=[];
+  for(const file of files){try{const c=parseLDP(file.buf,file.name);st.plan=st.plan.filter(x=>x.file!==c.file);st.plan.push(c);n++}catch(er){errs.push(file.name+': '+er.message)}}
+  save();renderPlan();if(n)toast(`Загружено кондиций: ${n}`);const m=$('#planMsg');if(m)m.textContent=errs.join(' · ')}
+function openLDP(c){const ch=[];
+  Object.keys(st.cargo).forEach(k=>ch.push(['cargo|'+k,null]));Object.keys(st.tanks).forEach(k=>ch.push(['tanks|'+k,null]));Object.keys(st.vol||{}).forEach(k=>ch.push(['vol|'+k,null]));
+  for(let i=0;i<Math.min(48,c.vol.length);i++)ch.push(['vol|'+i,c.vol[i]>0?+c.vol[i].toFixed(3):(i<4||TK.some(t=>t.k===i)?0:null)]);
+  ch.push(['dens',String(+c.sg[0].toFixed(5))]);ch.push(['sgB',String(+c.sg[4].toFixed(5))]);ch.push(['rho',String(c.rho||1.025)]);
+  TK.forEach(t=>{if(t.grp==='ballast')return;const s=c.sg[t.k];if(s>0)ch.push(['sg|'+t.name,Math.abs(s-t.sg)>1e-6?String(+s.toFixed(5)):null])});
+  if(E&&c.consts){ch.push(['cgrp','ldp']);E.S.consts.forEach((q,i)=>{const m=c.consts.find(x=>x.n===q.n);ch.push(['cw|'+i,m?String(+m.w.toFixed(2)):'0'])})}
+  ch.push(['trim',String(Math.abs(c.trim))]);ch.push(['trimDir',c.trim>0?1:-1]);ch.push(['heel',null]);ch.push(['name',c.name]);
+  commitMany(ch,'Открыта кондиция '+c.name);renderAll();go('ov');toast('Кондиция открыта: объёмы из файла SM')}
 
-// ---------- conditions ----------
-function renderConds(){const L=LS.get('conds',[]);
-  $('#condList').innerHTML=L.length?L.map((c,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:8px"><div><b>${esc(c.st.name||'Без названия')}</b><div class="note">${esc(new Date(c.t).toLocaleString('ru-RU'))} · ${esc(c.ship)} · ${f(c.V,0)} м³</div></div><div class="row" style="margin:0"><button class="btn" data-load="${i}">Открыть</button><button class="btn" data-del="${i}">Удалить</button></div></div>`).join(''):'<p class="note">Пока пусто. Текущая кондиция сохраняется автоматически; сюда кладутся снимки.</p>'}
-// ---------- log ----------
+// ---------- log / constants / settings ----------
 function renderLog(){const L=hist.map((h,i)=>({...h,i})).reverse().slice(0,300);
-  $('#logList').innerHTML=L.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Поле</th><th>Было</th><th>Стало</th><th>Время</th><th></th></tr></thead><tbody>${L.map(h=>`<tr style="${h.i>=hp?'opacity:.45':''}"><td>${esc(h.l)}</td><td class="num">${esc(h.o??'—')}</td><td class="num">${esc(h.n??'—')}</td><td class="num">${esc(new Date(h.t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</td><td>${h.o!=null?`<button class="btn" data-rest="${esc(h.k)}" data-v="${esc(h.o)}">вернуть</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Изменений ещё не было.</p>'}
-
-// ---------- photo reading ----------
-let sampleNS=null;
-async function readPhoto(kind){
-  const fi=$('#fileIn');fi.value='';fi.onchange=async()=>{const file=fi.files[0];if(!file)return;
-    openDlg(`<h2>Читаю снимок…</h2><p class="note">Claude распознаёт значения. Ничего не будет записано без вашего подтверждения.</p>`);
-    const names=kind==='cargo'?ship.cargo.map(t=>t.name):ship.tanks.map(t=>t.name);
-    const prompt=`You read a photo of a ship's ${kind==='cargo'?'LNG cargo tank gauging (CTMS) screen':'IAS / tank monitoring mimic screen'}. Extract the LEVEL reading of each tank in metres (convert from mm or cm if needed). Map each to exactly one of these tank names: ${JSON.stringify(names)}. Also extract trim (m, negative = by stern) and list (deg, negative = port) if shown. Reply with ONLY JSON: {"levels":[{"tank":"<exact name>","level":<number>,"shown":"<text as on screen>"}],"trim":<number|null>,"list":<number|null>,"note":"<short note on anything unclear>"}. Skip tanks you cannot read; never guess.`;
-    try{const res=await sampleNS(prompt,{images:[file],modelTier:'default'});const m=res.text.match(/\{[\s\S]*\}/);const j=JSON.parse(m[0]);
-      const ok=(j.levels||[]).filter(x=>names.includes(x.tank)&&isFinite(+x.level));
-      openDlg(`<h2>Проверьте значения</h2><table class="tbl"><thead><tr><th>Танк</th><th>На экране</th><th>Уровень, м</th></tr></thead><tbody>${ok.map((x,i)=>`<tr><td>${esc(x.tank)}</td><td class="num">${esc(x.shown??'')}</td><td><input class="v" data-ph="${i}" value="${esc(+x.level)}" inputmode="decimal"></td></tr>`).join('')}</tbody></table>${j.trim!=null||j.list!=null?`<p class="note">С экрана: trim ${esc(j.trim??'—')}, list ${esc(j.list??'—')} <label><input type="checkbox" id="phTL"> применить</label></p>`:''}${j.note?`<p class="note">${esc(j.note)}</p>`:''}<div class="row"><button class="btn pri" id="phOk">Записать</button><button class="btn" data-close>Отмена</button></div>`);
-      $('#phOk').onclick=()=>{ok.forEach((x,i)=>{const v=num($(`[data-ph="${i}"]`).value);if(v==null)return;const k=kind==='cargo'?'cargo|'+names.indexOf(x.tank):'tanks|'+x.tank;commit(k,String(v),x.tank+' (фото)')});
-        if($('#phTL')?.checked){if(j.trim!=null){commit('trim',String(Math.abs(j.trim)),'Trim (фото)');commit('trimDir',j.trim>0?1:-1,'Trim dir')}if(j.list!=null){commit('heel',String(Math.abs(j.list)),'List (фото)');commit('heelDir',j.list<0?-1:1,'List dir')}}
-        closeDlg();renderAll();toast('Значения записаны')};
-    }catch(e){openDlg(`<h2>Не получилось</h2><p class="note">${esc(e.code==='not_granted'?'Доступ к Claude не разрешён.':e.code==='rate_limited'?'Слишком часто — попробуйте через минуту.':(e.message||'Не удалось распознать снимок.'))}</p><div class="row"><button class="btn" data-close>Закрыть</button></div>`)}
-  };fi.click();
-}
-function openDlg(h){$('#dlgBody').innerHTML=h;$('#dlg').hidden=false}
-function closeDlg(){$('#dlg').hidden=true}
-
-// ---------- settings ----------
+  $('#p-log').innerHTML=`<h2 class="h2">Журнал изменений</h2><p class="note">Что было, что стало и когда. «Вернуть» восстанавливает прежнее значение.</p>`+(L.length?`<div class="card scroll"><table class="tbl"><thead><tr><th>Поле</th><th>Было</th><th>Стало</th><th>Время</th><th></th></tr></thead><tbody>${L.map(h=>`<tr style="${h.i>=hp?'opacity:.45':''}"><td>${esc(h.l)}</td><td class="n">${h.m?h.m.length+' знач.':esc(h.o??'—')}</td><td class="n">${h.m?'':esc(h.n??'—')}</td><td class="n">${esc(new Date(h.t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}</td><td>${!h.m&&h.o!=null?`<button class="btn sm" data-rest="${esc(h.k)}" data-v="${esc(h.o)}">вернуть</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Изменений ещё не было.</p>')}
+function renderConst(){if(!E){$('#p-const').innerHTML='<p class="note">Константы и порожнее — только для CLEAN PLANET (данные SM).</p>';return}
+  const L=E.S.light,g=st.cgrp??0;
+  $('#p-const').innerHTML=`<h2 class="h2">Константы и порожнее</h2><div class="seg" id="cgrp" style="margin-bottom:10px">${[['0','Отход'],['1','Половина'],['2','Приход'],['ldp','Из LDP']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${String(g)===v}">${l}</button>`).join('')}</div>
+  <div class="card"><table class="tbl"><thead><tr><th>Статья</th><th>Вес, т</th><th>LCG</th><th>VCG</th></tr></thead><tbody>${E.S.consts.map((q,i)=>`<tr><td>${esc(q.n)}</td><td><input class="v n" style="width:90px;height:40px;font-size:16px;text-align:right" data-k="cw|${i}" data-l="Константа ${esc(q.n)}" inputmode="decimal" value="${esc(st.cw?.[i]??'')}" placeholder="${f(cwOf(i)??0,2)}"></td><td class="n">${f(q.lcg,2)}</td><td class="n">${f(q.vcg,2)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Итого</td><td class="n">${f(E.S.consts.reduce((a,q,i)=>a+(cwOf(i)||0),0),2)}</td><td></td><td></td></tr></tfoot></table></div>
+  <div class="card"><table class="tbl"><tbody><tr><td>Порожнее (Lightweight), т</td><td class="n">${f(L.w,1)}</td></tr><tr><td>LCG от миделя / VCG, м</td><td class="n">${f(L.lcg,3)} / ${f(L.vcg,2)}</td></tr><tr><td><label for="rho">Плотность забортной воды, т/м³</label></td><td><input class="v n" id="rho" data-k="rho" data-l="Плотность забортной воды" style="width:100px;height:40px;font-size:16px;text-align:right" inputmode="decimal" value="${esc(st.rho??'1.025')}"></td></tr></tbody></table></div>
+  <p class="note">LCG — от миделя (+ в нос), мидель 137.5 м от AP. Пустое поле веса = значение выбранного набора.</p>`;
+  $('#cgrp').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v==='ldp'?'ldp':+b.dataset.v;const ch=[['cgrp',v]];if(v!=='ldp')E.S.consts.forEach((q,i)=>ch.push(['cw|'+i,null]));commitMany(ch,'Набор констант');renderConst()}}
 function renderSet(){
-  $('#shipSel').innerHTML=SHIPS.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');$('#shipSel').value=ship.id;
-  $('#shipSrc').textContent='Источник: '+ship.src;$('#oRC').checked=opts.roundCorr;$('#oRL').checked=opts.roundLevel;
-  selfTest();
-}
+  $('#p-set').innerHTML=`<h2 class="h2">Настройки и данные</h2>
+  <div class="card"><label class="lbl" for="shipSel">Судно / набор таблиц</label><select id="shipSel">${SHIPS.map(s=>`<option value="${s.id}"${s.id===ship.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select><p class="note">Источник: ${esc(ship.src)}</p>
+  <label class="row"><input type="checkbox" id="oRC" style="width:22px;height:22px"${opts.roundCorr?' checked':''}> Округлять поправки до 1 мм (как в таблицах и примерах SGS)</label>
+  <label class="row"><input type="checkbox" id="oRL" style="width:22px;height:22px"${opts.roundLevel?' checked':''}> Округлять исправленный уровень до 1 мм</label>
+  <div class="lbl" style="margin-top:6px">Тема</div><div class="seg" id="theme">${[['dark','Тёмная'],['light','Светлая'],['auto','Как в системе']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${(opts.theme||'dark')===v}">${l}</button>`).join('')}</div></div>
+  <div class="card"><h2>Резервная копия</h2><p class="note">Текущая кондиция, сохранённые кондиции, план и журнал. Сохраняйте перед переустановкой или сменой телефона.</p><div class="row"><button class="btn pri" id="bkSave">Сохранить в файл</button><button class="btn" id="bkLoad">Восстановить</button></div><div class="row"><button class="btn sm" id="expBtn">Копировать текстом</button><button class="btn sm" id="impBtn">Вставить текстом</button></div><textarea id="impTxt" hidden style="width:100%;min-height:120px;font:14px monospace;border-radius:10px;border:1px solid var(--line2);background:var(--in);color:var(--ink);padding:8px"></textarea><p class="note" id="setMsg"></p></div>
+  <div class="card"><h2>Проверка расчёта</h2><div id="selftest" class="note"></div></div>`;
+  $('#shipSel').onchange=e=>{commit('ship',e.target.value,'Набор таблиц');renderAll();renderSet()};
+  $('#oRC').onchange=e=>{opts.roundCorr=e.target.checked;LS.set('opts',opts);recalc()};$('#oRL').onchange=e=>{opts.roundLevel=e.target.checked;LS.set('opts',opts);recalc()};
+  $('#theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;opts.theme=b.dataset.v;LS.set('opts',opts);applyTheme();renderSet()};
+  $('#expBtn').onclick=()=>copy(JSON.stringify(backupObj()),'Резервная копия скопирована');
+  $('#impBtn').onclick=()=>{const t=$('#impTxt');if(t.hidden){t.hidden=false;t.placeholder='Вставьте JSON и нажмите ещё раз';t.focus();return}try{restoreObj(JSON.parse(t.value));t.hidden=true;t.value='';toast('Данные восстановлены')}catch(e){toast('Не похоже на резервную копию')}};
+  $('#bkSave').onclick=()=>{const d=new Date();shareAfter=false;saveBlob(new Blob([JSON.stringify(backupObj())],{type:'application/json'}),`LNG Loadicator backup ${d.toISOString().slice(0,10)}.json`,$('#setMsg'))};
+  $('#bkLoad').onclick=()=>pickFiles('#bkIn',files=>{if(!files.length)return;try{restoreObj(JSON.parse(new TextDecoder().decode(files[0].buf)));toast('Данные восстановлены')}catch(e){toast('Это не файл копии LNG Loadicator')}});
+  selfTest()}
+function applyTheme(){const t=opts.theme||'dark',dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light'}
+function backupObj(){return{app:'LNG Loadicator',v:3,t:new Date().toISOString(),state:st,conds:LS.get('conds',[]),hist,opts}}
+function restoreObj(j){if(!j||!j.state)throw new Error('bad');st=Object.assign(blank(),j.state);if(j.conds)LS.set('conds',j.conds);if(j.hist){hist=j.hist;hp=hist.length}if(j.opts){opts=j.opts;LS.set('opts',opts);applyTheme()}save();renderAll();if(tab==='set')renderSet()}
+// reference: SM printout COND. NO.39 (Quarterly Backup Loadicator Test 26.08.2023)
+const C39={vol:[24445.413,44980.627,44984.577,44981.313,500.777,0,0,0,0,0,0,0,0,0,1645.69,2403.421,2431.155,206.956,206.956,206.956,206.956,206.956,206.956,310.386,103.459,166.277,103.459,143.933,132.329,132.329,0,0,31.076,35.819,35.819,31.076,0,185.65,185.65,70.88,92.04,14.38,2.876,2.876,2.876,3.421,3.421,0],
+  sg:[.5,.5,.5,.5,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,.99,.99,.99,.99,.99,.99,.99,.99,.9,.9,.9,.9,.9,.9,.9,.9,.9,.9,.9,.9,.9,.9,1,1,1,1,1,1,1,1,1,1,1],cw:[5.28,6.84,75.64,38.41,127.2,15.13,0,0]};
 function selfTest(){
   const out=[],ok=(a,b,t)=>Math.abs(a-b)<t?'✓':'✗',o={roundCorr:true};
   const cp=SHIPS.find(s=>s.id==='cp_sm'),co=SHIPS.find(s=>s.id==='co_tab');
-  if(cp){const r=ENG.cargo(cp.cargo[1],'N',1.553,-2.8,0.2,o);out.push(`CLEAN PLANET, таблицы SM, пример SGS (танк №2, радар 1553 мм, дифф. 2.8 м на корму, крен 0.2° на правый борт): ${f(r.cTrim*1000,0)} / +${f(r.cHeel*1000,0)} мм → ${r.Hc.toFixed(3)} м → <b>${r.V.toFixed(3)} м³</b>, в сертификате 1991.994 ${ok(r.V,1991.994,5e-4)}`)}
+  if(cp){const r=ENG.cargo(cp.cargo[1],'N',1.553,-2.8,0.2,o);out.push(`CLEAN PLANET, пример SGS (танк №2, 1553 мм, дифф. 2.8 м на корму, крен 0.2° П): <b>${r.V.toFixed(3)} м³</b>, в сертификате 1991.994 ${ok(r.V,1991.994,5e-4)}`)}
   if(co){const r=ENG.cargo(co.cargo[1],'N',1.553,-2.8,0.2,o);out.push(`CLEAN OCEAN, тот же пример: <b>${r.V.toFixed(3)} м³</b>, в сертификате 1993.664 ${ok(r.V,1993.664,5e-4)}`);
     const t=co.tanks.find(x=>x.name==='NO.1 W.B.T.(P)');const d=ENG.fromDrafts(6.5,7.5,6.85,7.15,45.6);const b=ENG.other(t,'F',3.6,d.trim,d.heel,o);
-    out.push(`CLEAN OCEAN, пример по балласту (NO.1 WBT(P), замер 3.60 м, осадки F 6.50 / A 7.50 / P 6.85 / S 7.15): крен ${d.heel.toFixed(3)}°, поправка ${f(b.cHeel*100,1)} см → <b>${b.V.toFixed(1)} м³</b>, в таблице 1556.1 ${ok(b.V,1556.1,0.05)}`)}
-  if(cp){ // сверка с экраном SM 28.1 (Planned 75, Trim Corr -1.30, Heel Corr 0)
-    const TK=i=>cp.tanks.find(t=>t.idx===i);
-    const snd=[[16,6.27,683.93],[18,9.55,123.96],[19,10.32,133.65],[20,14.23,184.23],[21,13.92,180.23],[22,8.32,108.09],[23,12.92,167.49],[24,1.46,29.00],[25,8.84,57.28],[26,4.15,81.50],[27,6.69,43.50],[28,1.31,17.43],[29,1.46,34.84],[30,1.46,34.84]];
-    let mx=0;snd.forEach(([i,s_,v])=>{mx=Math.max(mx,Math.abs(ENG.other(TK(i),'F',s_,-1.3,0,o).V-v))});
-    const bl=[[5,1870,16.71],[6,180,1.80],[7,3700,14.21],[8,3330,12.04],[9,5300,20.17],[10,5300,20.16],[11,5360,19.93],[12,5360,19.92],[13,5300,21.21],[14,5300,21.21],[15,169,1.81]];
-    const okb=bl.filter(([i,v,s_])=>Math.abs(ENG.otherLevelFor(TK(i),'F',v,-1.3,0,o)-s_)<0.0051).length;
-    const cg=[[0,5795,7.46],[1,11095,6.56],[2,12010,7.07],[3,11553,6.81]];
-    const okc=cg.filter(([i,v,s_])=>Math.abs(ENG.mainLevel(cp.cargo[i],'N',v)-s_)<0.0051).length;
-    out.push(`Сверка с экраном ShipManager 28.1 (Planned 75, Trim Corr −1.30): топливо/масло, замер → объём, ${snd.length} танков, макс. расхождение <b>${mx.toFixed(2)} м³</b> (замеры на экране округлены до 0.01 м) ✓; балласт, объём → замер: <b>${okb}/${bl.length}</b> совпали до 0.01 м ${okb===bl.length?'✓':'✗'}; груз, объём → уровень: <b>${okc}/4</b> ${okc===4?'✓':'✗'}`)}
-  $('#selftest').innerHTML=out.map(x=>`<p>${x}</p>`).join('');
-}
+    out.push(`CLEAN OCEAN, балласт NO.1 WBT(P), замер 3.60 м: <b>${b.V.toFixed(1)} м³</b>, в таблице 1556.1 ${ok(b.V,1556.1,0.05)}`)}
+  if(cp&&cp.stab){const e=STAB.make(cp.stab);const S_=e.S;
+    const r=e.condition({vol:C39.vol,sg:C39.sg,consts:S_.consts.map((q,i)=>({n:q.n,ae:q.ae,fe:q.fe,lcg:q.lcg,vcg:q.vcg,tcg:0,w:C39.cw[i]})),rho:1.025}),s=e.stability(r);
+    out.push(`Распечатка SM, Cond 39 (полный груз): Δ <b>${r.disp.toFixed(1)}</b> (124 085.0 ${ok(r.disp,124085,0.2)}), KG <b>${r.kg.toFixed(3)}</b> (16.318 ${ok(r.kg,16.318,6e-4)}), GoM <b>${r.gom.toFixed(3)}</b> (2.828 ${ok(r.gom,2.828,6e-4)}), max GZ <b>${s.gzmax.toFixed(3)}</b> при ${s.angmax}° (2.545 при 40° ${ok(s.gzmax,2.545,1.1e-3)}), площадь 0–40° <b>${s.crit[4].v.toFixed(3)}</b> (0.904 ${ok(s.crit[4].v,0.904,6e-4)}), осадка носом <b>${r.fwd.toFixed(3)}</b> (12.708, допуск 1 см ${ok(r.fwd,12.708,0.01)})`)}
+  $('#selftest').innerHTML=out.map(x=>`<p>${x}</p>`).join('')}
 
-// ---------- wiring ----------
-function recalc(){const tt=totals();$('#tV').textContent=tt.n?f(tt.V,3):'—';$('#tM').textContent=tt.n?f(tt.M,1):'—';$('#tB').textContent=tt.B?f(tt.B,1):'—';renderRail();updCargo();updTable(ballastTanks(),'b');drawPlan();updOther();if(tab==='report')renderReport();if(tab==='log')renderLog();$('#undo').disabled=hp<=0;$('#redo').disabled=hp>=hist.length}
-function renderAll(){if(st.ship!==ship.id){ship=SHIPS.find(s=>s.id===st.ship)||SHIPS[0];st.ship=ship.id}
-  $('#shipLbl').textContent=ship.name;$('#beamLbl').textContent=ship.beam;
-  renderCargoCards();renderBallast();renderOther();if(tab==='plan')renderPlan();if(tab==='report')renderReport();if(tab==='set')renderSet();if(tab==='log')renderLog();recalc()}
+// ---------- photo reading (web version only) ----------
+let sampleNS=null;
+async function readPhoto(kind){
+  const fi=$('#fileIn');fi.value='';fi.onchange=async()=>{const file=fi.files[0];if(!file)return;
+    openDlg(`<h2>Читаю снимок…</h2><p class="note">Ничего не будет записано без вашего подтверждения.</p>`);
+    const list=kind==='cargo'?ship.cargo.map(t=>t.name):TK.filter(t=>t.grp==='ballast').map(t=>t.name);
+    const prompt=`You read a photo of a ship's ${kind==='cargo'?'LNG cargo tank gauging (CTMS) screen':'IAS / tank monitoring mimic screen'}. Extract the LEVEL reading of each tank in metres (convert from mm or cm if needed). Map each to exactly one of these tank names: ${JSON.stringify(list)}. Also extract trim (m, negative = by stern) and list (deg, negative = port) if shown. Reply with ONLY JSON: {"levels":[{"tank":"<exact name>","level":<number>,"shown":"<text as on screen>"}],"trim":<number|null>,"list":<number|null>,"note":"<short note>"}. Skip tanks you cannot read; never guess.`;
+    try{const res=await sampleNS(prompt,{images:[file],modelTier:'default'});const j=JSON.parse(res.text.match(/\{[\s\S]*\}/)[0]);
+      const okL=(j.levels||[]).filter(x=>list.includes(x.tank)&&isFinite(+x.level));
+      openDlg(`<h2>Проверьте значения</h2><table class="tbl"><thead><tr><th>Танк</th><th>На экране</th><th>Уровень, м</th></tr></thead><tbody>${okL.map((x,i)=>`<tr><td>${esc(x.tank)}</td><td class="n">${esc(x.shown??'')}</td><td><input class="v" data-ph="${i}" value="${esc(+x.level)}" inputmode="decimal"></td></tr>`).join('')}</tbody></table>${j.note?`<p class="note">${esc(j.note)}</p>`:''}<div class="row"><button class="btn pri" id="phOk">Записать</button><button class="btn" data-close>Отмена</button></div>`);
+      $('#phOk').onclick=()=>{const ch=[];okL.forEach((x,i)=>{const v=num($(`[data-ph="${i}"]`).value);if(v==null)return;if(kind==='cargo'){const k=list.indexOf(x.tank);ch.push(['cargo|'+k,String(v)],['vol|'+k,null])}else{const t=TK.find(q=>q.name===x.tank);ch.push(['tanks|'+x.tank,String(v)],['vol|'+t.k,null])}});commitMany(ch,'Значения с фото');closeDlg();renderAll();toast('Значения записаны')};
+    }catch(e){openDlg(`<h2>Не получилось</h2><p class="note">${esc(e.message||'Не удалось распознать снимок.')}</p><div class="row"><button class="btn" data-close>Закрыть</button></div>`)}};fi.click()}
+function openDlg(h){$('#dlgBody').innerHTML=h;$('#dlg').hidden=false}
+function closeDlg(){$('#dlg').hidden=true;shK=null}
+
+// ---------- navigation / wiring ----------
+function openMenu(){openDlg(`<div class="grab"></div><h2>Меню</h2><div class="menu">${[['log','Журнал изменений'],['const','Константы и порожнее'],['set','Настройки, копия, проверка'],['about','О приложении']].map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('')}</div>`);
+  $$('.menu [data-m]').forEach(b=>b.onclick=()=>{closeDlg();const m=b.dataset.m;if(m==='about'){if(window.Engine&&Engine.about)Engine.about();else toast('LNG Лодикатор — резервный расчёт по таблицам ShipManager');return}go(m)})}
+function go(t){if(t!==tab)prevTab=['ov','cargo','tk','rep','plan'].includes(tab)?tab:prevTab;tab=t;
+  $$('.nav button').forEach(b=>{if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $$('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
+  if(t==='ov')renderOv();if(t==='tk')renderTanks();if(t==='rep')renderRep();if(t==='plan')renderPlan();if(t==='log')renderLog();if(t==='const')renderConst();if(t==='set')renderSet();
+  LS.set('tab',['ov','cargo','tk','rep','plan'].includes(t)?t:'ov');window.scrollTo(0,0)}
+function subtitle(){$('#ttl').firstChild.nodeValue=ship.id==='cp_sm'?'CLEAN PLANET':ship.short.replace(/\s*\(.*\)/,'');
+  $('#sub').textContent=[st.name||'Текущая кондиция',CUR?'ρ '+f(CUR.r.rho,3):''].filter(Boolean).join(' · ')}
+function recalc(){compute();subtitle();renderRail();updCargo();if(tab==='tk'){updTanks();if(shK!=null&&!$('#dlg').hidden){}}if(tab==='ov')renderOv();if(tab==='rep')renderRep();if(tab==='log')renderLog();if(tab==='plan')renderPlan();save()}
+function renderAll(){if(st.ship!==ship?.id){ship=SHIPS.find(s=>s.id===st.ship)||SHIPS[0];st.ship=ship.id}
+  E=ship.stab?STAB.make(ship.stab):null;buildTK();$('#beamLbl').textContent=ship.beam;
+  renderCargoCards();go(tab);recalc()}
 const origs=new WeakMap();
 document.addEventListener('focusin',e=>{const el=e.target;if(el.dataset&&el.dataset.k&&!origs.has(el))origs.set(el,get(el.dataset.k))});
-document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.k){const v=el.value.trim();if(origs.has(el)){put(el.dataset.k,origs.get(el));origs.delete(el)}commit(el.dataset.k,v===''?null:v.replace(',','.'),el.dataset.l)}});
-document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.k){if(!origs.has(el))origs.set(el,get(el.dataset.k));put(el.dataset.k,el.value.trim()===''?null:el.value.trim().replace(',','.'));recalcLive()}});
-let rl;function recalcLive(){cancelAnimationFrame(rl);rl=requestAnimationFrame(()=>{const tt=totals();$('#tV').textContent=tt.n?f(tt.V,3):'—';$('#tM').textContent=tt.n?f(tt.M,1):'—';$('#tB').textContent=tt.B?f(tt.B,1):'—';updCargo();updTable(ballastTanks(),'b');drawPlan();updOther()})}
-// mark inputs with keys for generic handling
+document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.k)return;const v=el.value.trim();if(origs.has(el)){put(el.dataset.k,origs.get(el));origs.delete(el)}
+  const val=v===''?null:v.replace(',','.'),k=el.dataset.k;if(k.startsWith('cargo|'))delete liveLvl[k.split('|')[1]];
+  if(k.startsWith('cargo|'))commitMany([[k,val],['vol|'+k.split('|')[1],null]],el.dataset.l);else commit(k,val,el.dataset.l);
+  if(k.startsWith('cw|')||k==='rho')renderConst()});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.k&&el.dataset.k.startsWith('cargo|')){const i=el.dataset.k.split('|')[1],v=el.value.trim();if(v==='')delete liveLvl[i];else liveLvl[i]=v.replace(',','.');liveUpd()}});
+let rl;function liveUpd(){cancelAnimationFrame(rl);rl=requestAnimationFrame(updCargo)}
 const bindK=(id,k,l)=>{const el=$(id);el.dataset.k=k;el.dataset.l=l};
-bindK('#trim','trim','Дифферент');bindK('#heel','heel','Крен');bindK('#dens','dens','Плотность LNG');bindK('#sgB','sgB','Плотность балласта');
-['name','port','voy','by'].forEach(k=>bindK('#r'+k[0].toUpperCase()+k.slice(1),k,'Отчёт: '+k));
+bindK('#trim','trim','Дифферент');bindK('#heel','heel','Крен');bindK('#dens','dens','Плотность LNG');
 $('#trimDir').onclick=e=>{const b=e.target.closest('button');if(b)commit('trimDir',+b.dataset.v,'Дифферент: нос/корма')};
 $('#heelDir').onclick=e=>{const b=e.target.closest('button');if(b)commit('heelDir',+b.dataset.v,'Крен: борт')};
-$('#gC').onchange=e=>{commit('gC',e.target.value,'Уровнемер')};$('#gT').onchange=e=>{commit('gT',e.target.value,'Источник уровня балласта')};
+$('#gC').onchange=e=>commit('gC',e.target.value,'Уровнемер');
 $('#draftsBtn').onclick=e=>{const d=$('#drafts');d.hidden=!d.hidden;e.target.setAttribute('aria-expanded',!d.hidden)};
-$('#zeroTL').onclick=()=>{commit('trim',null,'Дифферент');commit('heel',null,'Крен')};
+$('#zeroTL').onclick=()=>commitMany([['trim',null],['heel',null]],'Ровно');
+$('#calcTL').onclick=()=>{if(!CUR)return;const r=CUR.r;commitMany([['trim',Math.abs(r.trim).toFixed(2)],['trimDir',r.trim>0?1:-1],['heel',isFinite(r.heel)?Math.abs(r.heel).toFixed(2):null],['heelDir',r.heel<0?-1:1]],'Дифферент и крен — расчётные');toast('Поправки по расчётным дифференту и крену')};
 ['dF','dA','dP','dS'].forEach(k=>{const el=$('#'+k);el.dataset.k='drafts|'+k;el.dataset.l='Осадка '+k.slice(1);el.addEventListener('change',()=>{
-  const F=num($('#dF').value),A=num($('#dA').value),P=num($('#dP').value),S=num($('#dS').value);
-  if(F!=null&&A!=null){const t=F-A;commit('trim',Math.abs(t).toFixed(2),'Дифферент (осадки)');commit('trimDir',t>0?1:-1,'Дифферент: нос/корма')}
-  if(P!=null&&S!=null){const h=Math.atan((S-P)/ship.beam)*180/Math.PI;commit('heel',Math.abs(h).toFixed(3),'Крен (осадки)');commit('heelDir',h<0?-1:1,'Крен: борт')}})});
-$$('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));$$('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+tab));if(tab==='report')renderReport();if(tab==='log')renderLog();if(tab==='set')renderSet();if(tab==='plan')renderPlan();LS.set('tab',tab)});
-$('#undo').onclick=undo;$('#redo').onclick=redo;
+  const F=num($('#dF').value),A=num($('#dA').value),P=num($('#dP').value),S=num($('#dS').value),ch=[];
+  if(F!=null&&A!=null){const t=F-A;ch.push(['trim',Math.abs(t).toFixed(2)],['trimDir',t>0?1:-1])}
+  if(P!=null&&S!=null){const h=Math.atan((S-P)/ship.beam)*180/Math.PI;ch.push(['heel',Math.abs(h).toFixed(3)],['heelDir',h<0?-1:1])}
+  if(ch.length)commitMany(ch,'Дифферент/крен из осадок')})});
+$$('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+$('#undo').onclick=undo;$('#menuBtn').onclick=openMenu;
+$('#tkChips').onclick=e=>{const b=e.target.closest('[data-g]');if(b){tkGrp=b.dataset.g;renderTanks()}};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();e.shiftKey?redo():undo()}});
-document.addEventListener('click',e=>{const r=e.target.closest('[data-rest]');if(r){commit(r.dataset.rest,r.dataset.v,'Возврат значения');renderAll();return}
-  const fo=e.target.closest('[data-focus]');if(fo){$('#'+fo.dataset.focus)?.focus();return}
-  if(e.target.closest('[data-close]')){closeDlg();return}if(e.target.id==='dlg'){closeDlg();return}
-  const ld=e.target.closest('[data-load]');if(ld){const c=LS.get('conds',[])[+ld.dataset.load];if(c){hist=hist.slice(0,hp);hist.push({k:'*',o:null,n:null,t:Date.now(),l:'Открыта кондиция '+(c.st.name||'')});hp=hist.length;st=JSON.parse(JSON.stringify(c.st));save();renderAll();toast('Кондиция открыта')}return}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-rest]');if(r){const k=r.dataset.rest;commitMany(k.startsWith('cargo|')?[[k,r.dataset.v],['vol|'+k.split('|')[1],null]]:[[k,r.dataset.v]],'Возврат значения');renderAll();return}
+  const tk=e.target.closest('[data-tk]');if(tk){openTank(+tk.dataset.tk);return}
+  if(e.target.closest('[data-close]')){closeDlg();return}if(e.target.id==='dlg'){closeDlg();if(tab==='tk')updTanks();return}
+  const po=e.target.closest('[data-popen]');if(po){openLDP(st.plan[+po.dataset.popen]);return}
+  const pd=e.target.closest('[data-pdel]');if(pd){st.plan.splice(+pd.dataset.pdel,1);save();renderPlan();return}
+  const ld=e.target.closest('[data-load]');if(ld){const c=LS.get('conds',[])[+ld.dataset.load];if(c){hist=hist.slice(0,hp);hist.push({k:'*',o:null,n:null,t:Date.now(),l:'Открыта кондиция '+(c.st.name||'')});hp=hist.length;st=Object.assign(blank(),JSON.parse(JSON.stringify(c.st)));save();renderAll();toast('Кондиция открыта')}return}
   const dl=e.target.closest('[data-del]');if(dl){const L=LS.get('conds',[]);L.splice(+dl.dataset.del,1);LS.set('conds',L);renderConds();return}});
-$('#saveCond').onclick=()=>{const L=LS.get('conds',[]);L.unshift({t:Date.now(),ship:ship.short,V:totals().V,st:JSON.parse(JSON.stringify(st))});LS.set('conds',L.slice(0,60));renderConds();toast('Кондиция сохранена')};
-$('#newCond').onclick=()=>{const L=LS.get('conds',[]);L.unshift({t:Date.now(),ship:ship.short,V:totals().V,st:JSON.parse(JSON.stringify(st))});LS.set('conds',L.slice(0,60));
-  hist=hist.slice(0,hp);Object.entries(st.cargo).forEach(([k,v])=>hist.push({k:'cargo|'+k,o:v,n:null,t:Date.now(),l:'Очистка: танк '+(+k+1)}));Object.entries(st.tanks).forEach(([k,v])=>hist.push({k:'tanks|'+k,o:v,n:null,t:Date.now(),l:'Очистка: '+k}));hp=hist.length;
-  st.cargo={};st.tanks={};st.name='';save();renderAll();toast('Предыдущая сохранена, уровни очищены')};
-$('#pdfBtn').onclick=makePDF;$('#copyPlan').onclick=()=>copy(planTSV(),'Скопировано — вставьте в таблицу Cargo Plan');
-$('#copyTxt').onclick=()=>copy(planTSV().replace(/\t/g,'  '),'Скопировано');
-$('#shipSel').onchange=e=>{commit('ship',e.target.value,'Набор таблиц');renderAll();renderSet()};
-$('#oRC').onchange=e=>{opts.roundCorr=e.target.checked;LS.set('opts',opts);recalc()};$('#oRL').onchange=e=>{opts.roundLevel=e.target.checked;LS.set('opts',opts);recalc()};
-$('#expBtn').onclick=()=>copy(JSON.stringify(backupObj()),'Резервная копия скопирована');
-$('#impBtn').onclick=()=>{const t=$('#impTxt');if(t.hidden){t.hidden=false;t.placeholder='Вставьте сюда JSON и нажмите кнопку ещё раз';t.focus();return}
-  try{restoreObj(JSON.parse(t.value));t.hidden=true;t.value='';toast('Данные восстановлены')}catch(e){toast('Не похоже на резервную копию')}};
-function backupObj(){return{app:'LNG Loadicator',v:2,t:new Date().toISOString(),state:st,conds:LS.get('conds',[]),hist,opts}}
-function restoreObj(j){if(!j||!j.state)throw new Error('bad');st=j.state;if(j.conds)LS.set('conds',j.conds);if(j.hist){hist=j.hist;hp=hist.length}if(j.opts){opts=j.opts;LS.set('opts',opts)}save();renderAll();renderSet()}
-$('#bkSave').onclick=()=>{const d=new Date();saveBlob(new Blob([JSON.stringify(backupObj())],{type:'application/json'}),`LNG Loadicator backup ${d.toISOString().slice(0,10)}.json`,$('#repMsg'));toast('Копия сохраняется в Download/LNG Loadicator')};
-$('#bkLoad').onclick=()=>pickFiles('#bkIn',files=>{if(!files.length)return;try{restoreObj(JSON.parse(new TextDecoder().decode(files[0].buf)));toast('Данные восстановлены')}catch(e){toast('Это не файл копии LNG Loadicator')}});
-if(window.Engine&&Engine.about){$('#aboutBtn').hidden=false;$('#aboutBtn').onclick=()=>Engine.about()}
+$('#p-plan').addEventListener('change',e=>{const k=e.target.dataset.ptrim;if(k==null)return;const v=num(e.target.value);st.plan[+k].trim=v??0;save();renderPlan()});
+window.onFileSaved=(ok,name)=>{if(!ok){toast('Не удалось сохранить файл');return}if(shareAfter&&window.Android&&Android.shareFile){shareAfter=false;Android.shareFile();return}
+  openDlg(`<div class="grab"></div><h2>Файл сохранён</h2><p class="note">Download / LNG Loadicator / ${esc(name)}</p><div class="row"><button class="btn pri" id="fOpen">Открыть</button><button class="btn" id="fShare">Отправить</button><button class="btn" data-close>Готово</button></div>`);
+  $('#fOpen').onclick=()=>Android.openFile();$('#fShare').onclick=()=>Android.shareFile()};
 window.toast=toast;
-window.handleBack=()=>{if(!$('#dlg').hidden){closeDlg();return true}if(tab!=='cargo'){$('.tabs button[data-t=cargo]').click();return true}return false};
+window.handleBack=()=>{if(!$('#dlg').hidden){closeDlg();if(tab==='tk')updTanks();return true}if(!['ov','cargo','tk','rep','plan'].includes(tab)){go(prevTab);return true}if(tab!=='ov'){go('ov');return true}return false};
 $('#photoC').onclick=()=>readPhoto('cargo');$('#photoB').onclick=()=>readPhoto('tanks');
 
 // ---------- boot ----------
-async function boot(){
-  try{const el=document.getElementById('ships-data');
-    if(window.SHIPS_DATA)SHIPS=window.SHIPS_DATA;else if(el)SHIPS=JSON.parse(el.textContent);else{const r=await fetch('ships.json');SHIPS=await r.json()}
-  }catch(e){$('#shipLbl').textContent='Не удалось загрузить таблицы';return}
+function boot(){
+  applyTheme();
+  try{SHIPS=window.SHIPS_DATA;if(!SHIPS)throw 0}catch(e){$('#sub').textContent='Не удалось загрузить таблицы';return}
   SHIPS=SHIPS.map(unpack);
-  if(!st)st=blank();st.drafts??={};st.sg??={};if(st.mig!==2){st.gT=null;st.mig=2}
+  if(!st)st=blank();st=Object.assign(blank(),st);st.drafts??={};st.sg??={};st.vol??={};if(st.mig!==2){st.gT=null;st.mig=2}
   ship=SHIPS.find(s=>s.id===st.ship)||SHIPS[0];st.ship=ship.id;
-  const t0=LS.get('tab','cargo');const tb=$(`.tabs button[data-t="${t0}"]`);
-  renderAll();if(tb)tb.click();save();
-  if(window.claude?.use){claude.use('sample').then(async s=>{if(!s)return;try{const lim=await s.limits();if(!lim||!lim.images)return}catch(e){return}sampleNS=s;$('#photoC').hidden=false;$('#photoB').hidden=false})}
+  tab=LS.get('tab','ov');if(!['ov','cargo','tk','rep','plan'].includes(tab))tab='ov';
+  renderAll();save();
+  if(window.claude?.use){claude.use('sample').then(async s=>{if(!s)return;try{const lim=await s.limits();if(!lim||!lim.images)return}catch(e){return}sampleNS=s;$('#photoC').hidden=false;$('#photoB').hidden=false}).catch(()=>{})}
 }
 boot();
 }
