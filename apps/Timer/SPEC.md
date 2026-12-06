@@ -4,7 +4,7 @@
 Тот же таймер, что сайт https://coitodragon.github.io/Timer/, но приложением: пресеты, раунды/сеты, упражнения по раундам, история, «Продолжить тренировку» после вылета.
 
 ## Решения (06.12.2026)
-- Один репозиторий `Timer`: сайт (index.html, sw.js — GitHub Pages) + `.github/workflows/build.yml` (APK/AAB, Release build-N).
+- Сайт — репозиторий `Timer` (GitHub Pages). Приложение собирается в отдельном репозитории `Timer-1` (там секреты; `gen.py apps/Timer ../Timer-1`), Release build-N.
 - Страница приложения = index.html сайта без Google Fonts, manifest и иконок: `python3 apps/Timer/sync.py ../Timer/index.html`, затем `tools/gen.py apps/Timer ../Timer`. Шрифт в приложении — системный Roboto Condensed (без запросов в интернет).
 - Голос — системный синтезатор Android (TTS, русский), `Android.speak/stop`. Звуки — WebAudio, без жеста (`setMediaPlaybackRequiresUserGesture(false)`). Громкость кнопками — медиа.
 - Экран не гаснет, пока приложение на экране и идёт тренировка (`Android.keepScreen`).
