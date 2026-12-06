@@ -50,7 +50,7 @@ jobs:
       - name: Write project files
         run: |
 {{FILES}}
-
+{{REPO_ASSETS}}
       - name: Signing key from GitHub Secrets
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}

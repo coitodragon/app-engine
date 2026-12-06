@@ -1,0 +1,30 @@
+{
+  "name": "LNG Лодикатор",
+  "workflowName": "LNG Loadicator",
+  "rootProject": "LNGLoadicator",
+  "package": "com.coito.lngload",
+  "apk": "LNGLoadicator.apk",
+  "keyAlias": "lngload",
+  "expectedCert": "e94c47711291dafa4f85692923782e2c41443afbb704df50509514c3bde619e6",
+  "versionPrefix": "1.0.",
+  "barColor": "#0B2230",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "Резервный лодикатор CLEAN PLANET: уровень, дифферент и крен → объём и масса груза и балласта по таблицам ShipManager, без интернета.",
+  "appAttrs": {"allowBackup": "false"},
+  "data": [
+    "Уровни, кондиции, план и журнал изменений хранятся в памяти приложения на этом телефоне.",
+    "PDF-отчёты и резервные копии сохраняются в Download/LNG Loadicator только по вашей кнопке.",
+    "Файлы кондиций SM (.LDP) приложение читает только тогда, когда вы сами выбираете их; они никуда не отправляются.",
+    "Таблицы танков взяты из ShipManager судна и лежат внутри приложения. Это резервный расчёт, а не одобренный классом прибор."
+  ],
+  "permissions": [
+    {"name": "Выбор файлов", "why": "открыть файлы кондиций SM (.LDP) и резервную копию, которые вы выбираете сами; отдельного разрешения не нужно"},
+    {"name": "Папка Download/LNG Loadicator", "why": "сохранить PDF-отчёт и резервную копию по вашей кнопке; отдельного разрешения не нужно"},
+    {"name": "Интернет", "why": "проверять и скачивать обновления с GitHub", "github": true},
+    {"name": "Установка приложений", "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения", "github": true}
+  ],
+  "repoAssets": [
+    {"from": "app-data/ships.js", "to": "app/src/main/assets/ships.js"}
+  ]
+}

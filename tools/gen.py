@@ -112,11 +112,22 @@ def build_yml(cfg, files):
         out.extend((IND + l) if l.strip() else '' for l in body[:-1].split('\n'))
         out.append(IND + tag)
     apk = cfg['apk']
-    y = fill(read(os.path.join(ENGINE, 'templates', 'build.yml')).replace('{{FILES}}', '@@FILES@@'), {
+    y = fill(read(os.path.join(ENGINE, 'templates', 'build.yml')).replace('{{FILES}}', '@@FILES@@').replace('{{REPO_ASSETS}}', '@@REPO_ASSETS@@'), {
         'NAME': cfg['workflowName'], 'ENGINE_VERSION': VERSION, 'APK': apk, 'AAB': apk[:-4] + '.aab',
         'KEY_ALIAS': cfg['keyAlias'], 'EXPECTED_CERT': cfg['expectedCert'], 'ARTIFACT': apk[:-4],
     })
-    return y.replace('@@FILES@@', '\n'.join(out))
+    y = y.replace('@@FILES@@', '\n'.join(out)).replace('@@REPO_ASSETS@@', '{{REPO_ASSETS}}')
+    # Large data files (over the 500 KB workflow limit) live in the app repository and are copied into the project.
+    ra = cfg.get('repoAssets') or []
+    step = ''
+    if ra:
+        step = ('\n      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2\n'
+                '        with:\n          path: _repo\n\n'
+                '      - name: Copy data files from the repository\n        run: |\n')
+        for x in ra:
+            step += IND + 'mkdir -p "$(dirname %s)" && cp "_repo/%s" "%s" && ls -l "%s"\n' % (x['to'], x['from'], x['to'], x['to'])
+        step += IND + 'rm -rf _repo\n'
+    return y.replace('{{REPO_ASSETS}}', step)
 
 
 def privacy_md(cfg):
