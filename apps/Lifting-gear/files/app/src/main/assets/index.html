@@ -207,32 +207,12 @@ const SHORT = ['Chain blocks', 'Wire slings', 'Strops', 'Ladders', 'Safety harne
 const ONE = ['Chain block', 'Wire sling', 'Strop', 'Ladder', 'Safety harness', 'Fall arrester', 'Recovery strop / pendant', 'Lifeboat sling', 'Pallet truck', 'Rescue tripod', 'Rescue davit'];
 
 /* ---------- помещения: одно место, записанное по-разному, = одно помещение ---------- */
-const ROOMS = [
-  [/e\/?r.*workshop|er\s*\/?\s*workshop/i, 'E/R Workshop, 2nd deck'],
-  [/deck\s*store/i, 'Deck store (U-deck)'],
-  [/bosun/i, 'Bosun locker / store'],
-  [/midship/i, 'Midship locker'],
-  [/general\s*store/i, 'General store'],
-  [/ppe/i, 'PPE locker'],
-  [/eta\s*box/i, 'ETA box'],
-  [/crane/i, 'E/R 2nd deck, port crane'],
-  [/emergency\s*exit|em.cy/i, 'E/R emergency exits'],
-  [/eto/i, 'ETO locker'],
-  [/g\/e/i, 'G/E locker'],
-  [/motor\s*room/i, 'Elec. motor room'],
-  [/cargo/i, 'Cargo comp'],
-  [/^p\.?\s*d\.?$/i, 'P.D'],
-  [/a-?deck.*safety/i, 'A-deck safety locker'],
-  [/lifeboat/i, 'Stbd lifeboat'],
-  [/^engine\s*room$/i, 'Engine room'],
-];
 function roomName(loc) {
   const l = String(loc || '').replace(/^\s*\d+\s*x\s+/i, '').replace(/\s+/g, ' ').trim();
   if (!l || /^n\/?a$/i.test(l)) return '';
-  for (const [rx, n] of ROOMS) if (rx.test(l)) return n;
-  return l.charAt(0).toUpperCase() + l.slice(1);
+  return l;
 }
-const rk = n => n.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
+const rk = n => String(n).toLowerCase().replace(/\be\s*\/\s*r\b/g, 'er').replace(/[^a-z0-9а-яё]+/gi, '');
 const NOWHERE = '';
 /* ---------- машина / палуба ---------- */
 const ZN = { m: 'Машина', d: 'Палуба' };
@@ -257,7 +237,7 @@ function fresh() {
   return { v: 2, meta: { vessel: 'CLEAN PLANET', date: today(), insp: 'C/O Semen Tkachenko', ce: 'Labilles Ronald' },
     items, round: {}, visited: {}, route: [], names: {}, seq: n, lastBuild: 0, started: today() };
 }
-function initRoom(it) { const lc = locCol(it.s); const n = lc >= 0 ? roomName(it.v[lc]) : ''; if (n) { S && (S.names[rk(n)] = n); return rk(n); } return NOWHERE; }
+function initRoom(it) { const lc = locCol(it.s); const n = lc >= 0 ? roomName(it.v[lc]) : ''; if (n) { const k = rk(n); if (S && S.names && !S.names[k]) S.names[k] = n; return k; } return NOWHERE; }
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || !S.items) { S = { names: {} }; S = Object.assign(fresh(), { names: S.names }); }
@@ -632,16 +612,18 @@ function renameRoom() {
   const raw = here.map(it => { const lc = locCol(it.s); return lc >= 0 ? (it.v[lc] || '').trim() : ''; }).find(x => x) || '';
   modal('<h2>Имя помещения</h2><div class="sub">' + here.length + ' предм. · ' + ZN[zoneOf(k)] + '</div>'
     + '<label for="rn">Новое имя</label><input id="rn" value="' + esc(nameOf(k)) + '">'
-    + (raw && raw !== nameOf(k) ? '<p class="hint">В форме сейчас: <b>' + esc(raw) + '</b></p>' : '')
+    + (raw && raw !== nameOf(k) ? '<p class="hint">В форме сейчас: <b>' + esc(raw) + '</b></p>' : '') + '<p class="hint">Впишите имя другого помещения — они объединятся.</p>'
     + '<label class="radio"><input type="radio" name="rs" value="app" checked><span><b>Только в приложении</b><br><span class="mut">В форме LOCATION останется как было</span></span></label>'
     + '<label class="radio"><input type="radio" name="rs" value="form" id="rsf"><span><b>И в форме F.ENG.23</b><br><span class="mut">Новое имя попадёт в LOCATION у всех ' + here.length + ' предметов</span></span></label>'
     + '<div class="two"><button class="btn line" onclick="closeModal()">Отмена</button><button class="btn ok" onclick="saveRename()">Сохранить</button></div>');
 }
 function saveRename() {
   const k = view.room, n = ($('rn').value || '').trim(); if (!n) { toast('Впишите имя'); return; }
-  S.names[k] = n;
-  if ($('rsf').checked) live().forEach(it => { if (it.room === k) { const lc = locCol(it.s); if (lc >= 0) it.v[lc] = n; } });
-  save(); closeModal(); render(); toast('Помещение: ' + n);
+  const form = $('rsf').checked, k2 = allRoomNames().map(([x]) => x).find(x => x !== k && (rk(nameOf(x)) === rk(n) || x === rk(n)));
+  const to = k2 || k; if (!k2) S.names[k] = n;
+  S.items.forEach(it => { if (it.room === k) { it.room = to; if (form) { const lc = locCol(it.s); if (lc >= 0) it.v[lc] = nameOf(to); } } });
+  if (k2) { if (S.visited[k]) S.visited[to] = 1; view.room = to; }
+  save(); closeModal(); render(); toast(k2 ? 'Объединено с ' + nameOf(to) : 'Помещение: ' + n);
 }
 
 /* ---------- итог ---------- */
@@ -815,17 +797,15 @@ window.onPicked = async function (name, b64) {
     const n = got.reduce((a, s) => a + s.rows.length, 0);
     if (!n) { modal('<h2>Пусто</h2><p>В ' + esc(name) + ' нет таблиц F.ENG.23.</p>'); return; }
     window._imp = got;
-    modal('<h2>Загрузить реестр</h2><p><b>' + esc(name) + '</b></p><ul>' + got.filter(s => s.rows.length).map(s => '<li>' + esc(SHORT[s.si]) + ': ' + s.rows.length + '</li>').join('') + '</ul><p class="mut">Реестр заменится данными из этой формы. Места, которые вы уже уточнили, сохранятся для тех же номеров. Отметки обхода очистятся.</p><div class="two"><button class="btn line" onclick="closeModal()">Отмена</button><button class="btn dark" onclick="applyImport()">Загрузить</button></div>');
+    modal('<h2>Загрузить реестр</h2><p><b>' + esc(name) + '</b></p><ul>' + got.filter(s => s.rows.length).map(s => '<li>' + esc(SHORT[s.si]) + ': ' + s.rows.length + '</li>').join('') + '</ul><p>Всё станет <b>как в форме</b>: список, номера, места (помещения — как написано в LOCATION).</p><p class="mut">Сбросятся отметки обхода, «Ищу», фото, ручные правки, имена и порядок помещений. Подходит и для нового судна.</p><button class="btn line" onclick="backup()">Сначала сохранить копию данных</button><div class="two"><button class="btn line" onclick="closeModal()">Отмена</button><button class="btn dark" onclick="applyImport()">Загрузить как в форме</button></div>');
   } catch (e) { modal('<h2>Не прочиталось</h2><div class="errbox">' + esc(e.message || String(e)) + '</div>'); }
 };
 function applyImport() {
-  const got = window._imp || [], keep = {};
-  S.items.forEach(it => { keep[it.s + '|' + norm(it.v[0] || '')] = it; });
+  const got = window._imp || [];
+  S.names = {}; S.zone = {}; S.route = []; S.round = {}; S.visited = {}; S.sf = -1; S.started = today();
   const items = [];
-  got.forEach(s => s.rows.forEach(vals => { const it = { id: 'i' + (++S.seq), s: s.si, v: vals, room: '' }; it.room = initRoom(it);
-    const k = keep[s.si + '|' + norm(vals[0] || '')]; if (k && k.room && (!it.room || locCol(it.s) < 0)) it.room = k.room; if (k && k.photo) it.photo = k.photo; if (k && k.oldTags) it.oldTags = k.oldTags; items.push(it); }));
-  const have = new Set(got.map(s => s.si)); S.items.forEach(it => { if (!have.has(it.s)) items.push(it); });
-  S.items = items; S.round = {}; S.visited = {}; save(); closeModal(); go('home'); toast('Реестр загружен: ' + items.length);
+  got.forEach(g => g.rows.forEach(vals => { const it = { id: 'i' + (++S.seq), s: g.si, v: vals, room: '' }; it.room = initRoom(it); items.push(it); }));
+  S.items = items; save(); closeModal(); go('home'); toast('Загружено как в форме: ' + live().length + ' позиций');
 }
 
 /* ---------- диалоги ---------- */
