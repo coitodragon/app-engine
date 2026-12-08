@@ -338,7 +338,12 @@ const STAB = (() => {
       const fsm = items.reduce((a, i) => a + i.fsm, 0), kg = vm / W, ggo = fsm / W; const ggoA = items.reduce((a, i) => a + (i.fsA || 0), 0) / W;
       const fp = floatPos(W, lcg, c.rho || 1.025, kg);
       const gm = fp.kmt - kg, gom = gm - ggo;
-      const heel = gom > 0 ? Math.atan(tcg / gom) * 180 / Math.PI : NaN;
+      // v3.6: heel as SM — zero of the GZ table (0, 0.1, 5, 10… deg) by linear interpolation (TEST 08.06.22: 0.102, Huelva: -0.442)
+      let heel = NaN;
+      if (gom > 0) { const knv = knAt(W * 1.025 / (c.rho || 1.025), fp.trim), A = S.kn.ang, at = Math.abs(tcg), rd = Math.PI / 180;
+        const xs = [0].concat(A), ys = [-at].concat(knv.map((k, i) => k - (kg + ggo) * Math.sin(A[i] * rd) - at * Math.cos(A[i] * rd)));
+        for (let j = 0; j < xs.length - 1; j++) if (ys[j] <= 0 && ys[j + 1] > 0) { heel = (xs[j] + (xs[j + 1] - xs[j]) * (-ys[j]) / (ys[j + 1] - ys[j])) * (tcg < 0 ? -1 : 1); break; }
+        if (isNaN(heel)) heel = Math.atan(tcg / gom) * 180 / Math.PI; }
       return Object.assign({ items, dwt, disp: W, lcg, tcg, kg, vm, fsm, ggo, ggoA, gomA: gm - ggoA, gm, gom, heel, rho: c.rho || 1.025 }, fp);
     }
     function knAt(D, trim) {
@@ -804,7 +809,7 @@ async function saveBlob(blob,fn,msgEl){
 
 // ---------- SM-format report (ShipManager-88 layout, US letter) ----------
 function makeSMReport(share){if(!CUR){toast(L('Nothing to report','Нечего печатать'));return}shareAfter=!!share;
-  const r=CUR.r,s=CUR.s,g=CUR.g,w=CUR.w,d=PDFDoc(612,792),NP=6,dt=new Date();
+  const r=CUR.r,s=CUR.s,g=CUR.g,w=CUR.w,d=PDFDoc(612,792),NP=7,dt=new Date();
   const p2=n=>String(n).padStart(2,'0'),hh=dt.getHours()%12||12;
   const dstr=`${p2(dt.getDate())}/${p2(dt.getMonth()+1)}/${dt.getFullYear()} ${p2(hh)}:${p2(dt.getMinutes())} ${dt.getHours()<12?'AM':'PM'}`;
   const F=(x,n)=>x==null||!isFinite(x)?'':(Math.abs(x)<0.5*10**-n?0:x).toFixed(n);
@@ -816,9 +821,9 @@ function makeSMReport(share){if(!CUR){toast(L('Nothing to report','Нечего 
   const C=[[36,'l'],[268,'r'],[312,'r'],[354,'r'],[408,'r'],[456,'r'],[504,'r'],[576,'r']];
   const row=(y,v,b)=>{v.forEach((t,i)=>d.text(C[i][1]==='l'?C[i][0]:C[i][0],y,String(t),7.5,{b,a:C[i][1]==='l'?'l':'r'}))};
   const hdr=y=>{row(y,['COMPART NAME','WGT','VOL.','DEN.','LCG','VCG','TCG','FSM'],1);row(y+9,['','(Mt)','(%)','(S/G)','(m)','(m)','(m)','(Mt-m)'],1);d.line(36,y+13,576,y+13,.4);return y+24};
-  const itemRow=(y,it)=>{row(y,[it.n,F(it.w,1),F(it.pct,3),F(it.sg,4),F(it.lcg,3),F(it.vcg,3),F(it.tcg,3),F(it.fsm,1)+'('+(it.mode||'A')+')']);return y+10};
+  const itemRow=(y,it)=>{row(y,[it.n,F(it.w,1),F(it.pct,1),F(it.sg,4),F(it.lcg,3),F(it.vcg,3),F(it.tcg,3),F(it.fsm,1)]);return y+10};
   const totRow=(y,lab,list,capSum)=>{const W=list.reduce((a,i)=>a+i.w,0),V=list.reduce((a,i)=>a+(i.vol||0),0),m=f=>W?list.reduce((a,i)=>a+i.w*i[f],0)/W:0;
-    row(y,[lab,F(W,1),capSum?F(V/capSum*100,3):'','',F(m('lcg'),3),F(m('vcg'),3),F(m('tcg'),3),F(list.reduce((a,i)=>a+i.fsm,0),1)],1);d.line(36,y-8,576,y-8,.3);return y+22};
+    row(y,[lab,F(W,1),'','',F(m('lcg'),3),F(m('vcg'),3),F(m('tcg'),3),F(list.reduce((a,i)=>a+i.fsm,0),1)],1);d.line(36,y-8,576,y-8,.3);return y+22};
   const tk=r.items.filter(i=>typeof i.k==='number'),cst=r.items.filter(i=>typeof i.k!=='number');
   const block=(y,gp,lab)=>{const list=tk.filter(i=>i.k>=gp.a&&i.k<=gp.b);list.forEach(it=>{y=itemRow(y,it)});const cap=list.reduce((a,i)=>a+capOf(i.k),0);return totRow(y,lab,list,cap)};
   // p1
@@ -832,12 +837,12 @@ function makeSMReport(share){if(!CUR){toast(L('Nothing to report','Нечего 
   const left=[['B.W. Tks',gw(1)],['F.O. Tks',gw(2)],['D.O. Tks',gw(3)],['G.O. Tks',gw(4)],['L.O. Tks',gw(5)],['F.W. Tks',gw(6)],['ETC Tks',gw(7)],['CONSTANT',cl.reduce((a,q)=>a+q.w,0)]];
   left.forEach(([a,b],i)=>{d.text(36,y+i*11,a,8);d.text(200,y+i*11,F(b,1),8,{a:'r'});const c=tk[i];if(i<4&&c){d.text(240,y+i*11,c.n,8);d.text(470,y+i*11,F(c.w,1),8,{a:'r'});d.text(570,y+i*11,F(c.vol,1),8,{a:'r'})}});
   y+=left.length*11+8;const oth=left.reduce((a,x)=>a+x[1],0);d.text(36,y,'OTHERS TOTAL :',8,{b:1});d.text(200,y,F(oth,1),8,{a:'r',b:1});d.text(240,y,'CARGO TOTAL :',8,{b:1});d.text(470,y,F(gw(0),1),8,{a:'r',b:1});y+=24;
-  const kvL=[['DEAD WEIGHT',F(r.dwt,1),'Mt'],['LIGHT WEIGHT',F(E.S.light.w,1),'Mt'],['DISPLACEMENT',F(r.disp,1),'Mt'],['LCG',F(r.lcg,3),'m'],['TCG',F(r.tcg,3),'m'],['LCB',F(r.lcg,3),'m'],['MTC',F(r.mtc,3),'Mt-m'],['TPC',F(r.tpc,3),'Mt/Cm'],['LCF',F(r.lcf,3),'m'],['',''],['SEA S/G',F(r.rho,4),'t/m3']];
-  const kvR=[['','',''],['','',''],['','',''],['KMT',F(r.kmt,3),'m'],['KG',F(r.kg,3),'m'],['GM',F(r.gm,3),'m'],['GGo',F(r.ggo,3),'m'],['GoM',F(r.gom,3),'m'],['','',''],['','',''],['Vert. Moment',F(r.vm,3),'Mt-m'],['FS. Moment',F(r.fsm,3),'Mt-m']];
+  const kvL=[['DEAD WEIGHT',F(r.dwt,1),'Mt'],['LIGHT WEIGHT',F(E.S.light.w,1),'Mt'],['DISPLACEMENT',F(r.disp,1),'Mt'],['LCG',F(r.lcg,3),'m'],['TCG',F(r.tcg,3),'m'],['LCB',F(r.lcb,3),'m'],['MTC',F(r.mtc,3),'Mt-m'],['TPC',F(r.tpc,3),'Mt/Cm'],['LCF',F(r.lcf,3),'m'],['',''],['SEA S/G',F(r.rho,4),'t/m3']];
+  const kvR=[['','',''],['','',''],['','',''],['KMT',F(r.kmt,3),'m'],['KG',F(r.kg,3),'m'],['GM',F(r.gm,3),'m'],['GGo',F(r.ggo,3),'m'],['GoM',F(r.gom,3),'m'],['','',''],['','',''],['Vert. Moment',F(r.vm,3),'Mt-m'],['FS. Moment',F(r.fsm,3),'Mt-m'],['Total Moment',F(r.vm+r.fsm,3),'Mt-m']];
   kvL.forEach((q,i)=>{if(!q[0])return;d.text(60,y+i*12,q[0],8);d.text(250,y+i*12,q[1],8,{a:'r'});d.text(258,y+i*12,q[2]||'',8)});
   kvR.forEach((q,i)=>{if(!q[0])return;d.text(330,y+i*12,q[0],8);d.text(520,y+i*12,q[1],8,{a:'r'});d.text(528,y+i*12,q[2],8)});
   y+=Math.max(kvL.length,kvR.length)*12+10;d.text(60,y,'DRAFT',8,{b:1});d.text(170,y,'at Perpendiculars',8);y+=12;
-  [['EQUIVALENT',F(r.eq,3),'m'],['FORE',F(r.fwd,3),'m'],['MEAN',F(r.mean,3),'m'],['AFT',F(r.aft,3),'m'],['Trim',F(r.trim,3),'m'],['Heeling Angle',F(r.heel,3),'deg.'],['Propeller immersion ratio',F(propImm(r),3),'%'],['DWT reserve to summer',F(124085-r.disp,1),'Mt']].forEach((q,i)=>{d.text(i<4?68:60,y+i*12,q[0],8);d.text(250,y+i*12,q[1],8,{a:'r'});d.text(258,y+i*12,q[2],8)});
+  [['EQUIVALENT',F(r.eq,3),'m'],['FORE',F(r.fwd,3),'m'],['MEAN',F(r.mean,3),'m'],['AFT',F(r.aft,3),'m'],['Trim',F(r.trim,3),'m'],['1 deg. Heeling Moment',F(r.disp*r.gom*Math.sin(Math.PI/180),3),'Mt-m'],['Heeling Angle',F(r.heel,3),'deg.'],['Propeller immersion ratio',F(propImm(r),3),'%']].forEach((q,i)=>{d.text(i<4?68:60,y+i*12,q[0],8);d.text(250,y+i*12,q[1],8,{a:'r'});d.text(258,y+i*12,q[2],8)});
   // p4 GZ
   y=head('GZ TABLE & GRAPH');const CN=['Initial GoM','Angle at Maximum GoZ','GoZ at 30 Degree','Area to 30 Degree','Area to 40 Degree or Af','Area 30-40 Degree or Af'],U=['m','deg','m','m-rad','m-rad','m-rad'];
   d.text(36,y,'<2008 IS CODE Pt.A ch.2.2>',8,{b:1});d.text(330,y,'Available',8,{b:1,a:'r'});d.text(450,y,'Required',8,{b:1,a:'r'});d.text(540,y,'Check',8,{b:1,a:'r'});y+=16;
@@ -854,7 +859,7 @@ function makeSMReport(share){if(!CUR){toast(L('Nothing to report','Нечего 
   d.text(70,y-6,'Righting Lever (Go Z) In METER',7.5);d.text(315,y+272,"Angle of Ship's Inclination in degree",7.5,{a:'c'});
   // p5 weather
   y=head('WEATHER CRITERIA TABLE & GRAPH');d.text(36,y,'<2008 IS CODE Pt.A ch.2.3>',8,{b:1});d.text(440,y,'Available',8,{b:1,a:'r'});d.text(540,y,'Required',8,{b:1,a:'r'});y+=16;
-  if(w){[['Steady wind Heeling Lever (Lw1)',F(w.lw1,3)+' m',''],['Gust Wind Heeling Lever (Lw2)',F(w.lw2,3)+' m',''],['Angle of Heel Under Action of Steady Wind (a0)',F(w.th0,3)+' deg','< 16.000deg'],['Angle of Roll to Windward to Wave Action (a1)',F(w.th1,3)+' deg',''],['Angle of Down Flooding or 50 deg or ac (a2)',F(w.th2,3)+' deg',''],['Angle of First Intercept Point(lw2<->GZ)',F(w.thc,3)+' deg',''],['Dynamic Roll Area       [A]',F(w.a,3)+' m-rad',''],['Dynamic Stability area [B]',F(w.b,3)+' m-rad',''],['Area [B] / Area [A]',F(w.ratio,3),'>= 1']].forEach(q=>{d.text(36,y,q[0],8);d.text(440,y,q[1],8,{a:'r'});d.text(540,y,q[2],8,{a:'r'});y+=12});
+  if(w){[['Steady wind Heeling Lever (Lw1)',F(w.lw1,3)+' m',''],['Gust Wind Heeling Lever (Lw2)',F(w.lw2,3)+' m',''],['Angle of Heel Under Action of Steady Wind (a0)',F(w.th0,3)+' deg','< 16.000deg'],['Angle of Roll to Windward to Wave Action (a1)',F(w.th1,3)+' deg',''],['Angle of Down Flooding or 50 deg or ac (a2)',F(w.th2,3)+' deg',''],['Angle of First Intercept Point(lw2<->GZ)',F(w.thc,3)+' deg',''],['Dynamic Roll Area       [A]',F(w.a,3)+' m-rad',''],['Dynamic Stability area [B]',F(w.b,3)+' m-rad',''],['Area [B] / Area [A]',F(w.ratio,3),'>= 1'],['Rolling Period',F(w.T,3)+' sec','']].forEach(q=>{d.text(36,y,q[0],8);d.text(440,y,q[1],8,{a:'r'});d.text(540,y,q[2],8,{a:'r'});y+=12});
     d.text(576,y+4,'Weather Criteria Judgement : '+(w.ok?'YES':'NO'),8,{a:'r',b:1});y+=24;
     const pts=[];for(let a=-60;a<=60;a+=1)pts.push([a,w.gz(a)]);const mm=Math.ceil(Math.max(...pts.map(p=>Math.abs(p[1]))));const yl=[];for(let v=-mm;v<=mm;v+=Math.max(1,Math.round(mm/4)))yl.push(v);
     G=graph(70,y,490,300,[-60,60],[-mm,mm],[-60,-40,-20,0,20,40,60],yl);poly(G,pts,1.4);poly(G,[[-60,w.lw1],[60,w.lw1]],.4);poly(G,[[-60,w.lw2],[60,w.lw2]],.6);
@@ -880,6 +885,16 @@ function makeSMReport(share){if(!CUR){toast(L('Nothing to report','Нечего 
   panel(y,g.sf,sfM,'Shear Force [Mt]  - actual, ... max allowable (sea)','sf');d.text(540,y-4,'Max SF FR = '+F(g.sea.sf.fr,2)+'  Value = '+F(g.sea.sf.act,0),7.5,{a:'r'});
   y+=gh+40;panel(y,g.bm,bmM,'Bending Moment [Mt-m]  Hog(+) / Sag(-)','bm');d.text(540,y-4,'Max BM FR = '+F(g.sea.bm.fr,2)+'  Value = '+F(g.sea.bm.act,0),7.5,{a:'r'});
   d.text(36,770,'Backup calculation by LNG Loadicator from the ship\'s ShipManager-88 tables. Not a class-approved loading instrument.',6.5);
+  // p7 damage (SM: DAMAGE STABILITY SUMMARY). Until the direct (SIKOB-type) calculation is done: booklet-based check.
+  y=head('DAMAGE STABILITY SUMMARY');d.text(36,y,'INTACT SHIP CONDITION',8,{b:1});y+=14;
+  [['DISPL.',F(r.disp,3)+'Mt','TRIM',F(r.trim,3)+'m'],['KG',F(r.kg,3)+'m','DRAFT',F(r.mean,3)+'m'],['LCG',F(r.lcg,3)+'m','GM',F(r.gm,3)+'m']].forEach(q=>{d.text(36,y,q[0],8);d.text(200,y,q[1],8,{a:'r'});d.text(260,y,q[2],8);d.text(420,y,q[3],8,{a:'r'});y+=12});y+=10;
+  {const D=damageCheck(r);if(!D||D.req==null){d.text(36,y,'No Damage Control Booklet data for mean draft '+F(r.mean,2)+' m (booklet: loaded conditions 9.05-12.54 m).',8);y+=12}
+   else{d.text(36,y,'IGC 2G check from the approved Damage Control Booklet (FG-9, 7G-7000-005), 50 damage cases:',8,{b:1});y+=14;
+    [['Required GoM (max of the 50 cases)',F(D.req,3)+' m'],['GoM, actual free surfaces',F(D.gom,3)+' m'],['GM excess',F(D.exc,3)+' m'],['Basis',(D.basis==='pattern'?'cargo tanks '+D.pat+', booklet cond. '+D.conds.join('/')+', interpolated':D.basis==='edge'?'cargo tanks '+D.pat+', booklet range edge, cond. '+D.conds.join('/'):'cargo tanks '+D.pat+', envelope of booklet cond. '+D.conds.join('/'))],['Governing case','DAM'+String(D.gov).padStart(2,'0')+' '+D.k[0]+', heel after flooding '+F(Math.abs(D.govHeel),1)+' deg']].forEach(q=>{d.text(36,y,q[0],8);d.text(250,y,String(q[1]),8);y+=12});
+    y+=4;d.text(36,y,'Compartments: '+D.k[1].slice(0,110),7.5);y+=10;if(D.k[1].length>110){d.text(36,y,D.k[1].slice(110,220),7.5);y+=10}
+    d.text(576,y+6,'Judgement : '+(D.ok?'YES':'NO'),8,{a:'r',b:1});y+=24}
+   d.text(36,y,'ShipManager-88 calculates the 50 damage cases directly (SIKOB). The per-case table (drafts, heel, GZmax, range, area, opening)',7.5);y+=10;
+   d.text(36,y,'will be added when the direct calculation is ported. This page is a backup check, not a class-approved calculation.',7.5)}
   const fn=`SM report ${(st.voy||st.name||'condition').replace(/[^\w .-]+/g,'_').trim()} ${dt.toISOString().slice(0,10)}.pdf`;
   saveBlob(d.blob(),fn,$('#repMsg'))}
 
