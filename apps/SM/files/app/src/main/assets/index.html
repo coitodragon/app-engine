@@ -56,6 +56,12 @@ input.v.err{border:2px solid var(--bad);color:var(--bad)}
 .ship svg{width:46px;height:24px}
 .ax label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
 .axr{display:flex;gap:6px;align-items:center}
+.live{display:none}
+body.typing #p-tk .sticky>.row,body.typing #p-tk .sticky>.g2,body.typing #p-tk .sticky>.chips{display:none}
+body.typing .live{display:block;font-size:13px;line-height:1.35}
+body.typing .live #tkLiveA{font-weight:700;color:var(--liq)}body.typing .live #tkLiveB{color:var(--ink)}
+body.typing #nav,body.typing .sumbar{display:none}
+body.typing .trow.cur{background:color-mix(in srgb,var(--liq) 14%,transparent);border-radius:8px}
 .sticky{position:sticky;top:0;z-index:5;background:var(--bg);margin:-12px -14px 8px;padding:8px 14px 6px;border-bottom:1px solid var(--line)}
 .grp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px 8px;margin-bottom:10px;scroll-margin-top:150px}
 .grph{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
@@ -591,7 +597,7 @@ function renderTanks(){
   const u=st.unit==='m'?'m':'m3';
   let h=`<div class="sticky"><div class="row" style="margin:0 0 6px;justify-content:space-between"><div class="seg" id="unitSeg"><button data-v="m3" aria-pressed="${u==='m3'}">${L('Volume m³','Объём м³')}</button><button data-v="m" aria-pressed="${u==='m'}">${L('Sounding m','Замер м')}</button></div><span class="note n" id="tkDwt"></span></div>
   <div class="g2">${tlField('tc',L('Trim corr., m','Trim Corr, м'),st.tc,'m','t')}${tlField('hc',L('Heel corr., °','Heel Corr, °'),st.hc,'°','h')}</div>
-  <div class="chips" style="margin:6px 0 0">${GROUPS.map(g=>`<button data-jump="${g.id}">${esc(L(g.en,g.ru))}</button>`).join('')}<button data-jump="CONST">${L('Constants','Константы')}</button></div></div>`;
+  <div class="chips" style="margin:6px 0 0">${GROUPS.map(g=>`<button data-jump="${g.id}">${esc(L(g.en,g.ru))}</button>`).join('')}<button data-jump="CONST">${L('Constants','Константы')}</button></div><div class="live" id="tkLive" aria-live="polite"><div class="n" id="tkLiveA"></div><div id="tkLiveB"></div></div></div>`;
   for(const g of GROUPS){
     h+=`<section class="grp" id="g-${g.id}"><div class="grph"><b>${esc(L(g.en,g.ru))} <span class="note">${g.a+1}–${g.b+1}</span></b><label class="note" style="display:flex;align-items:center;gap:6px">SG <input class="v n" data-sgg="${g.id}" inputmode="decimal" value="${st.sgG[g.id]==null?'':esc(+(+st.sgG[g.id]).toFixed(4))}" placeholder="${g.sg}" style="width:90px;height:38px;font-size:15px;text-align:right" aria-label="SG ${esc(g.en)}"></label></div>
     <div class="trow" style="border-top:0;font-size:11px;color:var(--mut)"><span>No</span><span>${L('Tank','Танк')}</span><span class="r">${u==='m3'?L('Volume, m³','Объём, м³'):L('Sounding, m','Замер, м')}</span><span style="text-align:center">SG</span><span class="r">t</span></div>`;
@@ -619,7 +625,15 @@ function tankRowHTML(k){const u=st.unit==='m'?'m':'m3',V=volOf(k),cap=capOf(k),s
   <button class="sgb${own?' own':''}" data-sgt="${k}" aria-label="SG ${esc(TN(k))}">${f(sg,4)}</button><span class="n r">${V!=null?f(V*sg,1):''}</span></div>${fieldMsg[k]?`<div class="msg">${esc(fieldMsg[k])}</div>`:''}`}
 function updTankTotals(){for(const g of GROUPS){const t=grpTot(g),el=$('#gt-'+g.id);if(el)el.textContent=`${f(t.V,1)} m³ · ${f(t.M,1)} t`}
   const c=$('#gt-CONST');if(c&&E)c.textContent=f(constItems().reduce((a,q)=>a+q.w,0),2)+' t';
-  if(CUR){$('#dwtV')&&($('#dwtV').textContent=f(CUR.r.dwt,1)+' t');$('#dispV')&&($('#dispV').textContent='Δ '+f(CUR.r.disp,1));$('#tkDwt')&&($('#tkDwt').textContent='GoM '+f(CUR.r.gom,3))}}
+  liveStrip();if(CUR){$('#dwtV')&&($('#dwtV').textContent=f(CUR.r.dwt,1)+' t');$('#dispV')&&($('#dispV').textContent='Δ '+f(CUR.r.disp,1));$('#tkDwt')&&($('#tkDwt').textContent='GoM '+f(CUR.r.gom,3))}}
+let curTk=null;
+function liveStrip(){const A=$('#tkLiveA'),B=$('#tkLiveB');if(!A)return;
+  if(CUR){const r=CUR.r,g=CUR.g,md=st.smode==='port'?'port':'sea';const sf=g?g[md].sf.per.v:null,bm=g?g[md].bm.per.v:null;
+    A.textContent=`Δ ${f(r.disp,0)} · F ${f(r.fwd,2)} A ${f(r.aft,2)} · ${Math.abs(r.heel)<0.005?'0°':f(Math.abs(r.heel),1)+'° '+(r.heel<0?'P':'S')} · GoM ${f(r.gom,2)}${sf!=null?` · SF ${f(sf,0)}% BM ${f(bm,0)}%`:''}`}
+  else A.textContent='';
+  if(curTk!=null&&hasTank(curTk)){const V=volOf(curTk),cap=capOf(curTk),sg=sgOf(curTk);B.textContent=`${curTk+1}. ${TN(curTk)}: `+(V!=null?`${f(V,2)} m³ · ${cap?f(V/cap*100,1):'—'} % · ${f(V*sg,1)} t`:L('empty','пусто'))+(cap?` · ${L('cap.','ёмк.')} ${f(cap,0)}`:'')}
+  else B.textContent=''}
+function setTyping(on){document.body.classList.toggle('typing',!!on)}
 function refreshRow(k){const el=$('#tr'+k);if(el)setHTML(el,tankRowHTML(k))}
 function commitTank(k,raw){const u=st.unit==='m'?'m':'m3';const v=num(raw);delete fieldMsg[k];
   if(v==null){commitMany([['vol|'+k,null],['snd|'+k,null]],TN(k)+L(', cleared',', очищено'));refreshRow(k);return}
@@ -935,8 +949,20 @@ document.addEventListener('change',e=>{const el=e.target;if(busy||!el.isConnecte
   if(el.dataset.rl!=null){const v=num(el.value);commit('radar|lv|'+el.dataset.rl,v==null?null:String(v),'Radar No.'+(+el.dataset.rl+1));updRadar();return}
   if(el.dataset.k){commit(el.dataset.k,el.value.trim()||null,el.dataset.l);return}});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.rl!=null){st.radar.lv[el.dataset.rl]=el.value.trim()||undefined;updRadar()}if(el.classList.contains('err'))el.classList.remove('err')});
-document.addEventListener('keydown',e=>{const el=e.target;if(e.key==='Enter'&&(el.dataset.tk!=null||el.dataset.rl!=null)){e.preventDefault();const sel=el.dataset.tk!=null?'[data-tk]':'[data-rl]';const all=$$(sel);const i=all.indexOf(el);el.blur();const nx=$$(sel)[i+1];if(nx){nx.focus();nx.select()}}});
-document.addEventListener('focusin',e=>{const el=e.target;if(el.dataset&&(el.dataset.tk!=null||el.dataset.rl!=null))setTimeout(()=>el.select(),0)});
+document.addEventListener('keydown',e=>{const el=e.target;if(e.key==='Enter'&&(el.dataset.tk!=null||el.dataset.rl!=null)){e.preventDefault();const sel=el.dataset.tk!=null?'[data-tk]':'[data-rl]';const all=$$(sel);const i=all.indexOf(el);const nk=all[i+1]?(all[i+1].dataset.tk??null):null;
+  const ck=el.dataset.tk!=null?+el.dataset.tk:null;const nxt=()=>{if(ck!=null&&fieldMsg[ck])return;const nx=nk!=null?$(`[data-tk="${nk}"]`):$$(sel)[i+1];if(nx){nx.focus();nx.select()}else el.blur()};
+  el.dispatchEvent(new Event('change',{bubbles:true}));setTimeout(nxt,0)}});
+document.addEventListener('focusin',e=>{const el=e.target;if(!el.dataset)return;
+  const inTk=el.closest&&el.closest('#p-tk'),isIn=el.tagName==='INPUT'&&(inTk||el.dataset.rl!=null);
+  if(isIn){setTyping(true);clearTimeout(window.__tyT)}
+  if(el.dataset.tk!=null||el.dataset.rl!=null)setTimeout(()=>el.select(),0);
+  if(el.dataset.tk!=null){curTk=+el.dataset.tk;$$('.trow.cur').forEach(x=>x.classList.remove('cur'));const row=el.closest('.trow');if(row)row.classList.add('cur');liveStrip()}
+  if(isIn){const sc=()=>{const sticky=$('#p-tk .sticky'),top=(sticky?sticky.getBoundingClientRect().bottom:0)+8,vh=(window.visualViewport?visualViewport.height:innerHeight),rc=el.getBoundingClientRect();
+      if(rc.top<top||rc.bottom>vh-12)window.scrollBy({top:rc.top-top-Math.max(0,(vh-top)/3-rc.height),behavior:'smooth'})};
+    setTimeout(sc,60);setTimeout(sc,350)}});
+document.addEventListener('focusout',e=>{const el=e.target;if(el.tagName!=='INPUT')return;clearTimeout(window.__tyT);
+  window.__tyT=setTimeout(()=>{const a=document.activeElement;if(!(a&&a.tagName==='INPUT'&&(a.closest('#p-tk')||a.dataset.rl!=null))){setTyping(false);$$('.trow.cur').forEach(x=>x.classList.remove('cur'))}},250)});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=document.activeElement;if(a&&a.tagName==='INPUT'&&document.body.classList.contains('typing'))a.dispatchEvent(new FocusEvent('focusin',{bubbles:true}))});
 document.addEventListener('click',e=>{const t=e.target;
   const bk=t.closest('[data-back]');if(bk){const k=+bk.dataset.back,pv=prevOf(['vol|'+k,'snd|'+k]);if(pv){const other=pv.k.startsWith('vol')?'snd|'+k:'vol|'+k;commitMany([[pv.k,pv.v],[other,null]],TN(k)+L(', back',', возврат'));delete fieldMsg[k];refreshRow(k)}return}
   const sg=t.closest('[data-sgt]');if(sg){sgDialog(+sg.dataset.sgt);return}
