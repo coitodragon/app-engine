@@ -247,10 +247,10 @@ function damageCheck(r){
     if(grp.length){const c=grp.reduce((a,c)=>c[4]>a[4]?c:a);req=c[4];used=[c]}
   }
   if(req==null)return{basis,pat,d,prng};
-  const g=used.reduce((a,c)=>c[4]>a[4]?c:a),exc=r.gom-req;
+  const gD=r.gomA!=null?r.gomA:r.gom,g=used.reduce((a,c)=>c[4]>a[4]?c:a),exc=gD-req; // v3.4: GoM with actual free surfaces, as SM passes KG + fill to its damage module (SIKOB)
   // nearest booklet condition of the same pattern (or the governing one) for the free-surface comparison
   const ref=(basis==='envelope'?g:[...used].sort((a,b)=>Math.abs(a[1]-d)-Math.abs(b[1]-d))[0]);
-  return{basis,pat,d,prng,req,gom:r.gom,exc,ok:exc>=0,gov:g[5],govHeel:g[7],conds:[...new Set(used.map(c=>c[0]))],k:DMG.k[g[5]],ref:{no:ref[0],ggo:ref[8],gom:ref[3]},ggo:r.ggo};
+  return{basis,pat,d,prng,req,gom:gD,gomI:r.gom,exc,ok:exc>=0,gov:g[5],govHeel:g[7],conds:[...new Set(used.map(c=>c[0]))],k:DMG.k[g[5]],ref:{no:ref[0],ggo:ref[8],gom:ref[3]},ggo:r.ggoA!=null?r.ggoA:r.ggo};
 }
 
 const STAB = (() => {
@@ -321,18 +321,19 @@ const STAB = (() => {
         if (mode === 'M') fs = tk.imax * sg;            // SM "Maximum": Imax*SG, even when empty
         else if (mode === 'Z') fs = 0;
         else fs = V <= 0 || V >= tk.cap - 1e-6 ? 0 : p.inertia * sg;
-        items.push({ k, n: tk.n, vol: V, sg, w, lcg: p.lcg, vcg: p.vcg, tcg: p.tcg, fsm: fs, mode, pct: tk.cap ? 100 * V / tk.cap : 0, ae: tk.ae, fe: tk.fe });
+        const fsA = V <= 0 || V >= tk.cap - 1e-6 ? 0 : p.inertia * sg; // actual free surface (as fed to SM damage module)
+        items.push({ k, n: tk.n, vol: V, sg, w, lcg: p.lcg, vcg: p.vcg, tcg: p.tcg, fsm: fs, fsA, mode, pct: tk.cap ? 100 * V / tk.cap : 0, ae: tk.ae, fe: tk.fe });
       }
       for (const q of c.consts) if (q.w) items.push({ k: q.n, n: q.n, w: q.w, lcg: q.lcg, vcg: q.vcg, tcg: q.tcg || 0, fsm: 0, mode: '', ae: q.ae, fe: q.fe });
       const dwt = items.reduce((a, i) => a + i.w, 0), L = S.light;
       const W = dwt + L.w;
       const sum = f => items.reduce((a, i) => a + i.w * i[f], 0);
       const lcg = (sum('lcg') + L.w * L.lcg) / W, tcg = sum('tcg') / W, vm = sum('vcg') + L.w * L.vcg;
-      const fsm = items.reduce((a, i) => a + i.fsm, 0), kg = vm / W, ggo = fsm / W;
+      const fsm = items.reduce((a, i) => a + i.fsm, 0), kg = vm / W, ggo = fsm / W; const ggoA = items.reduce((a, i) => a + (i.fsA || 0), 0) / W;
       const fp = floatPos(W, lcg, c.rho || 1.025, kg);
       const gm = fp.kmt - kg, gom = gm - ggo;
       const heel = gom > 0 ? Math.atan(tcg / gom) * 180 / Math.PI : NaN;
-      return Object.assign({ items, dwt, disp: W, lcg, tcg, kg, vm, fsm, ggo, gm, gom, heel, rho: c.rho || 1.025 }, fp);
+      return Object.assign({ items, dwt, disp: W, lcg, tcg, kg, vm, fsm, ggo, ggoA, gomA: gm - ggoA, gm, gom, heel, rho: c.rho || 1.025 }, fp);
     }
     function knAt(D, trim) {
       const K = S.kn, t = Math.min(Math.max(trim, K.trims[0]), K.trims[K.trims.length - 1]);
@@ -891,9 +892,9 @@ const REAL={vol:[11.42309,0,2577.98296,65.42553,2187.23714,204.88418,5268.22382,
   sg:[.4403,.4403,.4403,.4403,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,1.025,.9176,.9176,.9176,.9176,.9176,.9176,.9176,.9176,.8468,.8468,.8468,.8468,.8468,.9,.9,.9,.9,.9,.9,.9,.9,.9,1,1,1,1,1,1,1,1,1,1,1],cw:[5.28,.68,75.64,38.41,127.2,15.13,0,0]};
 function dmgCard(r){const D=damageCheck(r);if(!D)return'';
   let b;if(D.req==null)b=`<p class="note">${L('No booklet data at mean draft ','Нет данных буклета для средней осадки ')}${f(D.d,2)} ${L('m (booklet: loaded conditions 9.05–12.54 m).','м (в буклете — грузовые кондиции 9.05–12.54 м).')}</p>`;
-  else b=`<div class="kv"><div><span>${L('Required GoM','Требуемая GoM')}</span><span>${f(D.req,3)}</span></div><div><span>${L('Actual GoM','Фактическая GoM')}</span><span>${f(D.gom,3)}</span></div><div><span>${L('GM excess','Запас GM')}</span><span class="${D.ok?'okc':'bad'}">${sgn(D.exc,3)} ${D.ok?'✓':'✗'}</span></div></div>
+  else b=`<div class="kv"><div><span>${L('Required GoM','Требуемая GoM')}</span><span>${f(D.req,3)}</span></div><div><span>${L('GoM, actual free surfaces','GoM, факт. своб. поверхности')}</span><span>${f(D.gom,3)}</span></div><div><span>${L('GM excess','Запас GM')}</span><span class="${D.ok?'okc':'bad'}">${sgn(D.exc,3)} ${D.ok?'✓':'✗'}</span></div></div>
   <p class="note" style="margin:4px 0 0">${D.basis==='edge'?L('Cargo tanks ','Грузовые танки ')+D.pat+L(': mean draft ',': средняя осадка ')+f(D.d,2)+L(' m just outside the booklet range ',' м чуть вне диапазона буклета ')+f(D.prng[0],2)+'–'+f(D.prng[1],2)+L(' m for this pattern — highest requirement at the range edge (cond. ',' м для этой схемы — наибольшее требование на краю диапазона (конд. ')+D.conds.join(', ')+L(').','). '):D.basis==='pattern'?L('Cargo tanks ','Грузовые танки ')+D.pat+L(' as booklet cond. ',' как в кондициях буклета ')+D.conds.join(', ')+L(', interpolated by draft.',', интерполяция по осадке.'):L('Cargo tanks ','Грузовые танки ')+D.pat+(D.prng?L(': mean draft ',': средняя осадка ')+f(D.d,2)+L(' m outside the booklet range ',' м вне диапазона буклета ')+f(D.prng[0],2)+'–'+f(D.prng[1],2)+L(' m for this pattern',' м для этой схемы'):L(' not in the booklet',' нет в буклете'))+L(' — highest requirement of booklet conditions within ±0.5 m draft (cond. ',' — наибольшее требование кондиций буклета в пределах ±0.5 м осадки (конд. ')+D.conds.join(', ')+L('), conservative.','), с запасом.')}
-  ${D.ggo-D.ref.ggo>0.3?L('Free surface: GGo here ','Свободные поверхности: здесь GGo ')+f(D.ggo,2)+L(' m vs ',' м против ')+f(D.ref.ggo,2)+L(' m in booklet cond. ',' м в кондиции буклета ')+D.ref.no+L(' — the booklet requirement assumes the booklet free-surface allowances; check the tank FSM modes (M = maximum even when empty). ',' — требование буклета рассчитано при его свободных поверхностях; проверьте режимы FSM танков (M = максимум даже для пустого). '):''}${L('Governing: ','Определяющий: ')}DAM${String(D.gov).padStart(2,'0')} ${esc(D.k[0])} (${esc(D.k[1])}), ${L('heel after flooding ','крен после затопления ')}${f(Math.abs(D.govHeel),1)}°.
+  ${D.gomI!=null&&Math.abs(D.gomI-D.gom)>0.005?L('Free surfaces by actual tank filling, as SM feeds its damage module (KG + fill %); intact GoM with .LDP FSM modes = ','Свободные поверхности по фактическому заполнению — так SM передаёт данные в свой аварийный модуль (KG + % заполнения); GoM для неповреждённого судна с режимами FSM из .LDP = ')+f(D.gomI,3)+'. ':''}${D.ggo-D.ref.ggo>0.3?L('Free surface: GGo here ','Свободные поверхности: здесь GGo ')+f(D.ggo,2)+L(' m vs ',' м против ')+f(D.ref.ggo,2)+L(' m in booklet cond. ',' м в кондиции буклета ')+D.ref.no+L(' — the booklet requirement assumes the booklet free-surface allowances; check the tank FSM modes (M = maximum even when empty). ',' — требование буклета рассчитано при его свободных поверхностях; проверьте режимы FSM танков (M = максимум даже для пустого). '):''}${L('Governing: ','Определяющий: ')}DAM${String(D.gov).padStart(2,'0')} ${esc(D.k[0])} (${esc(D.k[1])}), ${L('heel after flooding ','крен после затопления ')}${f(Math.abs(D.govHeel),1)}°.
   ${L('From the approved Damage Control Booklet (IGC 2G), not a direct damage calculation.','По одобренному Damage Control Booklet (IGC 2G), не прямой расчёт затопления.')}</p>`;
   return`<div class="card"><div class="hd"><h2>${L('Damage stability','Аварийная остойчивость')}</h2><span class="note">IGC 2G</span></div>${b}</div>`}
 
