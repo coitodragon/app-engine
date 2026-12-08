@@ -32,7 +32,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .seek b{font-size:15px}.seek small{color:var(--mut);margin-top:4px}
 .empty{padding:16px 20px;color:var(--mut)}.hint{color:var(--mut);font-size:14px;margin:4px 0 10px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.chip{border:0;background:#fff;border-radius:16px;padding:8px 12px;font-size:13px;font-weight:600;min-height:36px}.chip.on{background:var(--ink);color:#fff}
+.chip{border:0;background:#fff;border-radius:16px;padding:8px 12px;font-size:13px;font-weight:600;min-height:36px;flex:none}.chip.on{background:var(--ink);color:#fff}
 .card{background:#fff;border-radius:12px;padding:12px 12px 12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
 .ct{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.tag{font-size:22px;font-weight:800}
 .ids{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:15px}
@@ -77,6 +77,21 @@ details.add{margin-top:12px;border-top:1px solid #ECEEF0;padding-top:10px}detail
 .seg button small{font-weight:500;font-size:12px;opacity:.85}.seg button.on{background:#fff;color:var(--ink)}
 .zt{border:0;border-radius:14px;padding:6px 10px;font-size:13px;font-weight:700;min-height:34px;flex:none}.zt.m{background:#E3ECF7;color:#0B3D6B}.zt.d{background:#FFF0D6;color:#8A4A00}
 .ord span:first-child{flex:1}
+.thumb{width:52px;height:52px;border-radius:8px;flex:none;background:#E3E6EA;overflow:hidden;display:flex;align-items:center;justify-content:center;border:0;padding:0}
+.thumb img,.bigph img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.add{background:#fff;border:2px dashed var(--line);flex-direction:column;font-size:11px;font-weight:700;color:var(--mut)}
+.thumb svg,.bigph svg{width:22px;height:22px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card .thumb{width:72px;height:72px}.crow{display:flex;gap:12px}.crow>div{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.bigph{height:190px;border-radius:12px;background:#E3E6EA;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;margin:10px 0 4px;border:0;padding:0;width:100%}
+.bigph.add{background:#fff;border:2px dashed var(--line);flex-direction:column;gap:6px;font-weight:700;color:var(--mut);height:110px}
+.re{position:absolute;right:10px;bottom:10px;min-height:40px;border:0;border-radius:10px;background:rgba(20,23,26,.85);color:#fff;font-weight:700;font-size:14px;padding:0 12px}
+.hrow{display:flex;align-items:center;gap:8px}.hrow h1{flex:1}
+.edit{width:44px;height:44px;border:0;border-radius:10px;background:#2A2F35;flex:none;display:flex;align-items:center;justify-content:center}
+.edit svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+label.radio{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:12px;padding:12px 14px;margin-top:8px;font-size:15px;font-weight:400;color:var(--ink)}
+label.radio input{width:22px;height:22px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--ink)}
+.from{background:#fff;border-radius:12px;padding:0 14px;min-height:52px;display:flex;align-items:center;font-weight:700;color:var(--mut);text-decoration:line-through;margin-top:6px}
+.row-item.sel{outline:3px solid var(--ok)}.seek .o{color:#B35C00;font-weight:700}
 </style>
 </head>
 <body>
@@ -188,8 +203,8 @@ const locCol = s => colIdx(s, /location/i);
 const swlCol = s => colIdx(s, /s\.?w\.?l/i);
 const serCol = s => colIdx(s, /serial/i);
 const remCol = s => colIdx(s, /remark/i);
-const SHORT = ['Тали', 'Тросовые стропы', 'Стропы', 'Лестницы', 'Пояса', 'Fall arresters', 'Recovery / pendants', 'Lifeboat slings', 'Тележки', 'Rescue tripod', 'Rescue davits'];
-const ONE = ['цепная таль', 'тросовый строп', 'строп', 'лестница', 'страховочный пояс', 'fall arrester', 'recovery / pendant', 'lifeboat sling', 'тележка', 'rescue tripod', 'rescue davit'];
+const SHORT = ['Chain blocks', 'Wire slings', 'Strops', 'Ladders', 'Safety harnesses', 'Fall arresters', 'Recovery / pendants', 'Lifeboat slings', 'Pallet trucks', 'Rescue tripods', 'Rescue davits'];
+const ONE = ['Chain block', 'Wire sling', 'Strop', 'Ladder', 'Safety harness', 'Fall arrester', 'Recovery strop / pendant', 'Lifeboat sling', 'Pallet truck', 'Rescue tripod', 'Rescue davit'];
 
 /* ---------- помещения: одно место, записанное по-разному, = одно помещение ---------- */
 const ROOMS = [
@@ -270,8 +285,8 @@ function swlOf(it) { const c = swlCol(it.s); let v = c >= 0 ? (it.v[c] || '').tr
 function idLines(it) {
   const out = [];
   const cert = certOf(it), ser = serialOf(it), swl = swlOf(it);
-  if (ser) out.push(['Серийник', ser]); else if (cert) out.push(['Серт./номер', cert]);
-  if (swl) out.push(['SWL', swl]);
+  if (ser) out.push(['Serial No.', ser]); else if (cert) out.push(['ID / Cert No', cert]);
+  if (swl) out.push(['S.W.L', swl]);
   return out;
 }
 
@@ -305,14 +320,17 @@ function renderHome() {
   let h = '<header class="top"><div class="row"><span class="cap">F.ENG.23 · ОБХОД</span><span class="cap">начат ' + esc(ruDate(S.started)) + '</span></div>'
     + '<h1>Найдено ' + nf + ' из ' + L.length + '</h1><div class="meter"><i style="width:' + pct + '%"></i></div>'
     + '<div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="search" placeholder="Номер бирки или помещение" value="' + esc(q) + '" oninput="onSearch()" aria-label="Номер бирки или помещение"></div>'
+    + '<div class="seg" role="tablist"><button role="tab" class="' + (S.hv !== 'items' ? 'on' : '') + '" onclick="setHv(\'rooms\')">Помещения</button><button role="tab" class="' + (S.hv === 'items' ? 'on' : '') + '" onclick="setHv(\'items\')">Предметы</button></div>'
     + '<div class="seg"><button class="' + (!view.zone ? 'on' : '') + '" onclick="setZone(\'\')">Всё</button><button class="' + (view.zone === 'm' ? 'on' : '') + '" onclick="setZone(\'m\')">Машина <small>' + zc('m') + '</small></button><button class="' + (view.zone === 'd' ? 'on' : '') + '" onclick="setZone(\'d\')">Палуба <small>' + zc('d') + '</small></button></div></header>';
   h += '<div id="homeBody">' + homeBody(q) + '</div>';
   h += '<div class="foot"><button class="btn dark" onclick="go(\'report\')">Итог и форма</button></div>';
   $('view').innerHTML = h;
 }
 function setZone(z) { S.zf = z; save(); renderHome(); }
+function setHv(v) { S.hv = v; save(); renderHome(); }
+function setSf(i) { S.sf = i; save(); $('homeBody').innerHTML = homeBody(''); }
 function onSearch() { const q = $('q').value.trim(); $('homeBody').innerHTML = homeBody(q); }
-function searchItems(q) { const t = q.toLowerCase().replace(/\s+/g, ''); return live().filter(it => (it.v.join(' ') + ' ' + tagOf(it)).toLowerCase().replace(/\s+/g, '').includes(t)); }
+function searchItems(q) { const t = q.toLowerCase().replace(/\s+/g, ''); return live().filter(it => (it.v.join(' ') + ' ' + tagOf(it) + ' ' + (it.oldTags || []).join(' ')).toLowerCase().replace(/\s+/g, '').includes(t)); }
 function homeBody(q) {
   if (q) {
     // Подсказки без перегруза: до 3 помещений и до 8 предметов
@@ -323,10 +341,11 @@ function homeBody(q) {
     if (!rs.length && !list.length) return '<p class="empty">Ничего не нашлось по «' + esc(q) + '».</p>';
     let h = '<div class="list">';
     h += rs.map(([k, n]) => '<button class="row-item" onclick="go(\'room\',\'' + jsq(k) + '\')"><div><b>' + esc(n) + '</b><br><span class="mut">помещение · ' + live().filter(it => it.room === k).length + ' предм.</span></div><span class="go">Открыть</span></button>').join('');
-    h += list.map(it => '<button class="row-item" onclick="itemSheet(\'' + it.id + '\')"><div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + '</span></div>' + badge(it) + '</button>').join('');
+    h += list.map(it => '<button class="row-item" onclick="itemSheet(\'' + it.id + '\')">' + thumbHtml(it) + '<div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span><br><span class="mut">' + esc(nameOf(it.room || NOWHERE)) + '</span></div>' + badge(it) + '</button>').join('');
     if (all.length > list.length) h += '<p class="mut c">ещё ' + (all.length - list.length) + ' — уточните номер</p>';
     return h + '</div>';
   }
+  if (S.hv === 'items') return itemsBody();
   let h = '';
   const sk = seeking().filter(inZone);
   if (sk.length) h += '<div class="seek"><b>Ищу: ' + sk.length + '</b>' + sk.slice(0, 6).map(it => '<div>' + esc(tagOf(it)) + ' ' + esc(ONE[it.s]) + (swlOf(it) ? ' ' + esc(swlOf(it)) : '') + ' — не было в ' + esc(nameOf(it.room)) + '</div>').join('') + (sk.length > 6 ? '<div>и ещё ' + (sk.length - 6) + '…</div>' : '') + '<small>Нашли в другом месте? Введите номер в поиске и выберите, где он лежит.</small></div>';
@@ -338,7 +357,7 @@ function homeBody(q) {
     if (r.k === NOWHERE) r = Object.assign({}, r, { items: r.items.filter(inZone) });
     const n = r.items.filter(found).length, done = n === r.items.length;
     const sk2 = r.items.filter(it => !found(it) && S.visited[r.k]).length;
-    const types = [...new Set(r.items.map(it => SHORT[it.s].toLowerCase()))].slice(0, 3).join(', ');
+    const types = [...new Set(r.items.map(it => SHORT[it.s]))].slice(0, 3).join(', ');
     const dot = done ? '<span class="dot ok">' + TICK + '</span>' : n ? '<span class="dot part">…</span>' : '<span class="dot"></span>';
     h += '<button class="room" onclick="go(\'room\',\'' + jsq(r.k) + '\')">' + dot + '<span class="rt"><b>' + esc(r.name) + '</b><span class="mut">' + (sk2 ? sk2 + ' ищу · ' : '') + esc(r.k === NOWHERE ? 'отметьте там, где найдёте' : types) + '</span></span><span class="cnt">' + n + '/' + r.items.length + '</span></button>';
   });
@@ -356,7 +375,7 @@ function renderRoom() {
   if (view.filter >= 0 && !secs.includes(view.filter)) view.filter = -1;
   const shown = todo.filter(it => view.filter < 0 || it.s === view.filter);
   const nowhere = view.room === NOWHERE;
-  let h = '<header class="top"><button class="back" onclick="go(\'home\')">‹ Помещения</button><h1 class="h2">' + esc(nameOf(view.room)) + '</h1><div class="sub">Сверено ' + done.length + ' из ' + all.length + (todo.length ? ' · осталось ' + todo.length : ' · всё ✓') + '</div></header><main class="pad">';
+  let h = '<header class="top"><button class="back" onclick="go(\'home\')">‹ Помещения</button><div class="hrow"><h1 class="h2">' + esc(nameOf(view.room)) + '</h1>' + (nowhere ? '' : '<button class="edit" aria-label="Изменить имя помещения" onclick="renameRoom()">' + PEN + '</button>') + '</div><div class="sub">Сверено ' + done.length + ' из ' + all.length + (todo.length ? ' · осталось ' + todo.length : ' · всё ✓') + '</div></header><main class="pad">';
   if (nowhere) h += '<p class="hint">У этих позиций в форме нет места. Найдёте — нажмите «Нашёл» и выберите помещение, приложение его запомнит.</p>';
   if (secs.length > 1) h += '<div class="chips"><button class="chip' + (view.filter < 0 ? ' on' : '') + '" onclick="setFilter(-1)">Все ' + todo.length + '</button>' + secs.map(s => '<button class="chip' + (view.filter === s ? ' on' : '') + '" onclick="setFilter(' + s + ')">' + esc(SHORT[s]) + ' ' + todo.filter(it => it.s === s).length + '</button>').join('') + '</div>';
   h += shown.map(it => card(it, nowhere)).join('');
@@ -367,8 +386,8 @@ function renderRoom() {
 }
 function card(it, nowhere) {
   const lines = idLines(it).map(([k, v]) => '<span><span class="mut">' + k + ' </span><b>' + esc(v) + '</b></span>').join('');
-  return '<div class="card" id="c-' + it.id + '"><div class="ct"><span class="tag">' + esc(tagOf(it)) + '</span><span class="mut">' + esc(ONE[it.s]) + '</span></div>'
-    + (lines ? '<div class="ids">' + lines + '</div>' : '')
+  return '<div class="card" id="c-' + it.id + '"><div class="crow">' + thumbBtn(it) + '<div><div class="ct"><span class="tag">' + esc(tagOf(it)) + '</span><span class="mut">' + esc(ONE[it.s]) + '</span></div>'
+    + (lines ? '<div class="ids">' + lines + '</div>' : '') + '</div></div>'
     + '<div class="acts"><button class="btn ok" onclick="' + (nowhere ? 'pickRoomFor(\'' + it.id + '\')' : 'markOk(\'' + it.id + '\')') + '">' + (nowhere ? 'Нашёл…' : 'Совпадает ✓') + '</button><button class="btn line sm" onclick="openMismatch(\'' + it.id + '\')">Не так</button></div></div>';
 }
 function setFilter(s) { view.filter = s; renderRoom(); }
@@ -401,6 +420,8 @@ function itemSheet(id) {
   const s = st(it), stTxt = s === 'ok' ? 'найден ✓' : s === 'dmg' ? 'в «Заказать»' : 'ещё не отмечен';
   modal('<h2>' + esc(tagOf(it)) + ' <span class="mut" style="font-weight:400">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span></h2>'
     + '<div class="sub">Числится: <b>' + esc(nameOf(it.room || NOWHERE)) + '</b> · ' + stTxt + '</div>'
+    + bigPhoto(it)
+    + '<div class="two"><button class="btn line sm" onclick="moveSheet(\'' + id + '\')">Переместить…</button><button class="btn line sm" onclick="tagSheet(\'' + id + '\')">Поменять бирку…</button></div>'
     + '<label for="sq">Где лежит</label><input id="sq" type="search" placeholder="Начните вводить помещение" oninput="sheetRooms()" autocomplete="off">'
     + '<div id="sr" class="chips" style="margin-top:8px"></div>'
     + '<div class="stack"><button class="btn ok" id="sgo" onclick="sheetOk()"></button>'
@@ -492,6 +513,135 @@ function addNew() {
   const lc = locCol(s); if (lc >= 0) v[lc] = nameOf(view.room);
   const n = { id: 'i' + (++S.seq), s, v, room: view.room, added: 1 };
   S.items.push(n); S.round[n.id] = { st: 'ok', t: Date.now(), added: 1 }; visit(view.room); save(); closeModal(); render(); toast('Добавлен ' + idv);
+}
+
+
+/* ---------- предметы списком ---------- */
+const natCmp = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+function itemsBody() {
+  const L = live().filter(inZone), secs = [...new Set(L.map(it => it.s))].sort((a, b) => a - b);
+  const sf = secs.includes(S.sf) ? S.sf : -1;
+  let h = '<div class="pad"><div class="chips" style="flex-wrap:nowrap;overflow-x:auto"><button class="chip' + (sf < 0 ? ' on' : '') + '" onclick="setSf(-1)">Все ' + L.length + '</button>'
+    + secs.map(i => '<button class="chip' + (sf === i ? ' on' : '') + '" onclick="setSf(' + i + ')">' + esc(SHORT[i]) + ' ' + L.filter(it => it.s === i).length + '</button>').join('') + '</div></div>';
+  const list = L.filter(it => sf < 0 || it.s === sf).sort((a, b) => a.s - b.s || natCmp(tagOf(a), tagOf(b)));
+  const sk = new Set(seeking().map(it => it.id));
+  h += '<div class="list">' + list.map(it => '<button class="row-item" onclick="itemSheet(\'' + it.id + '\')">' + thumbHtml(it) + '<div><b>' + esc(tagOf(it)) + '</b> <span class="mut">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</span><br>'
+    + (sk.has(it.id) ? '<span class="mut o">Ищу · не было в ' + esc(nameOf(it.room)) + '</span>' : '<span class="mut">' + esc(nameOf(it.room || NOWHERE)) + '</span>') + '</div>' + badge(it) + '</button>').join('') + '</div>';
+  return h + (list.length ? '' : '<p class="empty">Пусто.</p>');
+}
+
+/* ---------- фото предмета (Pictures/LiftingGear/items) ---------- */
+const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
+let PH = {}, THUMB = {}, thWait = {}, photoFor = '', photoName = '';
+function loadPhotos() { PH = {}; if (!HAS || !Android.listPhotos) return; try { JSON.parse(Android.listPhotos()).forEach(p => { PH[p.name] = p.id; }); } catch (e) { } }
+function photoId(it) { return it.photo && PH[it.photo] ? PH[it.photo] : ''; }
+function phImg(pid) {
+  if (THUMB[pid]) return '<img src="' + THUMB[pid] + '" alt="">';
+  if (!thWait[pid]) { thWait[pid] = 1; try { Android.thumb(pid); } catch (e) { } }
+  return '';
+}
+function thumbHtml(it) { const pid = photoId(it); return pid ? '<span class="thumb" data-ph="' + pid + '">' + phImg(pid) + '</span>' : ''; }
+function thumbBtn(it) {
+  const pid = photoId(it);
+  if (pid) return '<button class="thumb" data-ph="' + pid + '" aria-label="Фото ' + esc(tagOf(it)) + '" onclick="itemSheet(\'' + it.id + '\')">' + phImg(pid) + '</button>';
+  return HAS ? '<button class="thumb add" aria-label="Добавить фото ' + esc(tagOf(it)) + '" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + '+ фото</button>' : '';
+}
+function bigPhoto(it) {
+  const pid = photoId(it);
+  if (pid) return '<div class="bigph"><button class="bigph" style="margin:0;height:100%" data-ph="' + pid + '" aria-label="Открыть фото" onclick="Android.openPhoto(\'' + pid + '\')">' + phImg(pid) + '</button><button class="re" onclick="takeItemPhoto(\'' + it.id + '\')">Переснять</button></div>';
+  return HAS ? '<button class="bigph add" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + 'Добавить фото — чтобы узнать вещь на месте</button>' : '';
+}
+function takeItemPhoto(id) {
+  if (!HAS) { toast('Фото — в приложении на телефоне'); return; }
+  photoFor = id; photoName = 'LG_' + id + '_' + Date.now() + '.jpg';
+  Android.takePhoto('items', photoName);
+}
+window.onPhotoResult = function (ok, msg) {
+  if (!ok) { if (msg) toast(msg); return; }
+  const it = byId(photoFor); if (!it) return;
+  it.photo = photoName; save(); loadPhotos();
+  const y = scrollY; if ($('modal').innerHTML && sheet && sheet.id === it.id) itemSheet(it.id); else render(); scrollTo(0, y);
+  toast('Фото ' + tagOf(it) + ' сохранено');
+};
+window.onThumb = function (pid, data) {
+  delete thWait[pid]; if (!data) return; THUMB[pid] = data;
+  document.querySelectorAll('[data-ph="' + pid + '"]').forEach(el => { el.innerHTML = '<img src="' + data + '" alt="">'; });
+};
+
+/* ---------- переместить из … в … ---------- */
+let mv = null;
+function moveSheet(id) {
+  const it = byId(id); mv = { id, sel: '' };
+  modal('<h2>Переместить ' + esc(tagOf(it)) + '</h2><div class="sub">' + esc(ONE[it.s]) + (swlOf(it) ? ' · ' + esc(swlOf(it)) : '') + '</div>'
+    + '<div class="cap" style="margin-top:10px">ИЗ</div><div class="from">' + esc(nameOf(it.room || NOWHERE)) + '</div>'
+    + '<div class="cap" style="margin-top:14px">В</div><input id="mq" type="search" placeholder="Найти или вписать помещение" oninput="moveList()" autocomplete="off" style="margin-top:6px">'
+    + '<div id="ml" class="list"></div><p class="hint">Новое место запишется в реестр и в колонку LOCATION формы.</p>'
+    + '<button class="btn dark" id="mgo" onclick="moveOk()" disabled>Выберите помещение</button>');
+  moveList();
+}
+function moveList() {
+  const it = byId(mv.id), q = ($('mq').value || '').trim(), t = q.toLowerCase().replace(/\s+/g, '');
+  const names = allRoomNames().filter(([k]) => k !== it.room);
+  const list = t ? names.filter(([k, n]) => n.toLowerCase().replace(/\s+/g, '').includes(t)) : names;
+  let h = list.map(([k, n]) => '<button class="row-item' + (k === mv.sel ? ' sel' : '') + '" onclick="movePick(\'' + jsq(k) + '\')"><div><b>' + esc(n) + '</b></div><span class="mut">' + ZN[zoneOf(k)] + '</span></button>').join('');
+  if (t && !names.some(([k, n]) => n.toLowerCase().replace(/\s+/g, '') === t)) h += '<button class="row-item" onclick="moveNew()"><div><b>+ Новое: «' + esc(q) + '»</b></div></button>';
+  $('ml').innerHTML = h;
+  const b = $('mgo'); b.disabled = !mv.sel; b.textContent = mv.sel ? 'Переместить в ' + nameOf(mv.sel) : 'Выберите помещение';
+}
+function movePick(k) { mv.sel = k; moveList(); }
+function moveNew() { const n = ($('mq').value || '').trim(); if (!n) return; const k = rk(n); S.names[k] = S.names[k] || n; mv.sel = k; $('mq').value = ''; moveList(); }
+function moveOk() {
+  if (!mv || !mv.sel) return;
+  const it = byId(mv.id), old = it.room, r = S.round[it.id];
+  moveTo(it, mv.sel);
+  if (r && !r.from) { if (old && old !== NOWHERE) r.from = nameOf(old); else r.placed = 1; }
+  save(); closeModal(); const y = scrollY; render(); scrollTo(0, y); toast(tagOf(it) + ' → ' + nameOf(it.room));
+}
+
+/* ---------- поменять бирку ---------- */
+function tagBase(it) { const v0 = (it.v[0] || '').trim(), i = v0.indexOf('/'); return i > 0 ? v0.slice(0, i).trim() : v0; }
+function tagSheet(id) {
+  const it = byId(id), slash = (it.v[0] || '').indexOf('/') > 0;
+  modal('<h2>Поменять бирку</h2><div class="sub">Новая бирка на тот же предмет · ' + esc(ONE[it.s]) + '</div>'
+    + '<div class="box"><span class="mut">Было</span><b style="font-size:20px">' + esc(tagBase(it)) + '</b></div>'
+    + '<label for="nt">Номер новой бирки</label><input id="nt" autocomplete="off" placeholder="' + esc(tagBase(it)) + '">'
+    + (slash ? '<label for="nc">ID / Cert No (если тоже новый)</label><input id="nc" value="' + esc(certOf(it)) + '">' : '')
+    + '<p class="hint">В форме F.ENG.23 будет новый номер. Старый останется в истории и находится поиском.</p>'
+    + '<div class="two"><button class="btn line" onclick="itemSheet(\'' + id + '\')">Отмена</button><button class="btn ok" onclick="saveTag(\'' + id + '\')">Сохранить</button></div>');
+  setTimeout(() => { const el = $('nt'); if (el) el.focus(); }, 50);
+}
+function saveTag(id) {
+  const it = byId(id), nt = ($('nt').value || '').trim(), nc = $('nc') ? $('nc').value.trim() : '';
+  if (!nt) { toast('Впишите новый номер'); return; }
+  const n = x => x.toLowerCase().replace(/\s+/g, '');
+  if (live().some(x => x !== it && x.s === it.s && n(tagBase(x)) === n(nt))) { toast(nt + ' уже есть в реестре'); return; }
+  const v0 = it.v[0] || '', i = v0.indexOf('/');
+  let nv = nt;
+  if (i > 0) nv = nc && nc !== certOf(it) ? nt + '/ ' + nc : nt + v0.slice(i);
+  if (nv === v0) { itemSheet(id); return; }
+  it.oldTags = (it.oldTags || []).concat(v0); it.v[0] = nv;
+  const r = S.round[id], note = 'бирка ' + tagBase({ v: [v0] }) + ' → ' + nt;
+  if (r) r.fix = r.fix ? r.fix + '; ' + note : note;
+  save(); const y = scrollY; render(); scrollTo(0, y); itemSheet(id); toast('Бирка: ' + note);
+}
+
+/* ---------- изменить имя помещения ---------- */
+function renameRoom() {
+  const k = view.room, here = live().filter(it => it.room === k);
+  const raw = here.map(it => { const lc = locCol(it.s); return lc >= 0 ? (it.v[lc] || '').trim() : ''; }).find(x => x) || '';
+  modal('<h2>Имя помещения</h2><div class="sub">' + here.length + ' предм. · ' + ZN[zoneOf(k)] + '</div>'
+    + '<label for="rn">Новое имя</label><input id="rn" value="' + esc(nameOf(k)) + '">'
+    + (raw && raw !== nameOf(k) ? '<p class="hint">В форме сейчас: <b>' + esc(raw) + '</b></p>' : '')
+    + '<label class="radio"><input type="radio" name="rs" value="app" checked><span><b>Только в приложении</b><br><span class="mut">В форме LOCATION останется как было</span></span></label>'
+    + '<label class="radio"><input type="radio" name="rs" value="form" id="rsf"><span><b>И в форме F.ENG.23</b><br><span class="mut">Новое имя попадёт в LOCATION у всех ' + here.length + ' предметов</span></span></label>'
+    + '<div class="two"><button class="btn line" onclick="closeModal()">Отмена</button><button class="btn ok" onclick="saveRename()">Сохранить</button></div>');
+}
+function saveRename() {
+  const k = view.room, n = ($('rn').value || '').trim(); if (!n) { toast('Впишите имя'); return; }
+  S.names[k] = n;
+  if ($('rsf').checked) live().forEach(it => { if (it.room === k) { const lc = locCol(it.s); if (lc >= 0) it.v[lc] = n; } });
+  save(); closeModal(); render(); toast('Помещение: ' + n);
 }
 
 /* ---------- итог ---------- */
@@ -673,7 +823,7 @@ function applyImport() {
   S.items.forEach(it => { keep[it.s + '|' + norm(it.v[0] || '')] = it; });
   const items = [];
   got.forEach(s => s.rows.forEach(vals => { const it = { id: 'i' + (++S.seq), s: s.si, v: vals, room: '' }; it.room = initRoom(it);
-    const k = keep[s.si + '|' + norm(vals[0] || '')]; if (k && k.room && (!it.room || locCol(it.s) < 0)) it.room = k.room; items.push(it); }));
+    const k = keep[s.si + '|' + norm(vals[0] || '')]; if (k && k.room && (!it.room || locCol(it.s) < 0)) it.room = k.room; if (k && k.photo) it.photo = k.photo; if (k && k.oldTags) it.oldTags = k.oldTags; items.push(it); }));
   const have = new Set(got.map(s => s.si)); S.items.forEach(it => { if (!have.has(it.s)) items.push(it); });
   S.items = items; S.round = {}; S.visited = {}; save(); closeModal(); go('home'); toast('Реестр загружен: ' + items.length);
 }
@@ -685,6 +835,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 function confirmBox(text, fn) { modal('<p class="big">' + esc(text) + '</p><div class="two"><button class="btn line" onclick="closeModal()">Отмена</button><button class="btn dark" id="cfy">Да</button></div>'); $('cfy').onclick = () => { closeModal(); fn(); }; }
 
 
+loadPhotos();
 render();
 </script>
 </body>
