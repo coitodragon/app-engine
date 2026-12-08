@@ -50,6 +50,15 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .th .no{position:absolute;bottom:4px;left:4px;z-index:1;background:rgba(0,0,0,.65);color:#fff;font-size:11px;border-radius:8px;padding:1px 6px}
 .add{aspect-ratio:3/4;border-radius:8px;border:2px dashed var(--line);background:#f8f9fb;color:var(--ink);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .add .cam{font-size:28px}
+.add{position:relative;padding:0}
+.addcam{position:absolute;inset:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:var(--ink);padding:0 0 18px}
+.addcam .cam{font-size:28px}
+.gbtn{position:absolute;right:4px;bottom:4px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;padding:0;line-height:1}
+.th{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.th img{-webkit-user-drag:none;pointer-events:none}
+.th.dragging{opacity:.35}
+.drop{outline:3px solid var(--blue);outline-offset:2px}
+.ghost{position:fixed;left:0;top:0;z-index:50;border-radius:8px;background:#cfd6df center/cover no-repeat;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;opacity:.92}
 .mask{position:fixed;inset:0;z-index:20;background:rgba(10,20,30,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px;max-height:90vh;overflow:auto}
 .sheet h2{margin:0 0 12px;font-size:18px}
@@ -68,11 +77,12 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .row button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:14px}
 .fab.rep{right:auto;left:16px;background:#fff;color:var(--ink);border:1px solid var(--line)}
 .rows{font-size:12px;color:var(--mute);white-space:nowrap}
-.colh,.rowp{display:grid;grid-template-columns:22px repeat(3,minmax(0,1fr));gap:6px;margin:0 12px;align-items:center}
+.colh,.rowp{display:grid;grid-template-columns:34px repeat(3,minmax(0,1fr));gap:6px;margin:0 12px;align-items:center}
 .colh{position:sticky;top:62px;z-index:4;background:var(--bg);padding:8px 0 6px}
 .colh .pill{text-align:center;font-size:11px;padding:4px 2px}
 .rowp{margin-bottom:6px;background:#fff;border-radius:10px;padding:6px 6px 6px 0}
-.rn{font-size:13px;color:var(--mute);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.rn{font-size:14px;font-weight:600;color:var(--ink);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:#eef1f5;border-radius:8px;align-self:stretch;margin-left:4px;padding:0;min-height:44px}
+.rn span{font-size:16px;color:var(--mute);line-height:1}
 .rx{border:0;background:#f1d7d3;color:#b23a2b;border-radius:50%;width:22px;height:22px;font-size:11px;padding:0}
 .rowbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px}
 .rowbtns .addrow{width:100%;margin:0;padding:14px 8px;font-size:15px}
@@ -272,14 +282,15 @@ function renderItem() {
   for (let n = 1; n <= rc; n++) {
     const cells = STAGES.map(s => {
       const p = slot(it, s, n);
-      return p ? '<button class="th" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '</button>'
-               : '<button class="add" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')"><span class="cam">📷</span>' + s + '</button>';
+      const ds = ' data-slot="' + s + '|' + n + '"';
+      return p ? '<button class="th"' + ds + ' data-pid="' + p.id + '" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '</button>'
+               : '<div class="add"' + ds + '><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="Take ' + s + ' photo, row ' + n + '"><span class="cam">📷</span>' + s + '</button>' +
+                 '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="' + s + ' row ' + n + ' from gallery">🖼</button></div>';
     }).join('');
-    const empty = !STAGES.some(s => slot(it, s, n));
-    h += '<div class="rowp"><div class="rn">' + n + (empty && n === rc && n > 1 ? '<button class="rx" onclick="removeRow(\'' + it.id + '\')" aria-label="Remove row">✕</button>' : '') + '</div>' + cells + '</div>';
+    h += '<div class="rowp"><button class="rn" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cells + '</div>';
   }
   h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button></div>';
-  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
+  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Hold a photo and drag it to another box to move it. Tap a row number to move, insert or delete the row. 🖼 in an empty box = photo from the gallery.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
   $('itemView').innerHTML = h;
   hookThumbs();
 }
@@ -316,6 +327,127 @@ window.onImported = function (ok, fail, msg) {
 };
 function addRow(id) { const it = itemById(id); it.rows = rowCount(it) + 1; save(); renderItem(); window.scrollTo(0, document.body.scrollHeight); }
 function removeRow(id) { const it = itemById(id); it.rows = Math.max(1, rowCount(it) - 1); save(); renderItem(); }
+
+/* ---------- one box from the gallery ---------- */
+function pickSlot(itemId, stage, n) {
+  const it = itemById(itemId); if (!it) return;
+  if (n > rowCount(it)) { it.rows = n; save(); }
+  gal = { itemId: itemId, stage: stage, replaceId: null };
+  if (HAS && Android.pickPhotos) Android.pickPhotos(clean(it.area), JSON.stringify([fname(it, stage, n)]), false);
+  else toast('Gallery works only in the Android app');
+}
+
+/* ---------- move photos and rows (row and column are in the file name, so files are renamed) ---------- */
+let op = null;
+function fname(it, stage, n, dup) { return it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + (dup ? ' (' + dup + ')' : '') + '.jpg'; }
+function remap(it, pairs) {
+  const list = [];
+  pairs.forEach(m => photosOf(it, m[0]).filter(p => p.n === m[1]).forEach((p, i) => list.push({ id: p.id, name: fname(it, m[2], m[3], i) })));
+  return list;
+}
+function runRename(it, list, msg, rows) {
+  if (!list.length) { if (rows) { it.rows = rows; save(); } render(); if (msg) toast(msg); return; }
+  if (!HAS || !Android.renamePhotos) { toast('Works only in the Android app'); return; }
+  op = { it: it, msg: msg, rows: rows };
+  Android.renamePhotos(JSON.stringify(list));
+}
+window.onRenamed = function (ok) {
+  const o = op; op = null;
+  if (ok && o && o.rows) { o.it.rows = o.rows; save(); }
+  scan(); render();
+  toast(ok ? (o && o.msg) || 'Done ✓' : 'Could not move the photos');
+};
+function movePhoto(itemId, pid, stage, n) {
+  const it = itemById(itemId), p = photos.find(x => x.id === pid);
+  if (!it || !p || (p.stage === stage && p.n === n)) return;
+  const rc = rowCount(it), q = slot(it, stage, n), pairs = [[p.stage, p.n, stage, n]];
+  if (q) pairs.push([stage, n, p.stage, p.n]);
+  it.rows = rc; save();
+  runRename(it, remap(it, pairs), q ? 'Swapped ✓' : 'Moved ✓', rc);
+}
+function rowSheet(itemId, n) {
+  const it = itemById(itemId), rc = rowCount(it), cnt = photosOf(it).filter(p => p.n === n).length;
+  modal('<h2>Row ' + n + '</h2><div class="btns">' +
+    (n > 1 ? '<button class="btn" data-a="row-up" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n - 1) + ')">↑ Move up</button>' : '') +
+    (n < rc ? '<button class="btn" data-a="row-down" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n + 1) + ')">↓ Move down</button>' : '') +
+    '<button class="btn" data-a="row-insert" onclick="closeModal();insertRow(\'' + itemId + '\',' + n + ')">＋ Insert empty row above</button>' +
+    '<button class="btn red" data-a="row-delete" onclick="deleteRow(\'' + itemId + '\',' + n + ',false)">🗑 Delete row' + (cnt ? ' and its ' + cnt + ' photo' + (cnt > 1 ? 's' : '') : '') + '</button>' +
+    '<button class="btn" onclick="closeModal()">Close</button></div>');
+}
+function swapRows(itemId, a, b) {
+  const it = itemById(itemId), rc = rowCount(it), pairs = [];
+  STAGES.forEach(s => { pairs.push([s, a, s, b]); pairs.push([s, b, s, a]); });
+  runRename(it, remap(it, pairs), 'Row moved ✓', rc);
+}
+function insertRow(itemId, n) {
+  const it = itemById(itemId), rc = rowCount(it), pairs = [];
+  for (let k = rc; k >= n; k--) STAGES.forEach(s => pairs.push([s, k, s, k + 1]));
+  runRename(it, remap(it, pairs), 'Row inserted ✓', rc + 1);
+}
+let rowDel = null;
+function deleteRow(itemId, n, sure) {
+  const it = itemById(itemId), ids = photosOf(it).filter(p => p.n === n).map(p => p.id);
+  if (ids.length && !sure) {
+    modal('<h2>Delete row ' + n + '?</h2><p>Its ' + ids.length + ' photo' + (ids.length > 1 ? 's' : '') + ' will be removed from the phone. Rows below move up.</p><div class="btns">' +
+      '<button class="btn red" data-a="row-delete-yes" onclick="deleteRow(\'' + itemId + '\',' + n + ',true)">Yes, delete</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+    return;
+  }
+  closeModal();
+  rowDel = { itemId: itemId, n: n, rc: rowCount(it) };
+  if (ids.length) { if (HAS && Android.deletePhotos) Android.deletePhotos(JSON.stringify(ids)); else toast('Works only in the Android app'); }
+  else shiftUp();
+}
+window.onDeletedMany = function (ok) { scan(); if (ok) shiftUp(); else { rowDel = null; render(); toast('Not deleted'); } };
+function shiftUp() {
+  const d = rowDel; rowDel = null; if (!d) return;
+  const it = itemById(d.itemId), pairs = [];
+  for (let k = d.n + 1; k <= d.rc; k++) STAGES.forEach(s => pairs.push([s, k, s, k - 1]));
+  runRename(it, remap(it, pairs), 'Row deleted ✓', Math.max(1, d.rc - 1));
+}
+
+/* ---------- drag a photo with a finger (hold, then move) ---------- */
+let drag = null, hold = null, noClick = false;
+function dragStart(th, x, y) {
+  hold = null;
+  const r = th.getBoundingClientRect(), g = document.createElement('div');
+  g.className = 'ghost'; g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+  const im = th.querySelector('img'); if (im && im.src) g.style.backgroundImage = 'url(' + im.src + ')';
+  document.body.appendChild(g);
+  drag = { pid: th.dataset.pid, from: th.dataset.slot, g: g, dx: r.width / 2, dy: r.height / 2, over: null, y: y };
+  th.classList.add('dragging'); noClick = true;
+  try { navigator.vibrate && navigator.vibrate(25); } catch (e) {}
+  drag.timer = setInterval(() => { if (!drag) return; if (drag.y < 90) window.scrollBy(0, -14); else if (drag.y > innerHeight - 90) window.scrollBy(0, 14); }, 30);
+  dragMove(x, y);
+}
+function dragMove(x, y) {
+  drag.y = y;
+  drag.g.style.transform = 'translate(' + (x - drag.dx) + 'px,' + (y - drag.dy) + 'px) scale(1.05)';
+  const el = document.elementFromPoint(x, y), t = el && el.closest ? el.closest('[data-slot]') : null;
+  if (drag.over && drag.over !== t) drag.over.classList.remove('drop');
+  drag.over = t && t.dataset.slot !== drag.from ? t : null;
+  if (drag.over) drag.over.classList.add('drop');
+}
+function dragEnd(cancel) {
+  if (!drag) return;
+  const d = drag; drag = null; clearInterval(d.timer); d.g.remove();
+  document.querySelectorAll('.dragging,.drop').forEach(e => e.classList.remove('dragging', 'drop'));
+  setTimeout(() => { noClick = false; }, 350);
+  if (!cancel && d.over && view.item) { const t = d.over.dataset.slot.split('|'); movePhoto(view.item, d.pid, t[0], +t[1]); }
+}
+function holdStart(e, x, y) {
+  const th = e.target.closest && e.target.closest('.th[data-pid]'); if (!th || !view.item) return;
+  hold = { x: x, y: y, id: setTimeout(() => dragStart(th, x, y), 380) };
+}
+function holdMove(x, y) { if (hold && Math.hypot(x - hold.x, y - hold.y) > 10) { clearTimeout(hold.id); hold = null; } }
+function holdEnd() { if (hold) { clearTimeout(hold.id); hold = null; } }
+document.addEventListener('touchstart', e => { if (e.touches.length === 1) holdStart(e, e.touches[0].clientX, e.touches[0].clientY); else { holdEnd(); dragEnd(true); } }, { passive: true });
+document.addEventListener('touchmove', e => { const t = e.touches[0]; if (drag) { e.preventDefault(); dragMove(t.clientX, t.clientY); } else holdMove(t.clientX, t.clientY); }, { passive: false });
+document.addEventListener('touchend', e => { holdEnd(); if (drag) { e.preventDefault(); dragEnd(false); } }, { passive: false });
+document.addEventListener('touchcancel', () => { holdEnd(); dragEnd(true); });
+document.addEventListener('mousedown', e => { if (e.button === 0) holdStart(e, e.clientX, e.clientY); });
+document.addEventListener('mousemove', e => { if (drag) dragMove(e.clientX, e.clientY); else holdMove(e.clientX, e.clientY); });
+document.addEventListener('mouseup', () => { holdEnd(); if (drag) dragEnd(false); });
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.th')) e.preventDefault(); });
 function render() {
   const mode = view.report ? 'report' : view.item ? 'item' : 'list';
   $('listView').style.display = mode === 'list' ? '' : 'none';
@@ -397,7 +529,7 @@ function showHelp() {
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
-    '<li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
+    '<li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
     '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
 }
@@ -483,6 +615,7 @@ function delJob() {
   S.items = S.items.filter(i => i !== it); save(); closeModal(); closeItem();
 }
 function photoSheet(id) {
+  if (noClick) return;
   const p = photos.find(x => x.id === id); if (!p) return;
   const it = S.items.find(i => clean(i.area) === p.area && i.base === p.base);
   const s = thumbs[id];

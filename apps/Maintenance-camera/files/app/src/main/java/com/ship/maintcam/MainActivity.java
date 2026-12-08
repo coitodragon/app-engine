@@ -49,12 +49,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends EngineActivity {
-    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4;
+    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6;
     static final String ROOT = "Pictures/Maintenance/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
     SharedPreferences prefs;
     Uri pendingDelete;
+    volatile String pendingRename;
     volatile Uri lastReport;
     volatile String lastReportMime = DOCX;
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -223,6 +224,13 @@ public class MainActivity extends EngineActivity {
             }
             if (area == null || names == null || uris.isEmpty()) { js("window.onImported&&onImported(0,0,'')"); return; }
             pool.execute(() -> importPhotos(area, names, uris));
+        } else if (req == REQ_WRITE) {
+            final String json = pendingRename;
+            pendingRename = null;
+            if (res == RESULT_OK && json != null) pool.execute(() -> doRename(json, false));
+            else js("window.onRenamed&&onRenamed(false)");
+        } else if (req == REQ_DELETE_MANY) {
+            js("window.onDeletedMany&&onDeletedMany(" + (res == RESULT_OK) + ")");
         } else if (req == REQ_DELETE) {
             boolean ok = res == RESULT_OK;
             if (ok && pendingDelete != null) {
@@ -230,6 +238,72 @@ public class MainActivity extends EngineActivity {
             }
             pendingDelete = null;
             js("window.onDeleted&&onDeleted(" + ok + ")");
+        }
+    }
+
+    /* ---------- move photos and rows: the row and column live in the file name ---------- */
+    void setName(Uri u, String name) {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+        if (getContentResolver().update(u, v, null, null) < 1) throw new IllegalStateException("rename failed");
+    }
+
+    /** json = [{id, name}]: final names. Two steps (temporary names first), so swaps never collide. */
+    void doRename(String json, boolean mayAsk) {
+        List<Uri> uris = new ArrayList<>();
+        List<String> names = new ArrayList<>(), old = new ArrayList<>();
+        int done1 = 0, done2 = 0;
+        try {
+            JSONArray a = new JSONArray(json);
+            boolean foreign = false;
+            for (int k = 0; k < a.length(); k++) {
+                JSONObject o = a.getJSONObject(k);
+                Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(o.getString("id")));
+                uris.add(u);
+                names.add(o.getString("name"));
+                String was = null, owner = null;
+                try (Cursor c = getContentResolver().query(u, new String[]{MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.OWNER_PACKAGE_NAME}, null, null, null)) {
+                    if (c != null && c.moveToFirst()) { was = c.getString(0); owner = c.getString(1); }
+                }
+                if (was == null) throw new IllegalStateException("photo not found");
+                old.add(was);
+                if (owner != null && !owner.equals(getPackageName())) foreign = true;
+            }
+            if (foreign && mayAsk && Build.VERSION.SDK_INT >= 30) {
+                pendingRename = json;
+                final IntentSender is = MediaStore.createWriteRequest(getContentResolver(), uris).getIntentSender();
+                ui.post(() -> {
+                    try { startIntentSenderForResult(is, REQ_WRITE, null, 0, 0, 0); }
+                    catch (Exception x) { pendingRename = null; js("window.onRenamed&&onRenamed(false)"); }
+                });
+                return;
+            }
+            String tag = Long.toString(System.currentTimeMillis(), 36);
+            for (int k = 0; k < uris.size(); k++) { setName(uris.get(k), "mv-" + tag + "-" + k + ".jpg"); done1++; }
+            for (int k = 0; k < uris.size(); k++) { setName(uris.get(k), names.get(k)); done2++; }
+            js("window.onRenamed&&onRenamed(true)");
+        } catch (Throwable t) {
+            // put back what was already renamed, so no photo is left with a temporary name
+            for (int k = done2; k < done1; k++) { try { setName(uris.get(k), old.get(k)); } catch (Throwable ignored) { } }
+            js("window.onRenamed&&onRenamed(false)");
+        }
+    }
+
+    void deleteMany(String json) {
+        try {
+            JSONArray a = new JSONArray(json);
+            List<Uri> denied = new ArrayList<>();
+            for (int k = 0; k < a.length(); k++) {
+                Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(a.getString(k)));
+                try { getContentResolver().delete(u, null, null); } catch (SecurityException se) { denied.add(u); }
+            }
+            if (!denied.isEmpty() && Build.VERSION.SDK_INT >= 30) {
+                startIntentSenderForResult(MediaStore.createDeleteRequest(getContentResolver(), denied).getIntentSender(), REQ_DELETE_MANY, null, 0, 0, 0);
+                return;
+            }
+            js("window.onDeletedMany&&onDeletedMany(" + denied.isEmpty() + ")");
+        } catch (Exception e) {
+            js("window.onDeletedMany&&onDeletedMany(false)");
         }
     }
 
@@ -763,6 +837,12 @@ public class MainActivity extends EngineActivity {
     }
 
     class Bridge extends EngineBridge {
+        @JavascriptInterface
+        public void renamePhotos(final String json) { pool.execute(() -> doRename(json, true)); }
+
+        @JavascriptInterface
+        public void deletePhotos(final String json) { ui.post(() -> deleteMany(json)); }
+
         /** namesJson: file names to use, in order (free boxes of one stage first, then new rows). */
         @JavascriptInterface
         public void pickPhotos(final String area, final String namesJson, final boolean multiple) {
