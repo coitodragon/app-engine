@@ -58,6 +58,18 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .th img{-webkit-user-drag:none;pointer-events:none}
 .th.dragging{opacity:.35}
 .drop{outline:3px solid var(--blue);outline-offset:2px}
+#editor{position:fixed;inset:0;z-index:40;background:#0b0f14;display:none;flex-direction:column;color:#fff}
+.edtop{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.edx{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:none;color:#fff;font-size:18px;padding:0}
+.edt{font-size:15px;display:flex;align-items:center;gap:8px}
+.edstage{flex:1;min-height:0;position:relative}
+#edc{position:absolute;inset:0;touch-action:none}
+.edtools{display:flex;gap:5px;overflow-x:auto;padding:8px 10px;justify-content:center}
+.edtools button{flex:none;min-height:44px;border:1px solid rgba(255,255,255,.35);background:none;color:#fff;border-radius:22px;padding:0 13px;min-width:44px;font-size:14px}
+.edtools button.on{background:#fff;color:#0b0f14;font-weight:700}
+.edbar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:10px 12px 16px}
+.edbar button{min-height:54px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:16px;font-weight:600}
+.edbar button.ok{background:var(--blue);border-color:var(--blue)}
 .ghost{position:fixed;left:0;top:0;z-index:50;border-radius:8px;background:#cfd6df center/cover no-repeat;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;opacity:.92}
 .mask{position:fixed;inset:0;z-index:20;background:rgba(10,20,30,.55);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 20px;max-height:90vh;overflow:auto}
@@ -128,6 +140,7 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 <div id="itemView" style="display:none"></div>
 <div id="reportView" style="display:none"></div>
 <div id="modal"></div>
+<div id="editor" role="dialog" aria-label="Review and crop"></div>
 <div id="toast"></div>
 
 <script>
@@ -494,10 +507,11 @@ function shootNext(itemId, stage) {
   let n = 1; while (n <= rc && slot(it, stage, n)) n++;
   shoot(itemId, stage, n);
 }
-window.onPhotoResult = function (ok, msg) {
+window.onPhotoResult = function (ok, msg, id) {
   const old = replacing; replacing = null;
   if (ok && old && HAS) { silentDelete = true; Android.deletePhoto(old); }
   scan(); render();
+  if (ok && id && reviewOn()) { openEditor(String(id), true); return; }
   if (ok) toast(old ? 'Replaced ✓' : 'Saved ✓'); else if (msg) toast(msg);
 };
 let silentDelete = false;
@@ -510,6 +524,159 @@ window.onDeleted = function (ok) {
 window.onResumeApp = function () {
   scan(); render();
 };
+
+/* ---------- review & crop after the shot: Retake · Crop · OK ---------- */
+let ed = null;
+function reviewOn() { return S.review !== false; }
+function clampV(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function openEditor(id, fresh) {
+  const p = photos.find(x => x.id === id); if (!p) return;
+  let src = '';
+  try { src = HAS && Android.photoData ? Android.photoData(id) : ''; } catch (e) {}
+  if (!src && thumbs[id] && thumbs[id] !== 'x') src = thumbs[id];
+  if (!src) { toast('Cannot open the photo'); return; }
+  const im = new Image();
+  ed = { id: id, p: p, it: S.items.find(i => clean(i.area) === p.area && i.base === p.base), fresh: !!fresh, img: im, rot: 0, crop: null, ratio: 0, mode: 'review', drag: null, busy: false };
+  im.onload = () => { if (ed && ed.img === im) { edReset(); edDraw(); } };
+  im.onerror = () => { closeEditor(); toast('Cannot open the photo'); };
+  im.src = src;
+  edRender();
+}
+function edDims() { const w = ed.img.naturalWidth, h = ed.img.naturalHeight; return ed.rot % 180 ? [h, w] : [w, h]; }
+function edReset() { const d = edDims(); ed.crop = { x: 0, y: 0, w: d[0], h: d[1] }; ed.ratio = 0; ed.rot = ed.rot || 0; }
+function edChanged() {
+  if (!ed || !ed.crop) return false;
+  const d = edDims(), c = ed.crop;
+  return ed.rot !== 0 || c.x > 0.5 || c.y > 0.5 || Math.abs(c.w - d[0]) > 0.5 || Math.abs(c.h - d[1]) > 0.5;
+}
+function edRender() {
+  const box = $('editor');
+  if (!ed) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  const crop = ed.mode === 'crop', p = ed.p;
+  let h = '<div class="edtop"><button class="edx" data-a="ed-close" onclick="edClose()" aria-label="Close">✕</button><div class="edt"><span class="pill ' + p.stage + '">' + p.stage.toUpperCase() + '</span> row ' + p.n + (edChanged() && !crop ? ' · edited' : '') + '</div></div>';
+  h += '<div class="edstage" id="edstage"><canvas id="edc"></canvas></div>';
+  if (crop) {
+    h += '<div class="edtools"><button data-a="ed-rot" onclick="edRotate()" aria-label="Rotate 90 degrees" style="font-size:20px">⟳</button>' +
+      [[0, 'Free'], [0.75, '3:4'], [4 / 3, '4:3'], [1, '1:1']].map(r => '<button class="' + (Math.abs(ed.ratio - r[0]) < 1e-6 ? 'on' : '') + '" data-a="ed-r' + r[1].replace(':', '') + '" onclick="edRatio(' + r[0] + ')">' + r[1] + '</button>').join('') +
+      '<button data-a="ed-reset" onclick="edResetAll()">Reset</button></div>' +
+      '<div class="edbar"><button data-a="ed-cancel" onclick="edCancelCrop()">Cancel</button><button class="ok" data-a="ed-done" onclick="edDoneCrop()">Done</button></div>';
+  } else {
+    h += '<div class="edbar">' + (ed.fresh && ed.it ? '<button data-a="ed-retake" onclick="edRetake()">↺ Retake</button>' : '<button data-a="ed-cancel" onclick="closeEditor()">Cancel</button>') +
+      '<button data-a="ed-crop" onclick="edStartCrop()">✂ Crop</button><button class="ok" data-a="ed-ok" onclick="edOk()">✓ OK</button></div>';
+  }
+  box.innerHTML = h; box.style.display = 'flex';
+  edBind(); edDraw();
+}
+function edImg(ctx) {
+  const im = ed.img, w = im.naturalWidth, h = im.naturalHeight;
+  ctx.save();
+  if (ed.rot === 90) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+  else if (ed.rot === 180) { ctx.translate(w, h); ctx.rotate(Math.PI); }
+  else if (ed.rot === 270) { ctx.translate(0, w); ctx.rotate(-Math.PI / 2); }
+  ctx.drawImage(im, 0, 0); ctx.restore();
+}
+function edDraw() {
+  const c = $('edc'), st = $('edstage'); if (!c || !st || !ed) return;
+  const dpr = window.devicePixelRatio || 1, SW = st.clientWidth, SH = st.clientHeight;
+  c.width = Math.round(SW * dpr); c.height = Math.round(SH * dpr); c.style.width = SW + 'px'; c.style.height = SH + 'px';
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, SW, SH);
+  if (!ed.img.naturalWidth || !ed.crop) { ctx.fillStyle = '#9aa5b1'; ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Loading…', SW / 2, SH / 2); return; }
+  const d = edDims(), pad = 24, r = ed.crop;
+  if (ed.mode === 'crop') {
+    const s = Math.min((SW - 2 * pad) / d[0], (SH - 2 * pad) / d[1]), ox = (SW - d[0] * s) / 2, oy = (SH - d[1] * s) / 2;
+    ed.view = { s: s, ox: ox, oy: oy };
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(s, s); edImg(ctx); ctx.restore();
+    const x = ox + r.x * s, y = oy + r.y * s, w = r.w * s, hh = r.h * s;
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.rect(ox, oy, d[0] * s, d[1] * s); ctx.rect(x, y, w, hh); ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 1; i < 3; i++) { ctx.moveTo(x + w * i / 3, y); ctx.lineTo(x + w * i / 3, y + hh); ctx.moveTo(x, y + hh * i / 3); ctx.lineTo(x + w, y + hh * i / 3); }
+    ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, hh);
+    const L = Math.min(24, w / 3, hh / 3); ctx.lineWidth = 5; ctx.lineCap = 'square'; ctx.beginPath();
+    [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + hh, 1, -1], [x + w, y + hh, -1, -1]].forEach(k => { ctx.moveTo(k[0] + k[2] * L, k[1]); ctx.lineTo(k[0], k[1]); ctx.lineTo(k[0], k[1] + k[3] * L); });
+    ctx.stroke();
+  } else {
+    const s = Math.min((SW - 2 * pad) / r.w, (SH - 2 * pad) / r.h), ox = (SW - r.w * s) / 2, oy = (SH - r.h * s) / 2;
+    ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, r.w * s, r.h * s); ctx.clip(); ctx.translate(ox - r.x * s, oy - r.y * s); ctx.scale(s, s); edImg(ctx); ctx.restore();
+  }
+}
+function edBind() {
+  const c = $('edc'); if (!c || ed.mode !== 'crop') return;
+  c.onpointerdown = e => {
+    if (!ed || !ed.crop || !ed.view) return;
+    const v = ed.view, r = ed.crop, mx = e.offsetX, my = e.offsetY, T = 30;
+    const x = v.ox + r.x * v.s, y = v.oy + r.y * v.s, w = r.w * v.s, hh = r.h * v.s;
+    if (mx < x - T || mx > x + w + T || my < y - T || my > y + hh + T) return;
+    let mode = (Math.abs(my - y) < T ? 't' : Math.abs(my - (y + hh)) < T ? 'b' : '') + (Math.abs(mx - x) < T ? 'l' : Math.abs(mx - (x + w)) < T ? 'r' : '');
+    if (!mode && mx > x && mx < x + w && my > y && my < y + hh) mode = 'm';
+    if (!mode) return;
+    ed.drag = { mode: mode, sx: mx, sy: my, r0: Object.assign({}, r) };
+    try { c.setPointerCapture(e.pointerId); } catch (x2) {}
+    e.preventDefault();
+  };
+  c.onpointermove = e => { if (ed && ed.drag) { edDragTo(e.offsetX, e.offsetY); edDraw(); } };
+  c.onpointerup = c.onpointercancel = () => { if (ed) ed.drag = null; };
+}
+function edDragTo(mx, my) {
+  const dr = ed.drag, s = ed.view.s, d = edDims(), W = d[0], H = d[1], dx = (mx - dr.sx) / s, dy = (my - dr.sy) / s, r0 = dr.r0, min = 48 / s;
+  if (dr.mode === 'm') { ed.crop = { x: clampV(r0.x + dx, 0, W - r0.w), y: clampV(r0.y + dy, 0, H - r0.h), w: r0.w, h: r0.h }; return; }
+  let x1 = r0.x, y1 = r0.y, x2 = r0.x + r0.w, y2 = r0.y + r0.h;
+  if (dr.mode.includes('l')) x1 = clampV(x1 + dx, 0, x2 - min);
+  if (dr.mode.includes('r')) x2 = clampV(x2 + dx, x1 + min, W);
+  if (dr.mode.includes('t')) y1 = clampV(y1 + dy, 0, y2 - min);
+  if (dr.mode.includes('b')) y2 = clampV(y2 + dy, y1 + min, H);
+  let x = x1, y = y1, w = x2 - x1, h = y2 - y1;
+  if (ed.ratio) {
+    const k = ed.ratio, horiz = /[lr]/.test(dr.mode), vert = /[tb]/.test(dr.mode);
+    if (horiz) h = w / k; else w = h * k;
+    if (vert && !horiz) x = r0.x + (r0.w - w) / 2;
+    if (horiz && !vert) y = r0.y + (r0.h - h) / 2;
+    if (dr.mode.includes('t')) y = y2 - h;
+    if (dr.mode.includes('l')) x = x2 - w;
+    if (x < -0.5 || y < -0.5 || x + w > W + 0.5 || y + h > H + 0.5 || w < min || h < min) return;
+  }
+  ed.crop = { x: x, y: y, w: w, h: h };
+}
+function edRatio(k) {
+  ed.ratio = k;
+  if (k) {
+    const d = edDims(), c = ed.crop, cx = c.x + c.w / 2, cy = c.y + c.h / 2;
+    let w = d[0], h = w / k; if (h > d[1]) { h = d[1]; w = h * k; }
+    ed.crop = { x: clampV(cx - w / 2, 0, d[0] - w), y: clampV(cy - h / 2, 0, d[1] - h), w: w, h: h };
+  }
+  edRender();
+}
+function edRotate() {
+  const d = edDims(), c = ed.crop;
+  ed.crop = { x: d[1] - (c.y + c.h), y: c.x, w: c.h, h: c.w };
+  ed.rot = (ed.rot + 90) % 360;
+  if (ed.ratio) ed.ratio = 1 / ed.ratio;
+  edRender();
+}
+function edResetAll() { ed.rot = 0; edReset(); edRender(); }
+function edStartCrop() { if (!ed.crop) return; ed.saved = { rot: ed.rot, crop: Object.assign({}, ed.crop), ratio: ed.ratio }; ed.mode = 'crop'; edRender(); }
+function edCancelCrop() { if (ed.saved) { ed.rot = ed.saved.rot; ed.crop = ed.saved.crop; ed.ratio = ed.saved.ratio; } ed.mode = 'review'; edRender(); }
+function edDoneCrop() { ed.mode = 'review'; edRender(); }
+function edClose() { if (ed && ed.mode === 'crop') edCancelCrop(); else closeEditor(); }
+function closeEditor() { ed = null; edRender(); }
+function edRetake() { const e = ed; closeEditor(); if (e && e.it) shoot(e.it.id, e.p.stage, e.p.n, e.id); }
+function edOk() {
+  if (!ed || ed.busy) return;
+  if (!edChanged()) { const f = ed.fresh; closeEditor(); if (f) toast('Saved ✓'); return; }
+  const r = ed.crop, cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(r.w)); cv.height = Math.max(1, Math.round(r.h));
+  const ctx = cv.getContext('2d'); ctx.translate(-r.x, -r.y); edImg(ctx);
+  const b64 = cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+  ed.busy = true; toast('Saving…');
+  if (HAS && Android.savePhotoData) Android.savePhotoData(ed.id, b64); else closeEditor();
+}
+window.onPhotoSaved = function (ok, id) {
+  delete thumbs[id]; delete asked[id];
+  if (ed && ed.id === id) closeEditor();
+  scan(); render();
+  toast(ok ? 'Saved ✓' : 'Could not save the crop');
+};
+window.addEventListener('resize', () => { if (ed) edDraw(); });
 
 /* ---------- sheets / dialogs ---------- */
 function modal(html) {
@@ -529,7 +696,7 @@ function showHelp() {
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
-    '<li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
+    '<li><b>After each photo</b>: <b>↺ Retake</b>, <b>✂ Crop</b> (drag the corners, rotate, 3:4 / 4:3 / 1:1) or <b>✓ OK</b>. Turn this screen off in ⚙. Any saved photo: tap it → ✂ Crop / rotate.</li><li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
     '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
 }
@@ -565,7 +732,9 @@ function showAreas() {
     const jobs = S.items.filter(it => it.area === a).length;
     return '<div class="row"><span>' + esc(a) + ' <small style="color:var(--mute)">(' + jobs + ' jobs)</small></span>' +
       '<button onclick="moveArea(' + i + ',-1)">↑</button><button onclick="renameArea(' + i + ')">Rename</button><button onclick="delArea(' + i + ')">✕</button></div>';
-  }).join('') + '<div class="btns"><button class="btn" onclick="newArea()">＋ Add area</button><button class="btn pri" onclick="closeModal()">Close</button></div>');
+  }).join('') + '<div class="btns"><button class="btn" onclick="newArea()">＋ Add area</button>' +
+    '<button class="btn" data-a="review-toggle" onclick="S.review=!reviewOn();save();showAreas()">Review & crop after each photo: <b>' + (reviewOn() ? 'ON' : 'OFF') + '</b></button>' +
+    '<button class="btn pri" onclick="closeModal()">Close</button></div>');
 }
 function moveArea(i, d) { const j = i + d; if (j < 0) return; const t = S.areas[i]; S.areas[i] = S.areas[j]; S.areas[j] = t; save(); showAreas(); renderList(); }
 function renameArea(i) {
@@ -622,6 +791,7 @@ function photoSheet(id) {
   modal('<h2><span class="pill ' + p.stage + '">' + p.stage.toUpperCase() + '</span> row ' + p.n + '</h2>' +
     (s && s !== 'x' ? '<img class="prev" src="' + s + '">' : '') +
     '<div class="btns"><button class="btn pri" onclick="Android.openPhoto(\'' + id + '\')">Open full size</button>' +
+    '<button class="btn" data-a="sheet-crop" onclick="closeModal();openEditor(\'' + id + '\',false)">✂ Crop / rotate</button>' +
     (it ? '<button class="btn" onclick="closeModal();shoot(\'' + it.id + '\',\'' + p.stage + '\',' + p.n + ',\'' + id + '\')">📷 Retake</button>' +
       '<button class="btn" onclick="pickGallery(\'' + it.id + '\',\'' + p.stage + '\',\'' + id + '\')">🖼 Replace from gallery</button>' : '') +
     '<button class="btn red" onclick="confirmDel(\'' + id + '\')">Delete photo</button>' +
@@ -742,6 +912,7 @@ function showDone() {
 
 /* Android back button */
 window.handleBack = function () {
+  if (ed) { edClose(); return true; }
   if ($('modal').innerHTML) { closeModal(); return true; }
   if (view.report) { closeReport(); return true; }
   if (view.item) { closeItem(); return true; }

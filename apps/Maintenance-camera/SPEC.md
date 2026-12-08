@@ -9,3 +9,4 @@ Before / Work / After photos per job, rows = lines of the weekly report (PDF or 
 - Row menu (tap the row number): move up / down, insert an empty row above, delete the row (its photos are deleted after a confirm, rows below move up).
 - Empty box: tap = camera (one tap stays the main action), 🖼 in the corner = gallery photo into exactly that box. "Add from gallery" under the rows fills a whole column.
 - Photos are shrunk to ~200 KB; at 10 MB a job continues in "<job> part 2" (VMA attachment limit).
+- After each shot: own review screen ↺ Retake · ✂ Crop · ✓ OK (the system camera's own confirm screen cannot be changed). Crop = corner/edge handles, rule-of-thirds grid, rotate 90°, Free / 3:4 / 4:3 / 1:1, Reset. The cropped JPEG overwrites the same file (same row/column), then is shrunk to ~200 KB. Switch: ⚙ → Review & crop after each photo. Any saved photo: tap → ✂ Crop / rotate.

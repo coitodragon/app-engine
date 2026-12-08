@@ -49,13 +49,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends EngineActivity {
-    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6;
+    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6, REQ_WRITE_EDIT = 7;
     static final String ROOT = "Pictures/Maintenance/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
     SharedPreferences prefs;
     Uri pendingDelete;
     volatile String pendingRename;
+    volatile String pendingEditId, pendingEditB64;
     volatile Uri lastReport;
     volatile String lastReportMime = DOCX;
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -208,7 +209,7 @@ public class MainActivity extends EngineActivity {
                 ok = res == RESULT_OK && fileSize(u) > 0;
                 if (!ok) deleteQuiet(u);
                 else {
-                    pool.execute(() -> { shrinkInPlace(u); js("window.onPhotoResult&&onPhotoResult(true)"); });
+                    pool.execute(() -> { shrinkInPlace(u); js("window.onPhotoResult&&onPhotoResult(true,'','" + ContentUris.parseId(u) + "')"); });
                     return;
                 }
             }
@@ -229,6 +230,11 @@ public class MainActivity extends EngineActivity {
             pendingRename = null;
             if (res == RESULT_OK && json != null) pool.execute(() -> doRename(json, false));
             else js("window.onRenamed&&onRenamed(false)");
+        } else if (req == REQ_WRITE_EDIT) {
+            final String id = pendingEditId, b64 = pendingEditB64;
+            pendingEditId = null; pendingEditB64 = null;
+            if (res == RESULT_OK && id != null) pool.execute(() -> saveEdited(id, b64, false));
+            else js("window.onPhotoSaved&&onPhotoSaved(false,'" + (id == null ? "" : id) + "')");
         } else if (req == REQ_DELETE_MANY) {
             js("window.onDeletedMany&&onDeletedMany(" + (res == RESULT_OK) + ")");
         } else if (req == REQ_DELETE) {
@@ -286,6 +292,63 @@ public class MainActivity extends EngineActivity {
             // put back what was already renamed, so no photo is left with a temporary name
             for (int k = done2; k < done1; k++) { try { setName(uris.get(k), old.get(k)); } catch (Throwable ignored) { } }
             js("window.onRenamed&&onRenamed(false)");
+        }
+    }
+
+    /* ---------- review / crop after the shot ---------- */
+    String photoDataUrl(String id) {
+        try {
+            Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
+            byte[] b;
+            if (fileSize(u) > 1500 * 1024) b = shrink(u);
+            else {
+                try (InputStream in = getContentResolver().openInputStream(u)) {
+                    if (in == null) return "";
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                    b = bo.toByteArray();
+                }
+            }
+            return "data:image/jpeg;base64," + Base64.encodeToString(b, Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** Writes the cropped / rotated JPEG over the same file (same name, same row and column). */
+    void saveEdited(String id, String b64, boolean mayAsk) {
+        Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
+        try {
+            byte[] jpg = Base64.decode(b64, Base64.DEFAULT);
+            if (jpg.length < 100) throw new IllegalStateException("empty picture");
+            try (OutputStream os = getContentResolver().openOutputStream(u, "wt")) {
+                if (os == null) throw new IllegalStateException("cannot write");
+                os.write(jpg);
+            }
+            shrinkInPlace(u);
+            try {   // makes Android rebuild its thumbnail of this photo
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                getContentResolver().update(u, v, null, null);
+                v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                getContentResolver().update(u, v, null, null);
+            } catch (Throwable ignored) { }
+            js("window.onPhotoSaved&&onPhotoSaved(true,'" + id + "')");
+        } catch (SecurityException se) {
+            if (mayAsk && Build.VERSION.SDK_INT >= 30) {
+                pendingEditId = id; pendingEditB64 = b64;
+                final IntentSender is = MediaStore.createWriteRequest(getContentResolver(), Collections.singletonList(u)).getIntentSender();
+                ui.post(() -> {
+                    try { startIntentSenderForResult(is, REQ_WRITE_EDIT, null, 0, 0, 0); }
+                    catch (Exception x) { pendingEditId = null; pendingEditB64 = null; js("window.onPhotoSaved&&onPhotoSaved(false,'" + id + "')"); }
+                });
+                return;
+            }
+            js("window.onPhotoSaved&&onPhotoSaved(false,'" + id + "')");
+        } catch (Throwable t) {
+            js("window.onPhotoSaved&&onPhotoSaved(false,'" + id + "')");
         }
     }
 
@@ -837,6 +900,12 @@ public class MainActivity extends EngineActivity {
     }
 
     class Bridge extends EngineBridge {
+        @JavascriptInterface
+        public String photoData(String id) { return photoDataUrl(id); }
+
+        @JavascriptInterface
+        public void savePhotoData(final String id, final String b64) { pool.execute(() -> saveEdited(id, b64, true)); }
+
         @JavascriptInterface
         public void renamePhotos(final String json) { pool.execute(() -> doRename(json, true)); }
 
