@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2D">
+<title>PMS Pocket</title>
+<style>
+:root{--bg:#F4F6F8;--card:#fff;--ink:#0F1B2D;--mut:#4A5868;--line:#E3E8EE;--line2:#DCE2E8;--acc:#1F4FD8;--accbg:#E8EEFC;--bad:#B42318;--badbg:#FDECEA;--warn:#8A4B00;--warnbg:#FFF1DB;--ok:#1D6B3A;--okbg:#E6F4EA;--star:#B7791F;--grey:#EEF1F4}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;cursor:pointer}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em}
+h2{margin:16px 4px 8px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h2 .lnk{font-size:13px;color:var(--acc);background:none;border:0;padding:6px 0;font-weight:600}
+.wrap{padding:16px 16px 8px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.chip{font-size:12px;color:var(--mut);background:var(--card);border:1px solid var(--line2);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.chip.old{color:var(--bad);border-color:#F2B8B0;background:var(--badbg)}
+.iconbtn{width:44px;height:44px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center}
+.stats{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stats button{background:none;border:0;text-align:left;padding:0;display:flex;flex-direction:column}
+.stats b{font-size:24px;line-height:1.15}
+.stats span{font-size:12px;color:var(--mut)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;gap:10px;align-items:center;padding:10px 12px;border:0;border-bottom:1px solid #EEF1F4;background:none;width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.dl{min-width:52px;text-align:center;font-size:12px;font-weight:700;border-radius:8px;padding:6px 2px;white-space:nowrap}
+.dl.bad{color:var(--bad);background:var(--badbg)}.dl.warn{color:var(--warn);background:var(--warnbg)}.dl.ok{color:var(--ok);background:var(--okbg)}.dl.grey{color:var(--mut);background:var(--grey)}
+.rt{flex:1;display:flex;flex-direction:column;gap:2px}
+.rt b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rt span{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{color:var(--star)}
+.fl{color:var(--bad);font-weight:700}
+.more{display:block;width:100%;padding:12px;border:0;background:var(--card);color:var(--acc);font-weight:600;border-top:1px solid #EEF1F4}
+.note{background:var(--accbg);color:#163BA6;border-radius:12px;padding:10px 12px;font-size:13px;margin:12px 0}
+.empty{background:var(--card);border:1px dashed var(--line2);border-radius:14px;padding:18px;text-align:center;color:var(--mut);font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-weight:600;font-size:15px;background:var(--acc);color:#fff;margin-top:10px}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line2)}
+.btn.green{background:var(--ok)}
+.btn.red{background:var(--card);color:var(--bad);border:1px solid #F2B8B0}
+.batch{background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;margin-top:10px;border:0;width:100%;text-align:left;display:flex;flex-direction:column;gap:4px}
+.batch small{color:#C9D3DE;font-size:12px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 0 calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--mut);padding:4px 0;min-height:48px}
+nav button.on{color:var(--acc);font-weight:600}
+svg{flex-shrink:0}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:0 12px;height:48px;margin-top:12px}
+.search input{flex:1;border:0;outline:0;font:inherit;font-size:16px;background:transparent;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips button{font-size:13px;padding:7px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line2);min-height:36px}
+.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{font-size:12px;color:var(--mut);margin:8px 4px 0}
+.board{display:flex;gap:10px;overflow-x:auto;padding:4px 16px 16px;scroll-snap-type:x mandatory}
+.col{flex:0 0 250px;background:#E9EDF2;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;scroll-snap-align:start;align-self:flex-start}
+.col h3{margin:0;font-size:14px;display:flex;justify-content:space-between}
+.col h3 span{font-weight:400;font-size:12px;color:var(--mut)}
+.card{background:var(--card);border-radius:10px;padding:9px 10px;border:0;text-align:left;display:flex;flex-direction:column;gap:5px;width:100%}
+.card .t{font-size:13px;font-weight:600;line-height:1.3}
+.card .m{font-size:11px;color:var(--mut)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px}
+.ov{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.ov[hidden]{display:none}
+.back{background:none;border:0;color:var(--acc);font-weight:600;font-size:14px;padding:10px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:10px}
+.box .lab{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;margin-bottom:6px}
+.big{font-size:26px;font-weight:700}
+.bar{position:relative;height:10px;border-radius:5px;margin:10px 0 6px}
+.bar i{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--ink)}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 10px;font-size:13px}
+.kv span:nth-child(odd){color:var(--mut)}
+.pill{display:inline-block;font-size:12px;padding:6px 10px;border-radius:999px;margin:0 6px 6px 0;background:var(--card);border:1px solid var(--line2)}
+.desc{font-size:13px;white-space:pre-wrap;color:#24303F}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.days button{border:1px solid var(--line2);background:var(--card);border-radius:10px;padding:8px 2px;font-size:12px;min-height:44px}
+.days button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #EEF1F4;font-size:14px}
+.set label:last-child{border-bottom:0}
+.set input[type=time]{font:inherit;padding:6px;border:1px solid var(--line2);border-radius:8px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;z-index:20;text-align:center}
+.toast[hidden]{display:none}
+.welcome{padding:28px 20px}
+.welcome ol{padding-left:20px;font-size:14px;line-height:1.55}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav">
+  <button data-tab="week"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Неделя</button>
+  <button data-tab="board"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg>Доска</button>
+  <button data-tab="search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Поиск</button>
+  <button data-tab="stars"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Мои ★</button>
+</nav>
+<div id="ov" class="ov" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+'use strict';
+/* ===== storage ===== */
+const LS={get(k,d){try{const v=localStorage.getItem('pp.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pp.'+k,JSON.stringify(v));return true}catch(e){toast('Память телефона переполнена: данные не сохранены');return false}},del(k){try{localStorage.removeItem('pp.'+k)}catch(e){}}};
+const DAY=86400000;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2800)}
+window.toast=toast;
+
+/* ===== state ===== */
+let META=LS.get('meta',null);          // {read, stamp, count, vslid, imported}
+let RAW=LS.get('jobs',[]);              // compact rows
+let ST=Object.assign({stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{}},LS.get('state',{}));
+let JOBS=[],BYID={},TODAY=today();
+let tab='week',prevTab='week',srch={q:'',f:''},boardShow='mine';
+function save(){LS.set('state',ST)}
+function today(){const d=new Date();d.setHours(0,0,0,0);return d}
+const F=['id','period','machine','location','name','desc','job','note','lastReport','lastDone','periodicity','rh','rhLimits','status','flags','queue','ranks','href','rhStatus'];
+const KEEP=['id','period','machine','location','name','desc','job','note','lastDone','periodicity','rh','rhLimits','status','flags','queue','ranks','rhStatus'];
+
+/* ===== parsing ===== */
+function b64text(b){const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder('utf-8').decode(u)}
+function parseTsv(txt){
+  txt=txt.replace(/^\uFEFF/,'');
+  const lines=txt.split(/\r?\n/);
+  const h1=lines[0].split('\t');
+  if(h1[0]!=='__VMA_PMS_JOBS__')return null;
+  const hdr=lines[1].split('\t');
+  const idx=KEEP.map(k=>hdr.indexOf(k));
+  const rows=[];
+  for(let i=2;i<lines.length;i++){const c=lines[i].split('\t');if(c.length<5||!c[0])continue;rows.push(idx.map(j=>j<0?'':(c[j]||'')))}
+  return {meta:{url:h1[2]||'',vslid:h1[3]||'',count:+h1[4]||rows.length,read:h1[5]||'',stamp:h1[6]||''},rows};
+}
+function dmy(s){const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(s||'');if(!m)return null;return new Date(2000+ +m[3],+m[2]-1,+m[1])}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fromIso(s){const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+function fd(d,y){if(!d)return '—';return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+(y?'.'+String(d.getFullYear()).slice(2):'')}
+const WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+
+/* ===== auto tags & hours ===== */
+const R_ENCL=/w\.?b\.?t\b|ballast tank|cofferdam|trunk tank|void space|chain locker|\bfpk\b|\bapk\b|enclosed space|double bottom|pipe duct|fresh water tank|bunker tank/i;
+const R_ALOFT=/\bmast\b|radar|crane|aloft|monkey island|davit|funnel|antenna|whistle|navigation light/i;
+const R_PORT=/lowering of .*boat|boat in water|\bin water\b/i;
+function hoursFor(j){
+  if(ST.hours[j.id])return ST.hours[j.id];
+  const t=(j.job||'').toLowerCase();
+  if(/overhaul|renewal|replace|open|desludg/.test(t))return 4;
+  if(/report|megger|landing|sample/.test(t))return 0.25;
+  if(j.encl)return 2;
+  if(/test|clean|grease|lubric|flush/.test(t))return 1;
+  return 1;
+}
+
+/* ===== build model ===== */
+function build(){
+  TODAY=today();
+  const stars=new Set(ST.stars);
+  JOBS=RAW.map(r=>{
+    const o={};KEEP.forEach((k,i)=>o[k]=r[i]);
+    const p=(o.periodicity||'').split('/');o.w=+p[0]||0;o.d=+p[1]||0;
+    o.ld=dmy(o.lastDone);
+    o.title=title(o);
+    o.weekly=o.period==='Weekly';
+    o.rhJob=!o.ld&&o.lastDone==='N/A';
+    o.flg=o.flags||'';
+    o.q=o.queue==='1';
+    o.ranksArr=(o.ranks||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const s=(o.machine+' '+o.name+' '+o.job).toLowerCase();
+    o.encl=R_ENCL.test(s);o.aloft=R_ALOFT.test(s);o.port=R_PORT.test(s);
+    o.weather=o.location==='Deck'||o.location==='Hull';
+    o.star=stars.has(o.id);
+    if(o.ld&&o.d){
+      o.due=new Date(o.ld.getTime()+o.d*DAY);o.warnFrom=new Date(o.ld.getTime()+o.w*DAY);
+      const rs=ST.resched[o.id];
+      if(rs&&rs.lastDone===o.lastDone&&fromIso(rs.until)){o.resUntil=fromIso(rs.until);o.effDue=o.resUntil}else o.effDue=o.due;
+      o.left=Math.round((o.effDue-TODAY)/DAY);
+    }else o.left=null;
+    o.hrs=hoursFor(o);
+    o.search=(o.id+' '+o.machine+' '+o.name+' '+o.job+' '+o.location+' '+o.desc+' '+o.note+' '+o.ranks+' '+o.period).toLowerCase();
+    return o;
+  });
+  BYID={};JOBS.forEach(j=>BYID[j.id]=j);
+  // weekly batch = the most common lastDone among Weekly jobs
+  const cnt={};JOBS.forEach(j=>{if(j.weekly&&j.ld)cnt[j.lastDone]=(cnt[j.lastDone]||0)+1});
+  let best=null;for(const k in cnt)if(!best||cnt[k]>cnt[best])best=k;
+  BATCH=null;
+  if(best&&cnt[best]>=5){
+    const ids=JOBS.filter(j=>j.weekly&&j.lastDone===best).map(j=>j.id);
+    const first=BYID[ids[0]];
+    BATCH={lastDone:best,ids,ld:first.ld,due:first.due,left:first.left};
+    ids.forEach(id=>BYID[id].inBatch=true);
+  }
+  // clear phone "done" marks once VMA shows a newer lastDone
+  let ch=false;for(const id in ST.done){const j=BYID[id];if(!j||(j.lastDone&&j.lastDone!==ST.done[id].was)){delete ST.done[id];ch=true}}
+  if(BATCH&&ST.done.__batch&&ST.done.__batch.was!==BATCH.lastDone){delete ST.done.__batch;ch=true}
+  if(ch)save();
+}
+let BATCH=null;
+function title(o){
+  let n=(o.name||'').trim();const m=(o.machine||'').trim();
+  n=n.replace(/^>+\s*/,'');
+  let t=(n&&n!==m)?n:m;
+  if(n&&n!==m&&m&&!n.toLowerCase().includes(m.toLowerCase().split(',')[0])&&n.length<28)t=m.split(',')[0]+' · '+n;
+  t=t.replace(/,\s*$/,'').replace(/\s+/g,' ').trim();
+  if(!t||/^[\w.\/ ]{1,6}$/.test(t)&&/,$/.test(m))t=(t||m||'Работа')+' (id '+o.id+')';
+  return t||('Работа '+o.id);
+}
+function mine(j){if(j.star)return true;if(!ST.ranks.length)return true;return j.ranksArr.some(r=>ST.ranks.includes(r))}
+function scoped(){return ST.scope==='all'?JOBS:JOBS.filter(mine)}
+function isDone(j){return !!ST.done[j.id]||(j.inBatch&&!!ST.done.__batch)}
+function overdue(list){return list.filter(j=>j.left!=null&&j.left<0&&!j.q&&!isDone(j)&&!j.inBatch).sort((a,b)=>a.left-b.left)}
+function rhAlert(list){return list.filter(j=>j.rhStatus==='alarm'||j.rhStatus==='warn').sort((a,b)=>(a.rhStatus==='alarm'?0:1)-(b.rhStatus==='alarm'?0:1))}
+
+/* ===== small render helpers ===== */
+function dlCls(j){if(j.left==null)return j.rhStatus==='alarm'?'bad':j.rhStatus==='warn'?'warn':'grey';if(j.q||isDone(j))return 'grey';if(j.left<0)return 'bad';if(j.warnFrom&&TODAY>=j.warnFrom||j.left<=7)return 'warn';return 'ok'}
+function dlTxt(j){if(isDone(j))return '✓';if(j.q)return 'в очер.';if(j.left==null)return j.rhStatus==='alarm'?'RH !':j.rhStatus==='warn'?'RH':'—';if(j.left<0)return j.left+' д';if(j.left===0)return 'сегодня';return j.left+' д'}
+function meta(j){const a=[];if(j.location)a.push(j.location);a.push(j.period||'');if(j.flg)a.push('<span class="fl">'+esc(j.flg)+'</span>');if(j.resUntil)a.push('перенос до '+fd(j.resUntil));if(j.q)a.push('IN QUEUE');if(ST.planned[j.id])a.push('план '+fd(fromIso(ST.planned[j.id])));return a.map(x=>x.startsWith('<span')?x:esc(x)).join(' · ')}
+function row(j){return '<button class="row" data-job="'+esc(j.id)+'"><span class="dl '+dlCls(j)+'">'+esc(dlTxt(j))+'</span><span class="rt"><b>'+(j.star?'<span class="st">★</span> ':'')+esc(j.title)+'</b><span>'+meta(j)+'</span></span></button>'}
+function listBlock(items,limit,key){
+  if(!items.length)return '';
+  const open=listBlock.open[key];const n=open?items.length:Math.min(limit,items.length);
+  let h='<div class="list">'+items.slice(0,n).map(row).join('');
+  if(items.length>n)h+='<button class="more" data-more="'+key+'">Показать все · '+items.length+'</button>';
+  return h+'</div>';
+}
+listBlock.open={};
+function batchCard(){
+  if(!BATCH)return '';
+  const done=!!ST.done.__batch;
+  const myN=ST.scope==='all'?BATCH.ids.length:BATCH.ids.filter(id=>mine(BYID[id])).length;
+  const lt=BATCH.left;const when=done?'отмечено ✓ — закройте пачкой в VMA':lt<0?'просрочено '+(-lt)+' д':lt===0?'срок сегодня':'срок '+fd(BATCH.due)+' ('+WD[BATCH.due.getDay()]+'), через '+lt+' д';
+  return '<button class="batch" data-batch="1"><b>Weekly · '+BATCH.ids.length+' работ одной пачкой'+(myN!==BATCH.ids.length?' (моих '+myN+')':'')+'</b><small>'+esc(when)+'</small><small>В VMA закрывать только пачкой: если отметить одну отдельно, остальные придётся закрывать вручную.</small></button>';
+}
+function dataChip(){
+  if(!META)return '';
+  const r=META.read?new Date(META.read):null;const age=r?Math.floor((TODAY-new Date(r.getFullYear(),r.getMonth(),r.getDate()))/DAY):null;
+  return '<button class="chip'+(age>7?' old':'')+'" data-a="data">VMA '+(r?fd(r):'?')+(age!=null?' · '+(age===0?'сегодня':age+' д'):'')+'</button>';
+}
+
+/* ===== screens ===== */
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  const app=$('#app');
+  if(!RAW.length){$('#nav').style.display='none';app.innerHTML=welcome();return}
+  $('#nav').style.display='';
+  app.innerHTML=tab==='week'?week():tab==='board'?board():tab==='search'?search():stars();
+  if(tab==='search'){const i=$('#q');if(i){i.value=srch.q;i.oninput=()=>{srch.q=i.value;$('#res').innerHTML=searchRes()}}}
+}
+function welcome(){
+  return '<div class="welcome"><h1>PMS Pocket</h1><p class="sub" style="font-size:15px">Сроки PMS, ★ важные работы, просрочки и поиск — без интернета.</p>'+
+  '<div class="box"><div class="lab">КАК ЗАГРУЗИТЬ</div><ol><li>На судовом ПК: VMA Lover → Planner → PMS → <b>Read from VMA</b> → COPY.</li><li>Перенесите на телефон из папки VMA Lover <b>Data\\Planner</b> два файла: <b>pms_jobs.tsv</b> и <b>planner.json</b> (звёздочки).</li><li>Нажмите кнопку ниже и выберите оба файла.</li></ol></div>'+
+  '<button class="btn" data-a="import">Выбрать файлы</button><button class="btn sec" data-a="restore">Восстановить из копии</button>'+
+  '<p class="hint">Данные остаются только на этом телефоне.</p></div>';
+}
+function week(){
+  const L=scoped();const ov=overdue(L);
+  const in7=L.filter(j=>j.left!=null&&j.left>=0&&j.left<=7&&!j.q&&!isDone(j)&&!j.inBatch).sort((a,b)=>a.left-b.left||(b.star-a.star));
+  const st=JOBS.filter(j=>j.star&&j.left!=null&&j.left<=30&&!isDone(j)).sort((a,b)=>a.left-b.left);
+  const rh=rhAlert(L);
+  const planned=L.filter(j=>ST.planned[j.id]===iso(TODAY)&&!isDone(j));
+  const qn=L.filter(j=>j.q).length;
+  const toVma=Object.keys(ST.done).length;
+  let h='<div class="wrap"><div class="top"><h1>Неделя</h1><div style="display:flex;gap:4px;align-items:center">'+dataChip()+
+  '<button class="iconbtn" data-a="menu" aria-label="Меню"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div>'+
+  '<div class="sub">'+WD[TODAY.getDay()]+' '+fd(TODAY,true)+' · '+(ST.scope==='all'?'всё судно':esc(ST.ranks.join(', ')||'все ранги'))+' · '+L.length+' работ</div>'+
+  '<div class="stats"><button data-jump="ov"><b style="color:var(--bad)">'+ov.length+'</b><span>просрочено</span></button><button data-jump="in7"><b style="color:var(--warn)">'+in7.length+'</b><span>за 7 дней</span></button><button data-tab="stars"><b style="color:var(--star)">'+JOBS.filter(j=>j.star).length+'</b><span>★ ключевых</span></button></div>';
+  if(toVma)h+='<div class="note">Отмечено на телефоне: '+toVma+' — <button class="lnk" style="background:none;border:0;color:#163BA6;font-weight:700;padding:0" data-a="tovma">внести в VMA</button></div>';
+  if(planned.length)h+='<h2>Сегодня по плану · '+planned.length+'</h2>'+listBlock(planned,10,'pl');
+  h+='<h2 id="ov" style="color:var(--bad)">Просрочено · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' в очереди офиса)</small>':'')+'</h2>'+(ov.length?listBlock(ov,5,'ov'):'<div class="empty">Просрочек нет 👍</div>');
+  if(BATCH&&BATCH.left!=null&&BATCH.left<=7)h+=batchCard();
+  if(st.length)h+='<h2>★ скоро · '+st.length+'</h2>'+listBlock(st,5,'st');
+  h+='<h2 id="in7">Срок в ближайшие 7 дней · '+in7.length+'</h2>'+(in7.length?listBlock(in7,8,'in7'):'<div class="empty">Ничего</div>');
+  if(rh.length)h+='<h2>По моточасам · '+rh.length+'</h2>'+listBlock(rh,5,'rh');
+  h+='<div class="note">'+(ST.digestOn?'Утренняя сводка придёт в '+esc(ST.digest)+'.':'Утренняя сводка выключена.')+' Настройки — в меню ☰.</div></div>';
+  return h;
+}
+function board(){
+  const L=scoped().filter(j=>!j.q&&!isDone(j)&&!j.inBatch);
+  const cols=[{k:'ov',t:'Просрочено',items:[]}];
+  for(let i=0;i<14;i++){const d=new Date(TODAY.getTime()+i*DAY);cols.push({k:iso(d),t:(i===0?'Сегодня':WD[d.getDay()])+' '+fd(d),items:[]})}
+  const byK={};cols.forEach(c=>byK[c.k]=c);
+  L.forEach(j=>{
+    const p=ST.planned[j.id];
+    if(p&&byK[p]&&p>=iso(TODAY)){byK[p].items.push(j);return}
+    if(j.left==null)return;
+    if(j.left<0){byK.ov.items.push(j);return}
+    if(j.left<14)byK[iso(new Date(TODAY.getTime()+j.left*DAY))].items.push(j);
+  });
+  let h='<div class="wrap"><div class="top"><h1>Доска</h1>'+dataChip()+'</div><div class="sub">Колонка = день срока, или день, на который вы запланировали работу. Нажмите карточку → «В план».</div></div><div class="board">';
+  cols.forEach(c=>{
+    if(BATCH&&!ST.done.__batch&&((BATCH.left<0&&c.k==='ov')||(BATCH.left>=0&&c.k===iso(BATCH.due))))c.batch=true;
+    c.items.sort((a,b)=>(b.star-a.star)||((a.left||0)-(b.left||0)));
+    const hrs=c.items.reduce((s,j)=>s+j.hrs,0);
+    h+='<div class="col"><h3>'+esc(c.t)+'<span>'+c.items.length+(c.items.length?' · ≈'+(Math.round(hrs*2)/2)+' ч':'')+'</span></h3>';
+    if(c.batch)h+='<button class="card" data-batch="1" style="background:var(--ink);color:#fff"><span class="t">Weekly · '+BATCH.ids.length+' пачкой</span><span class="m" style="color:#C9D3DE">закрывать только пачкой</span></button>';
+    c.items.slice(0,40).forEach(j=>{h+=boardCard(j)});
+    if(c.items.length>40)h+='<span class="m" style="font-size:12px;color:var(--mut)">+ ещё '+(c.items.length-40)+' — см. поиск</span>';
+    if(!c.items.length&&!c.batch)h+='<span style="font-size:12px;color:var(--mut)">пусто</span>';
+    h+='</div>';
+  });
+  return h+'</div>';
+}
+function tagsOf(j){const t=[];if(j.port)t.push(['порт/якорь','#FFE7C2','#6A3A00']);if(j.encl)t.push(['замкн. пространство','#E2D6F5','#4B2A7A']);if(j.aloft)t.push(['наверху','#DCE6FB','#163BA6']);if(j.weather&&!j.encl)t.push(['погода','#E6F4EA','#1D6B3A']);return t}
+function boardCard(j){
+  const c=dlCls(j);const bg={bad:'var(--badbg)',warn:'var(--warnbg)',ok:'var(--okbg)',grey:'var(--grey)'}[c],fg={bad:'var(--bad)',warn:'var(--warn)',ok:'var(--ok)',grey:'var(--mut)'}[c];
+  const lab=j.left<0?'просрочено '+(-j.left)+' д':'срок '+fd(j.effDue);
+  return '<button class="card" data-job="'+esc(j.id)+'"><span style="display:flex;justify-content:space-between;gap:6px"><span class="tag" style="background:'+bg+';color:'+fg+'">'+(j.star?'★ ':'')+esc(lab)+'</span><span class="m">≈'+j.hrs+' ч</span></span><span class="t">'+esc(j.title)+'</span><span class="m">'+esc([j.location,j.flg,tagsOf(j).map(t=>t[0]).join(', ')].filter(Boolean).join(' · '))+(ST.planned[j.id]?' · 📌':'')+'</span></button>';
+}
+const SYN={'шлюп':'life boat|lifeboat|boat','плот':'raft','лебед':'winch','кран':'crane','балласт':'ballast|w.b.t|wbt','танк':'tank','цистерн':'tank','коффердам':'cofferdam','пожар':'fire','огнетуш':'extinguisher','шланг':'hose','рукав':'hose','насос':'pump','двигат':'engine','генерат':'generator','мачт':'mast','якор':'anchor|windlass','брашпил':'windlass','швартов':'mooring','трап':'ladder|gangway','спасат':'life|lsa','вентил':'vent|fan','клапан':'valve','датчик':'sensor|detector|detection','газ':'gas','компресс':'compressor','фильтр':'filter','радар':'radar','гиро':'gyro','рул':'steering|rudder','свет':'light','аварийн':'emergency','сигнал':'alarm','проверк':'check|inspection|test','осмотр':'inspection','смазк':'grease|lubric','цепн':'chain','бокс':'chain locker','люк':'hatch','шлюпбал':'davit','инерт':'inert','азот':'nitrogen|n2','дыхат':'breathing|scba','мегг':'megger','изоляц':'insulation|megger','палуб':'deck','машин':'engine room|e/r','мостик':'bridge','груз':'cargo','пресн':'fresh water','топлив':'fuel|hfo|mgo|mdo'};
+function terms(q){
+  return q.toLowerCase().split(/\s+/).filter(Boolean).map(w=>{
+    const alts=[w];for(const k in SYN)if(w.startsWith(k)||k.startsWith(w)&&w.length>=3)SYN[k].split('|').forEach(a=>alts.push(a));
+    return alts;
+  });
+}
+const FILT=[['','Все'],['mine','Мои ранги'],['soon','Скоро срок'],['ov','Просрочено'],['cnk','C / N / K'],['star','★'],['rh','Моточасы']];
+function search(){
+  return '<div class="wrap"><div class="top"><h1>Поиск</h1>'+dataChip()+'</div>'+
+  '<label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5868" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="машина, район, название, id…" aria-label="Поиск по работам" autocomplete="off"></label>'+
+  '<div class="chips">'+FILT.map(f=>'<button data-f="'+f[0]+'" class="'+(srch.f===f[0]?'on':'')+'">'+f[1]+'</button>').join('')+'</div>'+
+  '<p class="hint">Можно по-русски: «шлюпка» найдёт lifeboat. '+JOBS.length+' работ, офлайн.</p><div id="res" style="margin-top:10px">'+searchRes()+'</div></div>';
+}
+function searchRes(){
+  const T=terms(srch.q);const f=srch.f;
+  let r=JOBS.filter(j=>{
+    if(f==='mine'&&!mine(j))return false;
+    if(f==='soon'&&!(j.left!=null&&j.left>=0&&j.left<=30))return false;
+    if(f==='ov'&&!(j.left!=null&&j.left<0&&!j.q))return false;
+    if(f==='cnk'&&!j.flg)return false;
+    if(f==='star'&&!j.star)return false;
+    if(f==='rh'&&!j.rhJob)return false;
+    return T.every(alts=>alts.some(a=>j.search.includes(a)));
+  });
+  if(!T.length&&!f)return '<div class="empty">Начните печатать или выберите фильтр</div>';
+  r.sort((a,b)=>(a.left==null?1e9:a.left)-(b.left==null?1e9:b.left));
+  if(!r.length)return '<div class="empty">Ничего не найдено</div>';
+  return '<div class="hint" style="margin:0 4px 8px">Найдено: '+r.length+'</div>'+listBlock(r,60,'s:'+srch.q+f);
+}
+function stars(){
+  const s=JOBS.filter(j=>j.star).sort((a,b)=>(a.left==null?1e9:a.left)-(b.left==null?1e9:b.left));
+  return '<div class="wrap"><div class="top"><h1>Мои ★</h1>'+dataChip()+'</div><div class="sub">Ключевые работы: напоминание за 14 и 3 дня и в день срока.</div>'+
+  (s.length?'<div style="margin-top:12px">'+listBlock(s,200,'stars')+'</div>':'<div class="empty" style="margin-top:12px">Звёздочек пока нет. Загрузите planner.json из VMA Lover или поставьте ★ в карточке работы.</div>')+'</div>';
+}
+
+/* ===== overlays ===== */
+let ovStack=[];
+function openOv(html,kind){const o=$('#ov');o.innerHTML=html;o.hidden=false;o.scrollTop=0;ovStack.push(kind)}
+function closeOv(){ovStack.pop();const o=$('#ov');if(!ovStack.length){o.hidden=true;o.innerHTML='';render()}else{const k=ovStack.pop();if(k&&k.startsWith('job:'))openJob(k.slice(4));else if(k==='menu')openMenu();else{o.hidden=true;render()}}}
+function openJob(id){
+  const j=BYID[id];if(!j)return;
+  let h='<div class="wrap"><div class="top"><button class="back" data-a="close">‹ Назад</button><button class="iconbtn" data-star="'+esc(id)+'" aria-label="'+(j.star?'Убрать звёздочку':'Поставить звёздочку')+'" style="background:'+(j.star?'#FFF4DE':'var(--card)')+';color:var(--star);font-size:24px">'+(j.star?'★':'☆')+'</button></div>'+
+  '<h1 style="font-size:21px;line-height:1.25">'+esc(j.title)+'</h1><div class="sub">'+esc([j.machine,j.job,'id '+j.id].filter(Boolean).join(' · '))+'</div>';
+  // status box
+  h+='<div class="box">';
+  if(j.left!=null){
+    const c=dlCls(j);const col={bad:'var(--bad)',warn:'var(--warn)',ok:'var(--ok)',grey:'var(--mut)'}[c];
+    const big=isDone(j)?'отмечено ✓':j.q?'в очереди офиса':j.left<0?'просрочено '+(-j.left)+' д':j.left===0?'срок сегодня':'через '+j.left+' д';
+    h+='<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="big" style="color:'+col+'">'+esc(big)+'</span><span class="sub">срок '+fd(j.effDue,true)+'</span></div>';
+    const tot=j.d,el=Math.round((TODAY-j.ld)/DAY),wp=Math.min(100,j.w/tot*100),pp=Math.max(0,Math.min(100,el/tot*100));
+    h+='<div class="bar" style="background:linear-gradient(90deg,var(--okbg) 0,var(--okbg) '+wp+'%,var(--warnbg) '+wp+'%,var(--warnbg) 100%)"><i style="left:calc('+pp+'% - 2px)"></i></div>'+
+      '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mut)"><span>сделано '+fd(j.ld,true)+'</span><span>окно с '+fd(j.warnFrom)+'</span><span>срок '+fd(j.due)+'</span></div>';
+    if(j.resUntil)h+='<div class="hint">Перенесено до '+fd(j.resUntil,true)+' (VMA Lover / F.RA.2). Срок по VMA — '+fd(j.due,true)+'.</div>';
+  }else if(j.rhJob){
+    const lim=(j.rhLimits||'').split('/');const L2=+lim[1]||0;
+    h+='<div class="big" style="color:'+(j.rhStatus==='alarm'?'var(--bad)':j.rhStatus==='warn'?'var(--warn)':'var(--ok)')+'">По моточасам: '+esc(j.rhStatus||'—')+'</div><div class="sub">Наработка '+esc(j.rh||'—')+(L2>1?' · предел '+L2+' · осталось '+(L2-(+j.rh||0)):'')+'</div>';
+  }else h+='<div class="sub">Нет даты последнего выполнения в выгрузке.</div>';
+  h+='</div>';
+  const tg=tagsOf(j);
+  h+='<div style="margin-top:10px">'+tg.map(t=>'<span class="pill" style="background:'+t[1]+';color:'+t[2]+';border-color:transparent">'+t[0]+'</span>').join('')+'<span class="pill">≈ '+j.hrs+' ч</span>'+(j.ranks?'<span class="pill">'+esc(j.ranks)+'</span>':'')+'</div>';
+  h+='<div class="box"><div class="kv"><span>Период</span><span>'+esc(j.period)+' · '+esc(j.periodicity)+' дн.</span><span>Район</span><span>'+esc(j.location||'—')+'</span><span>Важность</span><span>'+esc(j.flg?j.flg.split('').map(x=>({C:'Critical',N:'Navigational',K:'Class'}[x]||x)).join(', '):'—')+'</span><span>Статус VMA</span><span>'+esc(j.status||'—')+(j.q?' · IN QUEUE':'')+'</span>'+(j.note?'<span>Примечание</span><span>'+esc(j.note)+'</span>':'')+'</div></div>';
+  if(j.desc)h+='<div class="box"><div class="lab">ЧТО СДЕЛАТЬ</div><div class="desc">'+esc(j.desc.replace(/^>+\s*/,''))+'</div></div>';
+  // plan
+  const p=ST.planned[id];
+  h+='<div class="box"><div class="lab">В ПЛАН НА ДЕНЬ</div><div class="days">';
+  for(let i=0;i<8;i++){const d=new Date(TODAY.getTime()+i*DAY);const k=iso(d);h+='<button data-plan="'+k+'" data-id="'+esc(id)+'" class="'+(p===k?'on':'')+'">'+(i===0?'Сегодня':WD[d.getDay()]+' '+fd(d))+'</button>'}
+  h+='</div>'+(p?'<button class="btn sec" data-plan="" data-id="'+esc(id)+'">Убрать из плана</button>':'')+(j.weekly&&j.inBatch?'<p class="hint">Это weekly из пачки — её лучше планировать и закрывать всей пачкой.</p>':'')+'</div>';
+  // hours
+  h+='<div class="box"><div class="lab">СКОЛЬКО ОБЫЧНО ЗАНИМАЕТ</div><div class="days">'+[0.25,0.5,1,2,3,4,6,8].map(v=>'<button data-hrs="'+v+'" data-id="'+esc(id)+'" class="'+(j.hrs===v?'on':'')+'">'+(v<1?v*60+' мин':v+' ч')+'</button>').join('')+'</div></div>';
+  // done
+  if(ST.done[id])h+='<button class="btn sec" data-undone="'+esc(id)+'">Снять отметку «сделано»</button>';
+  else if(j.inBatch)h+='<button class="btn green" data-batch="1">Weekly-пачка: отметить всю пачку</button>';
+  else h+='<button class="btn green" data-done="'+esc(id)+'">Сделано — внести в VMA</button>';
+  h+='<p class="hint">Отметка в приложении не меняет VMA: это список «внести в VMA». Она снимется сама, когда новая выгрузка покажет новую дату.</p></div>';
+  openOv(h,'job:'+id);
+}
+function openBatch(){
+  if(!BATCH)return;
+  const done=!!ST.done.__batch;
+  const out=JOBS.filter(j=>j.weekly&&!j.inBatch&&j.ld);
+  let h='<div class="wrap"><button class="back" data-a="close">‹ Назад</button><h1 style="font-size:22px">Weekly-пачка</h1><div class="sub">'+BATCH.ids.length+' работ · сделано '+fd(BATCH.ld,true)+' · срок '+fd(BATCH.due,true)+'</div>'+
+  '<div class="note">В VMA weekly закрываются одной пачкой. Если закрыть одну отдельно, остальные пачкой уже не закрыть — только вручную по одной.</div>'+
+  (done?'<button class="btn sec" data-a="batchundo">Снять отметку пачки</button>':'<button class="btn green" data-a="batchdone">Пачка сделана — закрыть в VMA пачкой</button>');
+  if(out.length)h+='<h2 style="color:var(--bad)">Выбились из пачки · '+out.length+'</h2><p class="hint">У этих weekly другая дата — закрывать вручную.</p>'+listBlock(out,20,'bout');
+  const mineIds=BATCH.ids.map(id=>BYID[id]).filter(mine);
+  h+='<h2>В пачке (мои ранги) · '+mineIds.length+'</h2>'+listBlock(mineIds,30,'bin')+'</div>';
+  openOv(h,'batch');
+}
+function openMenu(){
+  const r=META&&META.read?new Date(META.read):null;
+  let h='<div class="wrap"><button class="back" data-a="close">‹ Назад</button><h1>Меню</h1>'+
+  '<div class="box"><div class="lab">ДАННЫЕ</div><div class="sub">Выгрузка VMA: '+(r?fd(r,true)+' '+String(r.getHours()).padStart(2,'0')+':'+String(r.getMinutes()).padStart(2,'0'):'—')+' · '+JOBS.length+' работ · ★ '+ST.stars.length+'</div>'+
+  '<button class="btn" data-a="import">Обновить из файлов (tsv + planner.json)</button></div>'+
+  '<div class="box set"><div class="lab">МОИ РАНГИ</div><div class="chips">'+rankList().map(r=>'<button data-rank="'+esc(r)+'" class="'+(ST.ranks.includes(r)?'on':'')+'">'+esc(r)+'</button>').join('')+'</div>'+
+  '<div class="chips"><button data-scope="mine" class="'+(ST.scope!=='all'?'on':'')+'">Показывать мои + ★</button><button data-scope="all" class="'+(ST.scope==='all'?'on':'')+'">Всё судно</button></div></div>'+
+  '<div class="box set"><div class="lab">УТРЕННЯЯ СВОДКА</div><label>Присылать <input type="checkbox" id="dOn" '+(ST.digestOn?'checked':'')+'></label><label>Время <input type="time" id="dT" value="'+esc(ST.digest)+'"></label><button class="btn sec" data-a="testdigest">Показать сводку сейчас</button></div>'+
+  '<div class="box"><div class="lab">КОПИЯ</div><div class="sub">Звёздочки, план, часы и отметки (без самой выгрузки VMA).</div><div class="grid2"><button class="btn sec" data-a="backup">Сохранить копию</button><button class="btn sec" data-a="restore">Восстановить</button></div></div>'+
+  '<button class="btn sec" data-a="about">О приложении</button><button class="btn red" data-a="wipe">Стереть всё с телефона</button></div>';
+  openOv(h,'menu');
+  const on=$('#dOn'),t=$('#dT');
+  on.onchange=()=>{ST.digestOn=on.checked;save();if(on.checked)askNotify();pushDigests()};
+  t.onchange=()=>{if(/^\d\d:\d\d$/.test(t.value)){ST.digest=t.value;save();pushDigests();toast('Сводка в '+t.value)}};
+}
+function rankList(){const c={};JOBS.forEach(j=>j.ranksArr.forEach(r=>c[r]=(c[r]||0)+1));return Object.keys(c).sort((a,b)=>c[b]-c[a])}
+function openToVma(){
+  const ids=Object.keys(ST.done).filter(k=>k!=='__batch');
+  let h='<div class="wrap"><button class="back" data-a="close">‹ Назад</button><h1 style="font-size:22px">Внести в VMA</h1><div class="sub">Отмечено на телефоне. Снимется само после новой выгрузки.</div>';
+  if(ST.done.__batch)h+='<div class="batch" style="margin-top:12px"><b>Weekly-пачка · '+(BATCH?BATCH.ids.length:'')+'</b><small>отмечено '+esc(fd(fromIso(ST.done.__batch.on),true))+' — закрыть пачкой</small></div>';
+  h+='<div style="margin-top:12px">'+(ids.length?'<div class="list">'+ids.map(id=>BYID[id]).filter(Boolean).map(j=>row(j).replace('<span class="rt">','<span class="rt"><span style="font-size:12px;color:var(--ok)">сделано '+esc(fd(fromIso(ST.done[j.id].on),true))+'</span>')).join('')+'</div>':'<div class="empty">Пусто</div>')+'</div></div>';
+  openOv(h,'tovma');
+}
+
+/* ===== actions ===== */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const d=b.dataset;
+  if(d.tab){tab=d.tab;closeAllOv();render();window.scrollTo(0,0);return}
+  if(d.job){openJob(d.job);return}
+  if(d.batch){openBatch();return}
+  if(d.more){listBlock.open[d.more]=true;if($('#ov').hidden)render();else{const k=ovStack.pop();reopen(k)}return}
+  if(d.jump){const el=document.getElementById(d.jump);if(el)el.scrollIntoView({behavior:'smooth'});return}
+  if(d.f!==undefined&&b.closest('.chips')&&tab==='search'&&$('#ov').hidden){srch.f=srch.f===d.f?'':d.f;render();return}
+  if(d.star){toggleStar(d.star);return}
+  if(d.plan!==undefined){if(d.plan)ST.planned[d.id]=d.plan;else delete ST.planned[d.id];save();toast(d.plan?'В плане на '+fd(fromIso(d.plan)):'Убрано из плана');reopen('job:'+d.id);pushDigests();return}
+  if(d.hrs){ST.hours[d.id]=+d.hrs;save();BYID[d.id].hrs=+d.hrs;reopen('job:'+d.id);return}
+  if(d.done){const j=BYID[d.done];if(j.weekly){if(!confirm('Это weekly-работа. В VMA weekly закрываются пачкой: если закрыть одну отдельно, остальные придётся закрывать вручную. Всё равно отметить только эту?'))return}ST.done[d.done]={on:iso(TODAY),was:j.lastDone};save();toast('Отмечено: внести в VMA');reopen('job:'+d.done);return}
+  if(d.undone){delete ST.done[d.undone];save();reopen('job:'+d.undone);return}
+  if(d.rank){const i=ST.ranks.indexOf(d.rank);if(i<0)ST.ranks.push(d.rank);else ST.ranks.splice(i,1);save();reopen('menu');pushDigests();return}
+  if(d.scope){ST.scope=d.scope;save();reopen('menu');pushDigests();return}
+  const a=d.a;if(!a)return;
+  if(a==='close'){closeOv();return}
+  if(a==='menu'){openMenu();return}
+  if(a==='data'){openMenu();return}
+  if(a==='import'){pickFiles();return}
+  if(a==='restore'){restoreMode=true;pickFiles();return}
+  if(a==='backup'){backup();return}
+  if(a==='tovma'){openToVma();return}
+  if(a==='batchdone'){ST.done.__batch={on:iso(TODAY),was:BATCH.lastDone};save();toast('Пачка отмечена: закрыть в VMA пачкой');reopen('batch');return}
+  if(a==='batchundo'){delete ST.done.__batch;save();reopen('batch');return}
+  if(a==='testdigest'){pushDigests();if(window.Android&&Android.testDigest){if(!notifyOk()){askNotify();return}Android.testDigest()}else{const t=digestFor(TODAY);toast(t?t.t+' — '+t.b:'Сегодня нечего сообщать')}return}
+  if(a==='about'){if(window.Engine&&Engine.about)Engine.about();else toast('PMS Pocket');return}
+  if(a==='wipe'){if(!confirm('Стереть выгрузку VMA, звёздочки, план и отметки с этого телефона?'))return;['jobs','meta','state'].forEach(LS.del);RAW=[];META=null;ST=Object.assign({},{stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{}});JOBS=[];closeAllOv();pushDigests();render();toast('Всё стёрто');return}
+});
+function reopen(k){if(!k)return;ovStack.pop();if(k.startsWith('job:'))openJob(k.slice(4));else if(k==='menu')openMenu();else if(k==='batch')openBatch();else if(k==='tovma')openToVma();else render()}
+function closeAllOv(){ovStack=[];const o=$('#ov');o.hidden=true;o.innerHTML=''}
+function toggleStar(id){const s=new Set(ST.stars);if(s.has(id))s.delete(id);else s.add(id);ST.stars=[...s];save();BYID[id].star=s.has(id);reopen('job:'+id);pushDigests()}
+
+/* ===== files ===== */
+let restoreMode=false;
+function pickFiles(){
+  if(window.Android&&typeof Android.pickFiles==='function'){Android.pickFiles();return}
+  const i=document.createElement('input');i.type='file';i.multiple=true;
+  i.onchange=async()=>{const arr=[];for(const f of i.files){const buf=new Uint8Array(await f.arrayBuffer());let s='';for(let k=0;k<buf.length;k+=32768)s+=String.fromCharCode.apply(null,buf.subarray(k,k+32768));arr.push({name:f.name,b64:btoa(s)})}onFilesPicked(arr)};
+  i.click();
+}
+window.onFilesPicked=function(list){
+  if(!list||!list.length){restoreMode=false;return}
+  let tsv=null,pj=null,bk=null,bad=[];
+  for(const f of list){
+    let txt;try{txt=b64text(f.b64)}catch(e){bad.push(f.name);continue}
+    if(/^\uFEFF?__VMA_PMS_JOBS__/.test(txt)){tsv=parseTsv(txt);continue}
+    let o=null;try{o=JSON.parse(txt.replace(/^\uFEFF/,''))}catch(e){}
+    if(o&&o.app==='PMS Pocket'&&o.state){bk=o;continue}
+    if(o&&o.pms){pj=o;continue}
+    bad.push(f.name);
+  }
+  restoreMode=false;
+  const msg=[];
+  if(bk){ST=Object.assign(ST,bk.state);save();msg.push('копия восстановлена')}
+  let newOv=0;
+  if(tsv){
+    const before=new Set(overdue(JOBS).map(j=>j.id));
+    const old=META;
+    RAW=tsv.rows;META=Object.assign({},tsv.meta,{imported:new Date().toISOString()});
+    if(!LS.set('jobs',RAW)){RAW=LS.get('jobs',[]);META=old;return}
+    LS.set('meta',META);build();
+    newOv=overdue(scoped()).filter(j=>!before.has(j.id)).length;
+    msg.push('обновлено: '+RAW.length+' работ'+(old?', новых просрочек: '+newOv:''));
+  }
+  if(pj){
+    const k=(pj.pms.key||[]).map(String);
+    const s=new Set(ST.stars);k.forEach(x=>s.add(x));ST.stars=[...s];
+    const rs={};const src=pj.pms.rescheduled||{};for(const kk in src){const id=kk.replace(/^j/,'');rs[id]=src[kk]}
+    ST.resched=rs;save();
+    msg.push('★ '+k.length+(Object.keys(rs).length?', переносов '+Object.keys(rs).length:''));
+  }
+  if(bad.length)msg.push('не понял: '+bad.join(', '));
+  build();pushDigests();closeAllOv();tab='week';render();
+  toast(msg.join(' · ')||'Файлы не распознаны');
+};
+function backup(){
+  const data=JSON.stringify({app:'PMS Pocket',saved:new Date().toISOString(),state:ST});
+  const name='PMS Pocket копия '+iso(TODAY)+'.json';
+  const b64=btoa(unescape(encodeURIComponent(data)));
+  if(window.Android&&typeof Android.saveFile==='function'){Android.saveFile(name,'application/json',b64);return}
+  const a=document.createElement('a');a.href='data:application/json;base64,'+b64;a.download=name;a.click();
+}
+window.onFileSaved=(ok,name)=>toast(ok?'Сохранено: Download/PMS Pocket/'+name:'Не удалось сохранить файл');
+
+/* ===== morning digest ===== */
+function notifyOk(){return !(window.Android&&Android.notifyAllowed)||Android.notifyAllowed()}
+function askNotify(){if(window.Android&&Android.askNotify&&!notifyOk())Android.askNotify()}
+window.onNotifyResult=ok=>{toast(ok?'Уведомления включены':'Без разрешения сводка не придёт: включите уведомления в настройках Android');pushDigests()};
+function digestFor(D){
+  if(!JOBS.length)return null;
+  const off=j=>j.left==null?null:j.left-Math.round((D-TODAY)/DAY);
+  const L=scoped().filter(j=>!j.q&&!isDone(j));
+  const ov=L.filter(j=>!j.inBatch&&off(j)!=null&&off(j)<0);
+  const ovC=ov.filter(j=>j.flg);
+  const st=JOBS.filter(j=>j.star&&!isDone(j)&&[14,3,0].includes(off(j)));
+  const stOv=JOBS.filter(j=>j.star&&!isDone(j)&&off(j)!=null&&off(j)<0);
+  const plan=L.filter(j=>ST.planned[j.id]===iso(D));
+  const dueToday=L.filter(j=>!j.inBatch&&off(j)===0);
+  const b=BATCH&&!ST.done.__batch?BATCH.left-Math.round((D-TODAY)/DAY):null;
+  const lines=[];
+  st.forEach(j=>{const o=off(j);lines.push('★ '+j.title+(o===0?' — срок сегодня':' — через '+o+' д'))});
+  if(stOv.length)lines.push('★ просрочено: '+stOv.length);
+  if(plan.length)lines.push('По плану сегодня: '+plan.length);
+  if(dueToday.length)lines.push('Срок сегодня: '+dueToday.length);
+  if(b===0||b===1)lines.push('Weekly-пачка: срок '+(b===0?'сегодня':'завтра')+' — закрывать пачкой');
+  if(ovC.length)lines.push('Просрочено C/N/K: '+ovC.length);
+  const r=META&&META.read?new Date(META.read):null;
+  if(r&&(D-r)/DAY>7)lines.push('Выгрузке VMA больше 7 дней — обновите');
+  if(!lines.length&&!ov.length)return null;
+  return {t:'PMS: просрочено '+ov.length+(dueToday.length?' · сегодня '+dueToday.length:'')+(st.length?' · ★ '+st.length:''),b:lines.join('\n')||'Новых сроков сегодня нет.'};
+}
+function pushDigests(){
+  if(!(window.Android&&Android.setDigests))return;
+  const out={};
+  if(ST.digestOn&&JOBS.length)for(let i=0;i<21;i++){const D=new Date(TODAY.getTime()+i*DAY);const x=digestFor(D);if(x)out[iso(D)]=x}
+  const [h,m]=(ST.digestOn?ST.digest:'-1:0').split(':').map(Number);
+  Android.setDigests(JSON.stringify(out),h,m||0);
+}
+
+/* ===== back / resume ===== */
+window.handleBack=()=>{if(!$('#ov').hidden){closeOv();return true}if(tab!=='week'){tab='week';render();return true}return false};
+window.onResumeApp=()=>{const t=today();if(t.getTime()!==TODAY.getTime()){build();render();pushDigests()}};
+
+/* ===== start ===== */
+build();render();
+if(JOBS.length){pushDigests();if(ST.digestOn)setTimeout(askNotify,800)}
+</script>
+</body>
+</html>

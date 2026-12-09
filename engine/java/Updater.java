@@ -43,6 +43,8 @@ final class Updater {
     static final long MAX_APK = 150L * 1024 * 1024;
     static final Pattern REPO = Pattern.compile("^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$");
     static final Pattern TAG = Pattern.compile("^build-(\\d{1,9})$");
+    static final Pattern RELTAG = Pattern.compile("^[a-z0-9][a-z0-9-]{0,40}$");
+    static final Pattern NUM = Pattern.compile("^\\s*(\\d{1,9})\\s*$");
     static final Pattern SHA = Pattern.compile("\\b([0-9a-f]{64})\\b");
 
     final Activity a;
@@ -93,6 +95,13 @@ final class Updater {
         return REPO.matcher(r).matches() ? r : "";
     }
 
+    /** Optional fixed release tag in a shared downloads repo (app.json releaseTag). Empty = classic build-N releases. */
+    String tag() {
+        int id = a.getResources().getIdentifier("release_tag", "string", a.getPackageName());
+        String t = id == 0 ? "" : a.getString(id).trim();
+        return RELTAG.matcher(t).matches() ? t : "";
+    }
+
     long myVersion() {
         try { return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).getLongVersionCode(); }
         catch (Exception e) { return 0; }
@@ -103,8 +112,16 @@ final class Updater {
         pool.execute(() -> {
             long latest = 0;
             try {
-                String r = repo();
-                if (!r.isEmpty()) {
+                String r = repo(), t = tag();
+                if (!r.isEmpty() && !t.isEmpty()) {
+                    HttpURLConnection c = open("https://github.com/" + r + "/releases/download/" + t + "/" + apkName + ".version", 8000);
+                    if (c.getResponseCode() == 200) {
+                        checkHost(c);
+                        Matcher m = NUM.matcher(readAll(c.getInputStream(), 64));
+                        if (m.matches()) latest = Long.parseLong(m.group(1));
+                    }
+                    c.disconnect();
+                } else if (!r.isEmpty()) {
                     HttpURLConnection c = open("https://api.github.com/repos/" + r + "/releases/latest", 8000);
                     c.setRequestProperty("Accept", "application/vnd.github+json");
                     if (c.getResponseCode() == 200) {
@@ -159,7 +176,10 @@ final class Updater {
             String num = n == null ? "" : n.replaceAll("[^0-9]", "");
             if (num.isEmpty() || num.length() > 9) throw new Exception("Bad version number");
             if (Long.parseLong(num) <= myVersion()) throw new Exception("Already up to date");
-            String base = "https://github.com/" + r + "/releases/download/build-" + num + "/";
+            String t = tag();
+            String base = t.isEmpty()
+                ? "https://github.com/" + r + "/releases/download/build-" + num + "/"
+                : "https://github.com/" + r + "/releases/download/" + t + "/";
 
             String expected = fetchChecksum(base + apkName + ".sha256");
 

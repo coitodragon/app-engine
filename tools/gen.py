@@ -71,6 +71,15 @@ def project(app_dir):
     files['gradle.properties'] = T('gradle.properties')
     files['settings.gradle'] = fill(T('settings.gradle'), {'ROOT_PROJECT': cfg['rootProject']})
     files['app/build.gradle'] = fill(T('app.build.gradle'), {'PKG': pkg, 'VERSION_PREFIX': cfg['versionPrefix']})
+    # Optional: publish the APK to a shared public downloads repo (one fixed release tag per app),
+    # so the source repo can stay private. The updater then reads <apk>.version from that release.
+    if cfg.get('releaseTag'):
+        rr, rt = release_target(cfg)
+        g = files['app/build.gradle']
+        line = "resValue 'string', 'gh_repo', (System.getenv('GITHUB_REPOSITORY') ?: '')"
+        if line not in g:
+            raise SystemExit('app.build.gradle: gh_repo line not found')
+        files['app/build.gradle'] = g.replace(line, "resValue 'string', 'gh_repo', '%s'\n        resValue 'string', 'release_tag', '%s'" % (rr, rt))
     perms = []
     for x in cfg['permissions']:
         if x.get('github') or not x.get('perm'):
@@ -92,6 +101,38 @@ def project(app_dir):
     files['app/src/play/AndroidManifest.xml'] = T('play.AndroidManifest.xml')
     files['app/src/main/res/values/engine.xml'] = fill(T('engine.xml'), {'BAR_COLOR': cfg['barColor'], 'APK': cfg['apk']})
     return cfg, files
+
+
+def release_target(cfg):
+    rr = cfg.get('releaseRepo', 'coitodragon/coitodragon-apps')
+    rt = cfg['releaseTag']
+    if not re.match(r'^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$', rr) or not re.match(r'^[a-z0-9][a-z0-9-]{0,40}$', rt):
+        raise SystemExit('bad releaseRepo / releaseTag')
+    return rr, rt
+
+
+PUBLISH = '''
+      - name: Publish to {{REL_REPO}} (release {{REL_TAG}})
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          REL_REPO: {{REL_REPO}}
+          REL_TAG: {{REL_TAG}}
+          RUN: ${{ github.run_number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret RELEASES_TOKEN is missing (fine-grained token with Contents read/write on $REL_REPO). GitHub: Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          printf '%s\\n' "$RUN" > "$APK.version"
+          if ! gh release view "$REL_TAG" -R "$REL_REPO" > /dev/null 2>&1; then
+            gh release create "$REL_TAG" -R "$REL_REPO" --title "{{NAME}}" --notes "{{NAME}}" --latest=false
+          fi
+          # APK and checksum first, the version file last: phones see the new number only when the files are there
+          gh release upload "$REL_TAG" -R "$REL_REPO" "$APK" "$APK.sha256" --clobber
+          gh release upload "$REL_TAG" -R "$REL_REPO" "$APK.version" --clobber
+          gh release edit "$REL_TAG" -R "$REL_REPO" --title "{{NAME}}" --notes "{{NAME}} build $RUN. Download: https://github.com/$REL_REPO/releases/download/$REL_TAG/$APK"
+          echo "Published: https://github.com/$REL_REPO/releases/download/$REL_TAG/$APK (build $RUN)"
+'''
 
 
 def heredoc_tag(path):
@@ -127,7 +168,11 @@ def build_yml(cfg, files):
         for x in ra:
             step += IND + 'mkdir -p "$(dirname %s)" && cp "_repo/%s" "%s" && ls -l "%s"\n' % (x['to'], x['from'], x['to'], x['to'])
         step += IND + 'rm -rf _repo\n'
-    return y.replace('{{REPO_ASSETS}}', step)
+    y = y.replace('{{REPO_ASSETS}}', step)
+    if cfg.get('releaseTag'):
+        rr, rt = release_target(cfg)
+        y = y.rstrip('\n') + '\n' + fill(PUBLISH, {'REL_REPO': rr, 'REL_TAG': rt, 'NAME': cfg['workflowName']})
+    return y
 
 
 def privacy_md(cfg):

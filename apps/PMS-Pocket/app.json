@@ -1,0 +1,51 @@
+{
+  "name": "PMS Pocket",
+  "workflowName": "PMS Pocket",
+  "rootProject": "PMSPocket",
+  "package": "com.coito.pmspocket",
+  "apk": "PMSPocket.apk",
+  "keyAlias": "pmspocket",
+  "expectedCert": "8fb866d84dbe2f8a8820a21b58cadcbf53091ea8f2118c6c99bb717ad9cf5996",
+  "versionPrefix": "0.1.",
+  "barColor": "#0F1B2D",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "PMS судна в кармане: сроки, ★ важные работы, просрочки, поиск и утренняя сводка. Без интернета.",
+  "appAttrs": {
+    "allowBackup": "false"
+  },
+  "data": [
+    "Работы PMS и звёздочки берутся только из файлов, которые вы сами выбираете (pms_jobs.tsv и planner.json из VMA Lover).",
+    "Все данные хранятся в памяти приложения на этом телефоне и никуда не отправляются. Кнопка «Стереть всё» удаляет их.",
+    "Копия ваших отметок сохраняется в Download/PMS Pocket, только когда вы нажмёте «Сохранить копию»."
+  ],
+  "permissions": [
+    {
+      "name": "Выбор файлов",
+      "why": "открыть выгрузку VMA и копию, которые вы выбираете; отдельного разрешения нет"
+    },
+    {
+      "perm": "android.permission.POST_NOTIFICATIONS",
+      "name": "Уведомления",
+      "why": "одна утренняя сводка: просрочки, ★ и работы на сегодня"
+    },
+    {
+      "perm": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "name": "Запуск после перезагрузки",
+      "why": "снова поставить утреннюю сводку после перезагрузки телефона"
+    },
+    {
+      "name": "Интернет",
+      "why": "проверить и скачать обновление с GitHub",
+      "github": true
+    },
+    {
+      "name": "Установка приложений",
+      "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения",
+      "github": true
+    }
+  ],
+  "appXml": "        <receiver\n            android:name=\".DigestReceiver\"\n            android:exported=\"false\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.BOOT_COMPLETED\" />\n                <action android:name=\"com.coito.pmspocket.DIGEST\" />\n            </intent-filter>\n        </receiver>\n",
+  "releaseRepo": "coitodragon/coitodragon-apps",
+  "releaseTag": "pms-pocket"
+}
