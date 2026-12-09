@@ -560,6 +560,7 @@ function renderOv(){
   if(r.out)al.push(['',L('Trim outside hydrostatic tables — edge values used.','Дифферент вне таблиц гидростатики — взяты крайние значения.')]);
   const over=[];for(let k=0;k<NT();k++){const v=volOf(k);if(v&&v/capOf(k)*100>LIMIT+1e-9)over.push(TN(k))}if(over.length)al.push(['',L('Above ','Выше ')+LIMIT+' %: '+over.join(', ')]);
   let h=al.map(([c,t])=>`<div class="alert ${c}">${esc(t)}</div>`).join('');
+  if(st.opsFrom!=null&&ops.stages&&ops.stages[st.opsFrom])h+=`<div class="alert" style="border-color:var(--liq);color:var(--ink)">${L('This condition is plan stage ','Эта кондиция — этап плана ')}<b>${esc(ops.stages[st.opsFrom].n)}</b>. ${L('After correcting tanks to the ship computer, save it back to the plan.','После подгонки танков под компьютер судна сохраните её обратно в план.')}<div class="row" style="margin-bottom:0"><button class="btn sm pri" data-opsback="${st.opsFrom}">${L('Save to plan: ','Сохранить в план: ')}${esc(ops.stages[st.opsFrom].n)}</button></div></div>`;
   h+=`<div class="card"><div class="hd"><h2>${L('Draft & heel','Осадки и крен')}</h2><span class="note">${L('at perpendiculars','на перпендикулярах')}</span></div>${profileSVG()}
   <div class="g3"><div><div class="lbl">${L('Aft','Корма')}</div><div class="big">${f(r.aft,3)}</div></div><div style="text-align:center"><div class="lbl">${L('Mean','Средняя')}</div><div class="big">${f(r.mean,3)}</div></div><div style="text-align:right"><div class="lbl">${L('Fore','Нос')}</div><div class="big">${f(r.fwd,3)}</div></div></div>
   <div class="g4" style="margin-top:8px"><div class="lbl">${L('Trim','Дифф.')}<div class="mid">${sgn(r.trim,3)}</div></div><div class="lbl ${Math.abs(r.heel)>=0.5?'wn':''}">${L('Heel','Крен')}<div class="mid ${Math.abs(r.heel)>=0.5?'wn':''}">${isFinite(r.heel)?f(Math.abs(r.heel),2)+'° '+heelTxt(r.heel):'—'}</div></div><div class="lbl">${L('Draft eq.','Eq')}<div class="mid">${f(r.eq,3)}</div></div><div class="lbl">${L('Propeller','Винт')}<div class="mid">${f(propImm(r),1)} %</div></div></div>
@@ -991,6 +992,7 @@ if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=d
 document.addEventListener('click',e=>{const t=e.target;
   const bk=t.closest('[data-back]');if(bk){const k=+bk.dataset.back,pv=prevOf(['vol|'+k,'snd|'+k]);if(pv){const other=pv.k.startsWith('vol')?'snd|'+k:'vol|'+k;commitMany([[pv.k,pv.v],[other,null]],TN(k)+L(', back',', возврат'));delete fieldMsg[k];refreshRow(k)}return}
   const sg=t.closest('[data-sgt]');if(sg){sgDialog(+sg.dataset.sgt);return}
+  const ob=t.closest('[data-opsback]');if(ob){const i=+ob.dataset.opsback;opsTakeCur(i);ops.si=i;ops.sub='stages';opsSave();toast(L('Saved to plan stage ','Сохранено в этап плана ')+ops.stages[i].n);go('ops');return}
   const fg=t.closest('[data-fsmg]');if(fg){fsmDialog(fg.dataset.fsmg);return}
   const fs=t.closest('[data-fsmset]');if(fs){const[gid,k,m]=fs.dataset.fsmset.split('|');commit('fsm|'+k,m==='A'?null:m,'FSM '+TN(+k)+' '+m);renderTanksKeep();fsmDialog(gid);return}
   const fa=t.closest('[data-fsmall]');if(fa){const[gid,m]=fa.dataset.fsmall.split('|');const g=GROUPS.find(x=>x.id===gid);const ch=[];for(let k=g.a;k<=g.b;k++)if(hasTank(k))ch.push(['fsm|'+k,m==='A'?null:m]);commitMany(ch,'FSM '+g.en+' '+m);renderTanksKeep();fsmDialog(gid);return}
@@ -1164,11 +1166,11 @@ function opsSetup(){const o=ops,MD=maxDraftEff();
   <div class="card"><h2>${L('Plan','План')}</h2><p class="note">${L('Arrival = the current condition of the app (Tanks). Other tanks (fuel, water, constants) are taken from it for every stage.','Прибытие = текущая кондиция приложения («Танки»). Остальные танки (топливо, вода, константы) берутся из неё для всех этапов.')}</p>
   <div class="row"><button class="btn pri" id="oNew">${L('New plan from current condition','Новый план от текущей кондиции')}</button></div></div>`}
 function shipPlan(p,R){const r=R&&R.r,tr=r?r.trim:0,hl=r?heelC(r):0;const rx=Math.max(-12,Math.min(12,tr*4)),ry=Math.max(-14,Math.min(14,-hl*5));
-  const wbIn=(k,lab)=>`<label style="display:flex;flex-direction:column;justify-content:center;font-size:11px;color:var(--mut);background:var(--card2);border-radius:8px;padding:2px 4px">${lab}<input data-ob="${k}" inputmode="decimal" value="${Math.round(num(p.wb[k])??0)}" style="width:100%;height:32px;border:1px solid var(--line2);border-radius:7px;background:var(--in);color:var(--bal);font:600 15px 'Barlow Semi Condensed',sans-serif;text-align:right;padding:0 4px"><span style="font-size:10px;color:var(--dim)">${f((num(p.wb[k])??0)/E.S.tanks[k].cap*100,0)} %</span></label>`;
+  const wbIn=(k,lab)=>`<label style="display:flex;flex-direction:column;justify-content:center;font-size:11px;color:var(--mut);background:var(--card2);border-radius:8px;padding:2px 4px">${lab}<input data-ob="${k}" inputmode="decimal" value="${+(+(num(p.wb[k])??0)).toFixed(2)}" style="width:100%;height:32px;border:1px solid var(--line2);border-radius:7px;background:var(--in);color:var(--bal);font:600 15px 'Barlow Semi Condensed',sans-serif;text-align:right;padding:0 4px"><span style="font-size:10px;color:var(--dim)">${f((num(p.wb[k])??0)/E.S.tanks[k].cap*100,0)} %</span></label>`;
   const ctCell=k=>{const V=p.cv[k]||0,pc=V/ctCap(k)*100,lv=vToLvl(k,V),ed=p.cm==='manual';return`<div style="position:relative;border:1px solid var(--line2);border-radius:10px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-height:84px">
     <div style="position:absolute;left:0;right:0;bottom:0;height:${Math.min(100,pc)}%;background:var(--liq);opacity:.28"></div>
     <span style="position:relative;font-size:12px;font-weight:700">CT ${k+1} · ${f(pc,1)} %</span>
-    <input data-oc="${k}" inputmode="decimal" value="${Math.round(V)}" ${ed?'':'readonly'} aria-label="CT ${k+1} m³" style="position:relative;width:104px;height:34px;border:1px solid ${ed?'var(--liq)':'var(--line2)'};border-radius:8px;background:var(--in);color:var(--ink);font:700 17px 'Barlow Semi Condensed',sans-serif;text-align:center">
+    <input data-oc="${k}" inputmode="decimal" value="${+V.toFixed(2)}" aria-label="CT ${k+1} m³" style="position:relative;width:104px;height:34px;border:1px solid ${ed?'var(--liq)':'var(--line2)'};border-radius:8px;background:var(--in);color:var(--ink);font:700 17px 'Barlow Semi Condensed',sans-serif;text-align:center">
     <span style="position:relative;font-size:12px;color:var(--warn)">${f(lv,2)} m</span></div>`};
   return`<div style="position:relative;perspective:800px;padding:4px 0 6px">
    <div style="position:absolute;left:2px;top:4px;font-size:11px;color:var(--mut)">${L('FWD','НОС')} ↑ · ${L('tilt exaggerated','наклон усилен')}</div>
@@ -1189,6 +1191,7 @@ function opsStage(){const S=ops.stages,i=Math.min(ops.si,S.length-1),p=S[i],R=p.
   h+=`<div class="note" style="margin-top:6px">${L('Total ','Всего ')}<b>${f(cTot(p),0)} m³</b> · ${f(cTot(p)/ctCapAll()*100,1)} % · ${f(cTot(p)*(num(ops.dens)??0.45),0)} t LNG · ${L('ballast ','балласт ')}${f(bTot(p),0)} m³</div></div>`;
   h+=shipPlan(p,R);
   h+=`<div class="g3" style="margin-top:6px"><button class="btn sm" id="oFixH">${L('Heel → 0','Крен → 0')}</button><div style="display:flex;gap:4px"><input class="v" id="oTT" inputmode="decimal" value="${esc(p.tt??'0.00')}" aria-label="${L('Target trim','Целевой дифферент')}" style="height:40px;font-size:16px;text-align:right;width:62px"><button class="btn sm" id="oFixT" style="flex:1;padding:0 6px">${L('Trim','Дифф.')}</button></div><button class="btn sm" id="oOpen">${L('Open in app','Открыть')}</button></div>
+  <div class="row"><button class="btn sm" id="oTake">${L('← Take tanks from the current condition','← Взять танки из текущей кондиции')}</button></div>
   <p class="note">${L('Trim target: − by stern, + by head. "Trim" moves ballast between APT / No.4 and 1C / 2C / No.1, "Heel → 0" between P and S (No.3, No.2, No.4, No.1). "Open in app" loads this stage as the current condition (Report: SM PDF, .LDP).','Цель дифферента: − на корму, + на нос. «Дифф.» перекачивает балласт между APT / No.4 и 1C / 2C / No.1, «Крен → 0» — между P и S (No.3, No.2, No.4, No.1). «Открыть» загружает этап как текущую кондицию (Отчёт: PDF SM, .LDP).')}${ops.hc.on?' * '+L('heel with correction','крен с поправкой'):''}</p>
   ${i?`<div class="row"><button class="btn sm" id="oDel">${L('Delete stage','Удалить этап')}</button></div>`:`<div class="row"><button class="btn sm" id="oArr">${L('Arrival = current condition again','Прибытие = снова текущая кондиция')}</button></div>`}`;
   return h}
@@ -1255,7 +1258,9 @@ function opsPdf(){const T=opsTable(),d=PDFDoc(842,595);const S=ops.stages,cw=Mat
   let y=70;T[0].forEach((lab,j)=>{if(y>570){d.page();y=40}d.text(36,y,lab,7.2,{b:j===0});T.slice(1).forEach((r,i)=>d.text(186+cw*(i+1)-4,y,String(r[j]??'').slice(0,18),7.2,{a:'r',b:j===0}));d.line(36,y+2.5,186+cw*S.length,y+2.5,.2);y+=11.2});
   d.text(36,y+12,'Check against the ship loadicator: open each stage in the app (Stages > Open in app) for the SM-format report and .LDP.',7.5);
   saveBlob(d.blob(),'CargoOps_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.pdf',$('#oMsg'))}
-function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify(st));CT.concat(WB).forEach(k=>{n.vol[k]=String(+((k<4?p.cv[k]:num(p.wb[k]))||0).toFixed(2));if(n.snd)n.snd[k]=null});n.rho=String(num(ops.rho)??1.025);n.name=(L('Cargo ops: ','План: ')+p.n);
+function opsTakeCur(i){const p=ops.stages[i];if(!p)return;p.cv=CT.map(k=>+(volOf(k)||0));WB.forEach(k=>p.wb[k]=+(volOf(k)||0));p.cm='manual';p.pct=+(cTot(p)/ctCapAll()*100).toFixed(1);
+  const rh=num(st.rho);if(rh!=null&&Math.abs(rh-(num(ops.rho)??1.025))>1e-6)ops.rho=rh;opsCalcAll();opsSave()}
+function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify(st));CT.concat(WB).forEach(k=>{n.vol[k]=String(+((k<4?p.cv[k]:num(p.wb[k]))||0).toFixed(2));if(n.snd)n.snd[k]=null});n.rho=String(num(ops.rho)??1.025);n.name=(L('Cargo ops: ','План: ')+p.n);n.opsFrom=i;n.opsName=p.n;
   snapshotReplace(n,L('Cargo ops stage ','Этап плана ')+p.n);go('ov');toast(L('Stage opened as the current condition','Этап открыт как текущая кондиция'))}
 // ---------- events ----------
 function opsSet(path,v){const p=path.split('.');let o=ops;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p.at(-1)]=v}
@@ -1265,8 +1270,8 @@ $('#p-ops').addEventListener('change',e=>{const el=e.target,v=el.value.trim(),d=
   if(d.ohr){const[i,j]=d.ohr.split('|').map(Number);ops.hc.rows[i][j]=num(v);opsRe(true);return}
   if(d.osn){p.n=v||p.n;opsRe();return}
   if(d.os){p[d.os]=num(v);opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
-  if(d.oc!=null){p.cv[+d.oc]=Math.max(0,Math.min(ctCap(+d.oc)*LIMIT/100,num(v)??0));opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
-  if(d.ob!=null){const k=+d.ob;p.wb[k]=Math.max(0,Math.min(E.S.tanks[k].cap*LIMIT/100,num(v)??0));opsCalc(ops.si);opsRe();return}
+  if(d.oc!=null){if(p.cm!=='manual'){p.cm='manual';toast(L('Stage switched to Manual','Этап переключён на «Вручную»'))}p.cv[+d.oc]=Math.max(0,Math.min(ctCap(+d.oc),num(v)??0));opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
+  if(d.ob!=null){const k=+d.ob;p.wb[k]=Math.max(0,Math.min(E.S.tanks[k].cap,num(v)??0));opsCalc(ops.si);opsRe();return}
   if(el.id==='oTT'){p.tt=num(v);opsSave();return}
   if(d.otv!=null){ops.top.v[+d.otv]=num(v);opsRe();return}
   if(d.oiv!=null){ops.top.iv[+d.oiv]=num(v)??0;opsRe();return}
@@ -1292,6 +1297,7 @@ $('#p-ops').addEventListener('click',e=>{const t=e.target.closest('button,tr[dat
   if(t.id==='oFixH'){const ok=opsFixHeel(ops.si);opsRe();toast(ok?L('Heel 0 by P/S transfer','Крен 0 перекачкой P/S'):L('Cannot reach 0 with wing tanks','Не получается 0 бортовыми танками'));return}
   if(t.id==='oFixT'){const tt=num($('#oTT').value)??0;p.tt=tt;const ok=opsFixTrim(ops.si,tt);opsFixHeel(ops.si);opsRe();toast(ok?L('Trim set by ballast','Дифферент выставлен балластом'):L('Target trim out of reach — closest shown','Дифферент недостижим — показан ближайший'));return}
   if(t.id==='oOpen'){opsOpenStage(ops.si);return}
+  if(t.id==='oTake'){opsTakeCur(ops.si);opsRe();toast(L('Stage = current condition (manual)','Этап = текущая кондиция (вручную)'));return}
   if(t.id==='oDel'){S.splice(ops.si,1);ops.si=Math.max(0,ops.si-1);opsRe(true);return}
   if(t.id==='oArr'){const c=k=>+(volOf(k)||0);S[0].cv=CT.map(c);WB.forEach(k=>S[0].wb[k]=c(k));opsRe(true);return}
   if(t.id==='oProp'){opsBallastProp();opsRe();toast(L('Ballast set in proportion to cargo','Балласт пропорционально грузу'));return}
