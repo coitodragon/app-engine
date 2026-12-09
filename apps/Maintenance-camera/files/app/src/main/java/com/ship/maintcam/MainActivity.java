@@ -392,7 +392,7 @@ public class MainActivity extends EngineActivity {
         String movedTo = "";
         try {
             JSONArray names = new JSONArray(namesJson);
-            java.util.regex.Pattern nm = java.util.regex.Pattern.compile("^(.*) - (Before|Work|After) (\\d+)\\.jpg$");
+            java.util.regex.Pattern nm = java.util.regex.Pattern.compile("^(.*) - (Before|Work|After|Result) (\\d+)\\.jpg$");
             String base = null, stage = null;
             if (names.length() > 0) {
                 java.util.regex.Matcher m = nm.matcher(names.getString(0));
@@ -418,7 +418,7 @@ public class MainActivity extends EngineActivity {
                         nextN = 1;
                         for (String h : have) {
                             java.util.regex.Matcher m = nm.matcher(h);
-                            if (m.find() && m.group(2).equalsIgnoreCase(stage)) nextN = Math.max(nextN, Integer.parseInt(m.group(3)) + 1);
+                            if (m.find() && (m.group(2).equalsIgnoreCase(stage) || "Result".equalsIgnoreCase(m.group(2)) || "Result".equalsIgnoreCase(stage))) nextN = Math.max(nextN, Integer.parseInt(m.group(3)) + 1);
                         }
                     }
                     if (nextN > 0) name = base + " - " + stage + " " + String.format(java.util.Locale.US, "%02d", nextN++) + ".jpg";
@@ -477,7 +477,8 @@ public class MainActivity extends EngineActivity {
 
     static byte[] u8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    byte[] photoJpeg(String id, int[] wh, int maxPx, int q) throws Exception {
+    /** aspect > 0: cut the middle of the photo to that width/height ratio, so every photo in the report has the same size. */
+    byte[] photoJpeg(String id, int[] wh, int maxPx, int q, float aspect) throws Exception {
         Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
         ImageDecoder.Source src = ImageDecoder.createSource(getContentResolver(), u);
         Bitmap b = ImageDecoder.decodeBitmap(src, (dec, info, so) -> {
@@ -486,6 +487,13 @@ public class MainActivity extends EngineActivity {
             dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
         int w = b.getWidth(), h = b.getHeight();
+        if (aspect > 0 && w > 0 && h > 0 && Math.abs((float) w / h - aspect) > 0.01f) {
+            int cw = w, ch = h;
+            if ((float) w / h > aspect) cw = Math.max(1, Math.round(h * aspect)); else ch = Math.max(1, Math.round(w / aspect));
+            Bitmap b2 = Bitmap.createBitmap(b, (w - cw) / 2, (h - ch) / 2, cw, ch);
+            if (b2 != b) b.recycle();
+            b = b2; w = cw; h = ch;
+        }
         float sc = Math.min(1f, (float) maxPx / Math.max(w, h));
         if (sc < 1f) {
             Bitmap b2 = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc)), true);
@@ -514,11 +522,10 @@ public class MainActivity extends EngineActivity {
     }
 
     int repDone, repTotal, repMaxPx = 640, repQ = 70;
+    boolean repSame = true;   // all photos the same size: 3:4 in the three columns, 4:3 for the wide result photo
 
-    byte[] photoFor(String id, int[] wh) throws Exception {
-        byte[] b = photoJpeg(id, wh, repMaxPx, repQ);
-        return b;
-    }
+    byte[] photoFor(String id, int[] wh) throws Exception { return photoJpeg(id, wh, repMaxPx, repQ, repSame ? 0.75f : 0f); }
+    byte[] widePhotoFor(String id, int[] wh) throws Exception { return photoJpeg(id, wh, repMaxPx, repQ, repSame ? 4f / 3f : 0f); }
 
     void tick() {
         repDone++;
@@ -531,6 +538,7 @@ public class MainActivity extends EngineActivity {
             JSONObject spec = new JSONObject(json);
             boolean pdf = "pdf".equals(spec.optString("format", "docx"));
             String quality = spec.optString("quality", "small");
+            repSame = !"original".equals(spec.optString("fit", "same"));
             if ("high".equals(quality)) { repMaxPx = 1400; repQ = 80; }
             else if ("medium".equals(quality)) { repMaxPx = 960; repQ = 72; }
             else { repMaxPx = 640; repQ = 70; }
@@ -540,7 +548,7 @@ public class MainActivity extends EngineActivity {
             for (int j = 0; j < jobs.length(); j++) {
                 JSONArray rows = jobs.getJSONObject(j).getJSONArray("rows");
                 for (int r = 0; r < rows.length(); r++)
-                    for (int c = 0; c < 3; c++) if (!rows.getJSONArray(r).optString(c, "").isEmpty()) repTotal++;
+                    for (int c = 0; c < 4; c++) if (!rows.getJSONArray(r).optString(c, "").isEmpty()) repTotal++;
             }
             String mime = pdf ? "application/pdf" : DOCX;
             ContentValues v = new ContentValues();
@@ -578,6 +586,20 @@ public class MainActivity extends EngineActivity {
         @Override public void write(byte[] b, int off, int len) throws IOException { o.write(b, off, len); n += len; }
         @Override public void flush() throws IOException { o.flush(); }
         @Override public void close() throws IOException { o.flush(); }
+    }
+
+    /** Puts the JPEG into the .docx and returns the inline picture run. */
+    static String docxPic(ZipOutputStream zip, StringBuilder rels, int img, byte[] jpg, long cx, long cy) throws IOException {
+        put(zip, "word/media/image" + img + ".jpeg", jpg);
+        rels.append("<Relationship Id=\"rIdImg").append(img).append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image")
+            .append(img).append(".jpeg\"/>");
+        return "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"" + cx + "\" cy=\"" + cy + "\"/>"
+            + "<wp:docPr id=\"" + img + "\" name=\"Picture " + img + "\"/>"
+            + "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic>"
+            + "<pic:nvPicPr><pic:cNvPr id=\"" + img + "\" name=\"image" + img + ".jpeg\"/><pic:cNvPicPr/></pic:nvPicPr>"
+            + "<pic:blipFill><a:blip r:embed=\"rIdImg" + img + "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+            + "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm>"
+            + "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>";
     }
 
     long writeDocx(JSONObject spec, OutputStream dst) throws Exception {
@@ -622,6 +644,25 @@ public class MainActivity extends EngineActivity {
                     JSONArray rows = job.getJSONArray("rows");
                     for (int r = 0; r < rows.length(); r++) {
                         JSONArray row = rows.getJSONArray(r);
+                        String wideId = row.optString(3, "");
+                        if (!wideId.isEmpty()) {
+                            // one photo across the whole row (overall result)
+                            body.append("<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"").append(TBL).append("\" w:type=\"dxa\"/><w:gridSpan w:val=\"3\"/><w:vAlign w:val=\"center\"/></w:tcPr>")
+                                .append("<w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr>");
+                            try {
+                                int[] wh = new int[2];
+                                byte[] jpg = widePhotoFor(wideId, wh);
+                                img++;
+                                long cx = 6700000L, cy = cx * wh[1] / Math.max(1, wh[0]);
+                                if (cy > 5100000L) { cy = 5100000L; cx = cy * wh[0] / Math.max(1, wh[1]); }
+                                body.append(docxPic(zip, rels, img, jpg, cx, cy));
+                            } catch (Exception pe) {
+                                body.append("<w:r><w:rPr><w:color w:val=\"B23A2B\"/><w:sz w:val=\"16\"/></w:rPr><w:t>photo missing</w:t></w:r>");
+                            }
+                            tick();
+                            body.append("</w:p></w:tc></w:tr>");
+                            continue;
+                        }
                         body.append("<w:tr><w:trPr><w:cantSplit/></w:trPr>");
                         for (int c = 0; c < 3; c++) {
                             String id = row.optString(c, "");
@@ -631,18 +672,9 @@ public class MainActivity extends EngineActivity {
                                     int[] wh = new int[2];
                                     byte[] jpg = photoFor(id, wh);
                                     img++;
-                                    put(zip, "word/media/image" + img + ".jpeg", jpg);
-                                    rels.append("<Relationship Id=\"rIdImg").append(img).append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/image")
-                                        .append(img).append(".jpeg\"/>");
                                     long cx = 2160000L, cy = cx * wh[1] / Math.max(1, wh[0]);
                                     if (cy > 3060000L) { cy = 3060000L; cx = cy * wh[0] / Math.max(1, wh[1]); }
-                                    body.append("<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/>")
-                                        .append("<wp:docPr id=\"").append(img).append("\" name=\"Picture ").append(img).append("\"/>")
-                                        .append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic>")
-                                        .append("<pic:nvPicPr><pic:cNvPr id=\"").append(img).append("\" name=\"image").append(img).append(".jpeg\"/><pic:cNvPicPr/></pic:nvPicPr>")
-                                        .append("<pic:blipFill><a:blip r:embed=\"rIdImg").append(img).append("\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>")
-                                        .append("<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"").append(cx).append("\" cy=\"").append(cy).append("\"/></a:xfrm>")
-                                        .append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>");
+                                    body.append(docxPic(zip, rels, img, jpg, cx, cy));
                                 } catch (Exception pe) {
                                     body.append("<w:r><w:rPr><w:color w:val=\"B23A2B\"/><w:sz w:val=\"16\"/></w:rPr><w:t>photo missing</w:t></w:r>");
                                 }
@@ -844,7 +876,7 @@ public class MainActivity extends EngineActivity {
         };
         newPage.accept(true);
         JSONArray jobs = spec.getJSONArray("jobs");
-        final float imgMaxW = CW - 8, imgMaxH = 241f;
+        final float imgMaxW = CW - 8, imgMaxH = 241f, wideMaxH = 400f;
         for (int j = 0; j < jobs.length(); j++) {
             JSONObject job = jobs.getJSONObject(j);
             JSONArray rows = job.getJSONArray("rows");
@@ -854,6 +886,40 @@ public class MainActivity extends EngineActivity {
             float capH = cap.size() * 11 + 6, areaH = area.isEmpty() ? 0 : 20;
             for (int r = 0; r < rows.length(); r++) {
                 JSONArray row = rows.getJSONArray(r);
+                String wideId = row.optString(3, "");
+                if (!wideId.isEmpty()) {
+                    // one photo across the whole row (overall result), keeps its own shape
+                    byte[] wj = null; int[] ww = new int[2]; float dw = TW - 8, dh = 30;
+                    try {
+                        wj = widePhotoFor(wideId, ww);
+                        dh = dw * ww[1] / Math.max(1, ww[0]);
+                        if (dh > wideMaxH) { dw = dw * wideMaxH / dh; dh = wideMaxH; }
+                    } catch (Exception e) { wj = null; }
+                    tick();
+                    float rowH = dh + 6, need = rowH + (r == 0 ? capH + areaH : 0);
+                    if (p.y + need > PH - M) newPage.accept(false);
+                    if (r == 0) {
+                        if (!area.isEmpty()) {
+                            p.c("0.122 0.22 0.392 rg\n"); p.rect(M, p.y, TW, areaH, "f"); p.rect(M, p.y, TW, areaH, "S");
+                            p.c("1 g\n"); p.text(M + 4, p.y + 14, area.toUpperCase(), true, 10); p.c("0 g\n");
+                            p.y += areaH;
+                        }
+                        p.c("0.85 g\n"); p.rect(M, p.y, TW, capH, "f"); p.c("0 g\n"); p.rect(M, p.y, TW, capH, "S");
+                        for (int k = 0; k < cap.size(); k++) p.text(M + 4, p.y + 12 + k * 11, cap.get(k), true, 9);
+                        p.y += capH;
+                    }
+                    p.rect(M, p.y, TW, rowH, "S");
+                    if (wj != null) {
+                        int n = p.image(wj, ww[0], ww[1]);
+                        p.imgs.add(n);
+                        float ix = M + (TW - dw) / 2f, iy = p.y + 3;
+                        p.c("q " + Pdf.f(dw) + " 0 0 " + Pdf.f(dh) + " " + Pdf.f(ix) + " " + Pdf.f(PH - iy - dh) + " cm /Im" + n + " Do Q\n");
+                    } else {
+                        p.c("0.7 0.23 0.17 rg\n"); p.text(M + 8, p.y + rowH / 2f, "photo missing", false, 8); p.c("0 g\n");
+                    }
+                    p.y += rowH;
+                    continue;
+                }
                 byte[][] jp = new byte[3][]; int[][] wh = new int[3][]; float rowH = 30; boolean[] miss = new boolean[3];
                 for (int c = 0; c < 3; c++) {
                     String id = row.optString(c, "");

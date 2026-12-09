@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Maintenance Camera</title>
 <style>
-:root{--bg:#eef1f5;--ink:#14202e;--mute:#6b7785;--line:#cfd6df;--blue:#1565c0;--Before:#b23a2b;--Work:#4f6b1f;--After:#0d4f8b}
+:root{--bg:#eef1f5;--ink:#14202e;--mute:#6b7785;--line:#cfd6df;--blue:#1565c0;--Before:#b23a2b;--Work:#4f6b1f;--After:#0d4f8b;--Result:#5b3e8f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:Roboto,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;padding-bottom:90px}
 button{font:inherit;cursor:pointer}
@@ -32,7 +32,7 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .tile .cam{font-size:28px;line-height:1}
 .tag{position:absolute;top:0;left:0;z-index:1;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-bottom-right-radius:7px;letter-spacing:.03em}
-.tag.Before{background:var(--Before)}.tag.Work{background:var(--Work)}.tag.After{background:var(--After)}
+.tag.Before{background:var(--Before)}.tag.Work{background:var(--Work)}.tag.After{background:var(--After)}.tag.Result{background:var(--Result)}
 .cnt{position:absolute;bottom:5px;right:5px;z-index:1;background:rgba(0,0,0,.7);color:#fff;font-size:12px;border-radius:10px;padding:1px 8px}
 .fab{position:fixed;right:16px;bottom:18px;z-index:6;background:var(--blue);color:#fff;border:0;border-radius:28px;padding:15px 22px;font-size:17px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.3)}
 .empty{text-align:center;color:var(--mute);padding:50px 24px;line-height:1.5}
@@ -43,7 +43,7 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .sec{background:#fff;margin:10px 12px;border-radius:12px;padding:10px}
 .sh{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--mute)}
 .pill{color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:6px;letter-spacing:.03em}
-.pill.Before{background:var(--Before)}.pill.Work{background:var(--Work)}.pill.After{background:var(--After)}
+.pill.Before{background:var(--Before)}.pill.Work{background:var(--Work)}.pill.After{background:var(--After)}.pill.Result{background:var(--Result)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .th{position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:#cfd6df;border:0;padding:0}
 .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -99,7 +99,7 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .rowbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px}
 .rowbtns .addrow{width:100%;margin:0;padding:14px 8px;font-size:15px}
 .btn.stg{color:#fff;font-weight:700;letter-spacing:.03em;border:0}
-.btn.stg.Before{background:var(--Before)}.btn.stg.Work{background:var(--Work)}.btn.stg.After{background:var(--After)}
+.btn.stg.Before{background:var(--Before)}.btn.stg.Work{background:var(--Work)}.btn.stg.After{background:var(--After)}.btn.stg.Result{background:var(--Result)}
 .addrow{display:block;width:calc(100% - 24px);margin:8px 12px;border:2px dashed var(--line);background:#fff;border-radius:10px;padding:14px;font-size:16px;font-weight:600;color:var(--blue)}
 .lbl{display:block;font-size:13px;color:var(--mute);margin:10px 0 6px}
 .lbl:first-child{margin-top:0}
@@ -116,6 +116,11 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#14202e;color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
 .hint{margin:4px 12px 0;font-size:13px;color:var(--mute)}
+.tile.wide{grid-column:span 3;aspect-ratio:3/1}
+.rowp .wc{grid-column:span 3;aspect-ratio:4/3}
+.rowp .wc .addcam{font-size:15px}
+.rowp .wc .wl{position:absolute;top:0;left:0;z-index:1;color:#fff;background:var(--Result);font-size:11px;font-weight:700;padding:2px 7px;border-bottom-right-radius:7px;letter-spacing:.03em}
+.rowbtns .addrow.wide{grid-column:span 2;color:var(--Result)}
 </style>
 </head>
 <body>
@@ -145,9 +150,11 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 
 <script>
 const STAGES = ['Before', 'Work', 'After'];
+const WIDE = 'Result';               /* one wide photo across the whole row: the overall result */
+const ALL = STAGES.concat(WIDE);
 const LS = 'mc_state_v1';
 const HAS = typeof Android !== 'undefined';
-const RX = /^(.*) - (Before|Work|After) (\d+)(?: ?\(\d+\))?\.jpe?g$/i;
+const RX = /^(.*) - (Before|Work|After|Result) (\d+)(?: ?\(\d+\))?\.jpe?g$/i;
 
 let S = load();
 let photos = [];
@@ -177,7 +184,7 @@ function scan() {
   list.forEach(p => {
     const m = RX.exec(p.name || '');
     if (!m) return;
-    const stage = STAGES.find(s => s.toLowerCase() === m[2].toLowerCase());
+    const stage = ALL.find(s => s.toLowerCase() === m[2].toLowerCase());
     photos.push({ id: String(p.id), area: p.area, base: m[1], stage: stage, n: +m[3], date: p.date || 0 });
   });
   let changed = false;
@@ -188,8 +195,16 @@ function scan() {
       changed = true;
     }
   });
+  photos.forEach(p => {
+    if (p.stage !== WIDE) return;
+    const it = S.items.find(i => clean(i.area) === p.area && i.base === p.base);
+    if (it && !(it.wide || []).includes(p.n)) { setWide(it, p.n, true); changed = true; }
+  });
   if (changed) save();
 }
+/* a row is wide when it holds a Result photo, or was made wide and has no Before/Work/After photo */
+function isWide(it, n) { return !!slot(it, WIDE, n) || ((it.wide || []).includes(n) && !STAGES.some(s => slot(it, s, n))); }
+function setWide(it, n, on) { const w = new Set(it.wide || []); if (on) w.add(n); else w.delete(n); it.wide = [...w].sort((a, b) => a - b); }
 function photosOf(it, stage) {
   const f = clean(it.area);
   return photos.filter(p => p.area === f && p.base === it.base && (!stage || p.stage === stage))
@@ -210,7 +225,7 @@ function status(it) {
   const used = [...new Set(all.map(p => p.n))];
   return {
     n: all.length,
-    done: used.length > 0 && used.every(n => slot(it, 'After', n)),
+    done: used.length > 0 && used.every(n => slot(it, 'After', n) || slot(it, WIDE, n)),
     week: all.some(p => p.date >= ws)
   };
 }
@@ -275,7 +290,10 @@ function card(it) {
     if (!ps.length) return '<button class="tile" onclick="shootNext(\'' + it.id + '\',\'' + s + '\')"><span class="tag ' + s + '">' + s.toUpperCase() + '</span><span class="cam">📷</span><span>Tap to shoot</span></button>';
     const p = s === 'Before' ? ps[0] : ps[ps.length - 1];
     return '<button class="tile has" onclick="openItem(\'' + it.id + '\')">' + img(p.id) + '<span class="tag ' + s + '">' + s.toUpperCase() + '</span>' + (ps.length > 1 ? '<span class="cnt">' + ps.length + '</span>' : '') + '</button>';
-  }).join('');
+  }).join('') + (() => {
+    const ws = photosOf(it, WIDE); if (!ws.length) return '';
+    return '<button class="tile has wide" onclick="openItem(\'' + it.id + '\')">' + img(ws[ws.length - 1].id) + '<span class="tag Result">RESULT</span>' + (ws.length > 1 ? '<span class="cnt">' + ws.length + '</span>' : '') + '</button>';
+  })();
   const rc = rowCount(it);
   return '<div class="card"><div class="ct" onclick="openItem(\'' + it.id + '\')"><div class="t">' +
     (view.area === 'All' || view.q ? '<div class="al">' + esc(it.area) + '</div>' : '') + esc(it.title) + '</div>' +
@@ -293,6 +311,15 @@ function renderItem() {
     '</div><div class="tt">' + esc(it.title) + '</div></div><button class="ib" onclick="jobMenu()" aria-label="Job menu">⋯</button></div>';
   h += '<div class="colh"><span></span>' + STAGES.map(s => '<span class="pill ' + s + '">' + (s === 'Work' ? 'WORK' : s.toUpperCase()) + '</span>').join('') + '</div>';
   for (let n = 1; n <= rc; n++) {
+    let wideH = '';
+    if (isWide(it, n)) {
+      const p = slot(it, WIDE, n), ds = ' data-slot="' + WIDE + '|' + n + '"';
+      const cell = p ? '<button class="th wc"' + ds + ' data-pid="' + p.id + '" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '<span class="wl">RESULT</span></button>'
+        : '<div class="add wc"' + ds + '><span class="wl">RESULT</span><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Take the wide result photo, row ' + n + '"><span class="cam">📷</span>One wide photo<br><small style="color:var(--mute)">hold the phone sideways</small></button>' +
+          '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Wide photo row ' + n + ' from gallery">🖼</button></div>';
+      wideH = '<div class="rowp"><button class="rn" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cell + '</div>';
+      if (!STAGES.some(s => slot(it, s, n))) { h += wideH; continue; }   /* both kinds in one row (rare): show both */
+    }
     const cells = STAGES.map(s => {
       const p = slot(it, s, n);
       const ds = ' data-slot="' + s + '|' + n + '"';
@@ -300,10 +327,10 @@ function renderItem() {
                : '<div class="add"' + ds + '><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="Take ' + s + ' photo, row ' + n + '"><span class="cam">📷</span>' + s + '</button>' +
                  '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="' + s + ' row ' + n + ' from gallery">🖼</button></div>';
     }).join('');
-    h += '<div class="rowp"><button class="rn" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cells + '</div>';
+    h += '<div class="rowp"><button class="rn" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cells + '</div>' + wideH;
   }
-  h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button></div>';
-  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER.<br>Hold a photo and drag it to another box to move it. Tap a row number to move, insert or delete the row. 🖼 in an empty box = photo from the gallery.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
+  h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button><button class="addrow wide" data-a="add-wide" onclick="addWideRow(\'' + it.id + '\')">▭ Add one wide photo (result)</button></div>';
+  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER, or one wide RESULT photo across the page.<br>Hold a photo and drag it to another box to move it. Tap a row number to move, insert or delete the row. 🖼 in an empty box = photo from the gallery.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
   $('itemView').innerHTML = h;
   hookThumbs();
 }
@@ -311,7 +338,7 @@ function renderItem() {
 let gal = null;
 function gallerySheet(id) {
   modal('<h2>Add from gallery</h2><p style="margin:0 0 4px">Photos someone else took and sent to this phone. Where do they go?</p><div class="btns">' +
-    STAGES.map(s => '<button class="btn stg ' + s + '" onclick="pickGallery(\'' + id + '\',\'' + s + '\')">' + (s === 'Work' ? 'WORK' : s.toUpperCase()) + '</button>').join('') +
+    ALL.map(s => '<button class="btn stg ' + s + '" onclick="pickGallery(\'' + id + '\',\'' + s + '\')">' + (s === WIDE ? 'RESULT · one wide photo per row' : s === 'Work' ? 'WORK' : s.toUpperCase()) + '</button>').join('') +
     '<button class="btn" onclick="closeModal()">Cancel</button></div><p style="color:var(--mute);font-size:13px">You can pick several. They fill the empty boxes of that column from row 1, then new rows are added.</p>');
 }
 function pickGallery(itemId, stage, replaceId) {
@@ -321,7 +348,7 @@ function pickGallery(itemId, stage, replaceId) {
   const nm = n => it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
   if (replaceId) { const p = photos.find(x => x.id === replaceId); if (!p) return; names.push(nm(p.n)); }
   else {
-    for (let n = 1; n <= rc; n++) if (!slot(it, stage, n)) names.push(nm(n));
+    for (let n = 1; n <= rc; n++) if (!slot(it, stage, n) && isWide(it, n) === (stage === WIDE) && (stage === WIDE || !slot(it, WIDE, n))) names.push(nm(n));
     for (let n = rc + 1; names.length < 60; n++) names.push(nm(n));
   }
   closeModal();
@@ -339,6 +366,7 @@ window.onImported = function (ok, fail, msg) {
   else if (msg) toast(msg);
 };
 function addRow(id) { const it = itemById(id); it.rows = rowCount(it) + 1; save(); renderItem(); window.scrollTo(0, document.body.scrollHeight); }
+function addWideRow(id) { const it = itemById(id), n = rowCount(it) + 1; it.rows = n; setWide(it, n, true); save(); renderItem(); window.scrollTo(0, document.body.scrollHeight); }
 function removeRow(id) { const it = itemById(id); it.rows = Math.max(1, rowCount(it) - 1); save(); renderItem(); }
 
 /* ---------- one box from the gallery ---------- */
@@ -358,15 +386,16 @@ function remap(it, pairs) {
   pairs.forEach(m => photosOf(it, m[0]).filter(p => p.n === m[1]).forEach((p, i) => list.push({ id: p.id, name: fname(it, m[2], m[3], i) })));
   return list;
 }
-function runRename(it, list, msg, rows) {
-  if (!list.length) { if (rows) { it.rows = rows; save(); } render(); if (msg) toast(msg); return; }
+function runRename(it, list, msg, rows, wide) {
+  if (!list.length) { if (rows) it.rows = rows; if (wide) it.wide = wide; save(); render(); if (msg) toast(msg); return; }
   if (!HAS || !Android.renamePhotos) { toast('Works only in the Android app'); return; }
-  op = { it: it, msg: msg, rows: rows };
+  op = { it: it, msg: msg, rows: rows, wide: wide };
   Android.renamePhotos(JSON.stringify(list));
 }
 window.onRenamed = function (ok) {
   const o = op; op = null;
   if (ok && o && o.rows) { o.it.rows = o.rows; save(); }
+  if (ok && o && o.wide) { o.it.wide = o.wide; save(); }
   scan(); render();
   toast(ok ? (o && o.msg) || 'Done ✓' : 'Could not move the photos');
 };
@@ -379,23 +408,37 @@ function movePhoto(itemId, pid, stage, n) {
   runRename(it, remap(it, pairs), q ? 'Swapped ✓' : 'Moved ✓', rc);
 }
 function rowSheet(itemId, n) {
-  const it = itemById(itemId), rc = rowCount(it), cnt = photosOf(it).filter(p => p.n === n).length;
+  const it = itemById(itemId), rc = rowCount(it), cnt = photosOf(it).filter(p => p.n === n).length, wide = isWide(it, n);
   modal('<h2>Row ' + n + '</h2><div class="btns">' +
     (n > 1 ? '<button class="btn" data-a="row-up" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n - 1) + ')">↑ Move up</button>' : '') +
     (n < rc ? '<button class="btn" data-a="row-down" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n + 1) + ')">↓ Move down</button>' : '') +
     '<button class="btn" data-a="row-insert" onclick="closeModal();insertRow(\'' + itemId + '\',' + n + ')">＋ Insert empty row above</button>' +
+    (wide ? '<button class="btn" data-a="row-three" onclick="closeModal();rowThree(\'' + itemId + '\',' + n + ')">▦ Back to 3 photos' + (cnt ? ' (photo → WORK)' : '') + '</button>'
+      : cnt <= 1 ? '<button class="btn" data-a="row-wide" onclick="closeModal();rowWide(\'' + itemId + '\',' + n + ')">▭ Make it one wide photo' + (cnt ? ' (keep this photo)' : '') + '</button>' : '') +
     '<button class="btn red" data-a="row-delete" onclick="deleteRow(\'' + itemId + '\',' + n + ',false)">🗑 Delete row' + (cnt ? ' and its ' + cnt + ' photo' + (cnt > 1 ? 's' : '') : '') + '</button>' +
     '<button class="btn" onclick="closeModal()">Close</button></div>');
 }
+function wideMap(it, f) { return (it.wide || []).map(f).filter(k => k > 0).sort((a, b) => a - b); }
 function swapRows(itemId, a, b) {
   const it = itemById(itemId), rc = rowCount(it), pairs = [];
-  STAGES.forEach(s => { pairs.push([s, a, s, b]); pairs.push([s, b, s, a]); });
-  runRename(it, remap(it, pairs), 'Row moved ✓', rc);
+  ALL.forEach(s => { pairs.push([s, a, s, b]); pairs.push([s, b, s, a]); });
+  runRename(it, remap(it, pairs), 'Row moved ✓', rc, wideMap(it, k => k === a ? b : k === b ? a : k));
 }
 function insertRow(itemId, n) {
   const it = itemById(itemId), rc = rowCount(it), pairs = [];
-  for (let k = rc; k >= n; k--) STAGES.forEach(s => pairs.push([s, k, s, k + 1]));
-  runRename(it, remap(it, pairs), 'Row inserted ✓', rc + 1);
+  for (let k = rc; k >= n; k--) ALL.forEach(s => pairs.push([s, k, s, k + 1]));
+  runRename(it, remap(it, pairs), 'Row inserted ✓', rc + 1, wideMap(it, k => k >= n ? k + 1 : k));
+}
+/* switch a row between 3 photos and one wide photo; a single photo goes along */
+function rowWide(itemId, n) {
+  const it = itemById(itemId), ps = photosOf(it).filter(p => p.n === n);
+  if (ps.length > 1) return toast('Row has several photos – move them first');
+  const rc = rowCount(it), w = wideMap(it, k => k).concat(n).sort((a, b) => a - b);
+  runRename(it, ps.length ? remap(it, [[ps[0].stage, n, WIDE, n]]) : [], 'Wide photo row ✓', rc, w);
+}
+function rowThree(itemId, n) {
+  const it = itemById(itemId), rc = rowCount(it), w = wideMap(it, k => k === n ? 0 : k);
+  runRename(it, slot(it, WIDE, n) ? remap(it, [[WIDE, n, 'Work', n]]) : [], '3 photos row ✓', rc, w);
 }
 let rowDel = null;
 function deleteRow(itemId, n, sure) {
@@ -414,8 +457,8 @@ window.onDeletedMany = function (ok) { scan(); if (ok) shiftUp(); else { rowDel 
 function shiftUp() {
   const d = rowDel; rowDel = null; if (!d) return;
   const it = itemById(d.itemId), pairs = [];
-  for (let k = d.n + 1; k <= d.rc; k++) STAGES.forEach(s => pairs.push([s, k, s, k - 1]));
-  runRename(it, remap(it, pairs), 'Row deleted ✓', Math.max(1, d.rc - 1));
+  for (let k = d.n + 1; k <= d.rc; k++) ALL.forEach(s => pairs.push([s, k, s, k - 1]));
+  runRename(it, remap(it, pairs), 'Row deleted ✓', Math.max(1, d.rc - 1), wideMap(it, k => k === d.n ? 0 : k > d.n ? k - 1 : k));
 }
 
 /* ---------- drag a photo with a finger (hold, then move) ---------- */
@@ -486,7 +529,8 @@ function partOf(it) {
   return it;
 }
 function jobSizeText(it) { try { if (!HAS || !Android.jobBytes) return ''; return '<br>Job size: ' + (Android.jobBytes(clean(it.area), it.base) / 1048576).toFixed(1) + ' / 10 MB'; } catch (e) { return ''; } }
-function firstFree(it, stage) { const rc = rowCount(it); let n = 1; while (n <= rc && slot(it, stage, n)) n++; return n; }
+function freeAt(it, stage, n) { return !slot(it, stage, n) && isWide(it, n) === (stage === WIDE); }
+function firstFree(it, stage) { const rc = rowCount(it); let n = 1; while (n <= rc && !freeAt(it, stage, n)) n++; return n; }
 
 /* ---------- camera ---------- */
 let replacing = null;
@@ -497,6 +541,7 @@ function shoot(itemId, stage, n, replaceId) {
     if (t !== it) { it = t; n = firstFree(t, stage); view.item = t.id; render(); toast('10 MB reached \u2192 continuing in \u00ab' + t.title + '\u00bb'); }
   }
   if (n > rowCount(it)) { it.rows = n; save(); }
+  if (stage === WIDE && !(it.wide || []).includes(n)) { setWide(it, n, true); save(); }
   const name = it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
   replacing = replaceId || null;
   if (HAS) Android.takePhoto(clean(it.area), name);
@@ -504,7 +549,7 @@ function shoot(itemId, stage, n, replaceId) {
 }
 function shootNext(itemId, stage) {
   const it = itemById(itemId), rc = rowCount(it);
-  let n = 1; while (n <= rc && slot(it, stage, n)) n++;
+  let n = 1; while (n <= rc && !freeAt(it, stage, n)) n++;
   shoot(itemId, stage, n);
 }
 window.onPhotoResult = function (ok, msg, id) {
@@ -692,7 +737,7 @@ function showHelp() {
     '<li><b>Pick an area</b> at the top: Deck, Truck deck… Add a new one with <b>＋ Area</b>.</li>' +
     '<li><b>＋ New job</b>: type the job, e.g. <i>O-28/26 Walkway port side</i>.</li>' +
     '<li>Every job has 3 boxes: <b style="color:var(--Before)">BEFORE</b> · <b style="color:var(--Work)">WORK</b> · <b style="color:var(--After)">AFTER</b>.<br>' +
-    'Empty box → tap → take the photo.<br>Inside a job: one row = one line of the report. <b>＋ Add row</b> for more photos.</li>' +
+    'Empty box → tap → take the photo.<br>Inside a job: one row = one line of the report. <b>＋ Add row</b> for more photos.<br><b style="color:var(--Result)">▭ One wide photo</b>: a row with a single horizontal photo across the page – the overall result. Tap a row number to switch a row between 3 photos and one wide photo.</li>' +
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
@@ -833,6 +878,9 @@ function renderReport() {
     [['pdf', 'PDF'], ['docx', 'Word (.docx)']].map(o => '<button class="' + (fmt() === o[0] ? 'on' : '') + '" onclick="S.repFormat=\'' + o[0] + '\';save();renderReport()">' + o[1] + '</button>').join('') + '</div>' +
     '<label class="lbl">Photo quality in the report (photos on the phone stay full size)</label><div class="seg">' +
     QUAL.map(o => '<button class="' + (qual() === o[0] ? 'on' : '') + '" onclick="S.repQuality=\'' + o[0] + '\';save();renderReport()">' + o[1] + '</button>').join('') + '</div>' +
+    '<label class="lbl">Photo size in the report</label><div class="seg">' +
+    [['same', 'Same size (crop to fit)'], ['original', 'Original shape']].map(o => '<button class="' + (fit() === o[0] ? 'on' : '') + '" data-a="fit-' + o[0] + '" onclick="S.repFit=\'' + o[0] + '\';save();renderReport()">' + o[1] + '</button>').join('') + '</div>' +
+    '<div class="hint" style="margin:4px 0 0">' + (fit() === 'same' ? 'Every photo gets the same frame: 3:4 in BEFORE / WORK / AFTER, 4:3 for a wide RESULT photo. The middle of the photo is kept; the photos on the phone are not changed.' : 'Photos keep their own shape, so sizes can differ.') + '</div>' +
     '<div class="hint" style="margin:6px 0 0">' + estimate(list) + '</div></div>';
   h += '<div class="sec"><div class="sh"><b style="color:var(--ink)">Jobs in the report: ' + n + '</b><span style="flex:1"></span><button class="lnk" onclick="selAll(true)">All</button><button class="lnk" onclick="selAll(false)">None</button></div>';
   let lastArea = null;
@@ -855,8 +903,9 @@ const QUAL = [['small', 'Small · ~60 KB/photo'], ['medium', 'Medium · ~120 KB'
 const QKB = { small: 60, medium: 120, high: 300 };
 function fmt() { return S.repFormat || 'pdf'; }
 function qual() { return S.repQuality || 'small'; }
+function fit() { return S.repFit || 'same'; }
 function estimate(list) {
-  let n = 0; list.forEach(j => { if (rep.sel[j.it.id]) STAGES.forEach(s => { const ps = photosOf(j.it, s); n += new Set(ps.map(p => p.n)).size; }); });
+  let n = 0; list.forEach(j => { if (rep.sel[j.it.id]) ALL.forEach(s => { const ps = photosOf(j.it, s); n += new Set(ps.map(p => p.n)).size; }); });
   if (!n) return '';
   const kb = n * QKB[qual()];
   return n + ' photos → about ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB');
@@ -874,7 +923,12 @@ function buildReport() {
     jobs.push({
       area: multiArea && it.area !== lastArea ? it.area : '',
       caption: it.title,
-      rows: used.map(n => STAGES.map(s => { const p = slot(it, s, n); return p ? p.id : ''; }))
+      rows: [].concat(...used.map(n => {
+        const out = [], w = slot(it, WIDE, n), three = STAGES.map(s => { const p = slot(it, s, n); return p ? p.id : ''; });
+        if (three.some(Boolean)) out.push(three);
+        if (w) out.push(['', '', '', w.id]);   /* 4th cell = one photo across the whole row */
+        return out;
+      }))
     });
     lastArea = it.area;
   });
@@ -887,6 +941,7 @@ function buildReport() {
     fileName: clean('Maintenance report W' + isoWeek(d) + ' ' + ds),
     format: fmt(),
     quality: qual(),
+    fit: fit(),
     jobs: jobs
   };
   if (!HAS || !Android.buildReport) return toast('Reports work only in the Android app');
