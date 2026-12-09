@@ -229,9 +229,11 @@ function meta(j){const a=[];if(j.location)a.push(esc(j.location));a.push(esc(j.p
 function row(j){return '<button class="row'+(j.encl?' esr':'')+'" data-job="'+esc(j.id)+'"><span class="dl '+dlCls(j)+'">'+esc(dlTxt(j))+'</span><span class="rt">'+(j.encl?'<i class="es" style="align-self:flex-start">ENCLOSED SPACE</i>':'')+'<b>'+(j.star?'<span class="st">★</span> ':'')+esc(j.title)+'</b><span>'+meta(j)+'</span></span></button>'}
 function listBlock(items,limit,key){
   if(!items.length)return '';
-  const open=listBlock.open[key];const n=open?items.length:Math.min(limit,items.length);
+  // long lists grow in steps of 100 so the phone stays fast
+  const n=Math.min(items.length,listBlock.open[key]||limit);
   let h='<div class="list">'+items.slice(0,n).map(row).join('');
-  if(items.length>n)h+='<button class="more" data-more="'+esc(key)+'">Show all · '+items.length+'</button>';
+  const rest=items.length-n;
+  if(rest>0)h+='<button class="more" data-more="'+esc(key)+'" data-shown="'+n+'">'+(rest<=100?'Show all · '+items.length:'Show 100 more · '+rest+' left')+'</button>';
   return h+'</div>';
 }
 listBlock.open={};
@@ -275,14 +277,14 @@ function week(){
   let h='<div class="wrap"><div class="top"><h1>Week</h1><div style="display:flex;gap:4px;align-items:center">'+dataChip()+
   '<button class="iconbtn" data-a="menu" aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div>'+
   '<div class="sub">'+WD[TODAY.getDay()]+' '+fd(TODAY,true)+' · '+(ST.scope==='all'?'whole ship':esc(ST.ranks.join(', ')||'all ranks'))+' · '+L.length+' jobs</div>'+
-  '<div class="stats"><button data-jump="ov"><b style="color:var(--bad)">'+ov.length+'</b><span>overdue</span></button><button data-jump="in7"><b style="color:var(--warn)">'+in7.length+'</b><span>due in 7 days</span></button><button data-jump="es"><b style="color:#6B3FA0">'+es.length+'</b><span>encl. space ≤30 d</span></button></div>';
+  '<div class="stats"><button data-jump="sec-ov"><b style="color:var(--bad)">'+ov.length+'</b><span>overdue</span></button><button data-jump="sec-in7"><b style="color:var(--warn)">'+in7.length+'</b><span>due in 7 days</span></button><button data-jump="sec-es"><b style="color:#6B3FA0">'+es.length+'</b><span>encl. space ≤30 d</span></button></div>';
   if(toVma)h+='<div class="note">Marked done on the phone: '+toVma+' — <button style="background:none;border:0;color:#163BA6;font-weight:700;padding:0" data-a="tovma">enter in VMA</button></div>';
   if(planned.length)h+='<h2>Planned for today · '+planned.length+'</h2>'+listBlock(planned,10,'pl');
-  h+='<h2 id="ov" style="color:var(--bad)">Overdue · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' queued for office)</small>':'')+'</h2>'+(ov.length?listBlock(ov,5,'ov'):'<div class="empty">Nothing overdue 👍</div>');
+  h+='<h2 id="sec-ov" style="color:var(--bad)">Overdue · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' queued for office)</small>':'')+'</h2>'+(ov.length?listBlock(ov,5,'ov'):'<div class="empty">Nothing overdue 👍</div>');
   if(BATCH&&BATCH.left!=null&&BATCH.left<=7)h+=batchCard();
-  h+='<h2 id="es" style="color:#6B3FA0">Enclosed space entries · next 30 days · '+es.length+'</h2>'+(es.length?'<p class="hint" style="margin-top:-4px;margin-bottom:8px">Plan the permit, ventilation, gas test and standby team ahead.</p>'+listBlock(es,6,'es'):'<div class="empty">None in the next 30 days</div>');
+  h+='<h2 id="sec-es" style="color:#6B3FA0">Enclosed space entries · next 30 days · '+es.length+'</h2>'+(es.length?'<p class="hint" style="margin-top:-4px;margin-bottom:8px">Plan the permit, ventilation, gas test and standby team ahead.</p>'+listBlock(es,6,'es'):'<div class="empty">None in the next 30 days</div>');
   if(st.length)h+='<h2>★ coming up · '+st.length+'</h2>'+listBlock(st,5,'st');
-  h+='<h2 id="in7">Due in the next 7 days · '+in7.length+'</h2>'+(in7.length?listBlock(in7,8,'in7'):'<div class="empty">Nothing</div>');
+  h+='<h2 id="sec-in7">Due in the next 7 days · '+in7.length+'</h2>'+(in7.length?listBlock(in7,8,'in7'):'<div class="empty">Nothing</div>');
   if(rh.length)h+='<h2>Running hours · '+rh.length+'</h2>'+listBlock(rh,5,'rh');
   h+='<div class="note">'+(ST.digestOn?'Morning summary at '+esc(ST.digest)+'.':'Morning summary is off.')+' Settings — menu ☰.</div></div>';
   return h;
@@ -440,7 +442,7 @@ document.addEventListener('click',e=>{
   if(d.tab){tab=d.tab;closeAllOv();render();window.scrollTo(0,0);return}
   if(d.job){openJob(d.job);return}
   if(d.batch){openBatch();return}
-  if(d.more){listBlock.open[d.more]=true;if($('#ov').hidden)render();else reopen(ovStack[ovStack.length-1]);return}
+  if(d.more){listBlock.open[d.more]=(+d.shown||0)+100;if($('#ov').hidden)render();else reopen(ovStack[ovStack.length-1]);return}
   if(d.jump){const el=document.getElementById(d.jump);if(el)el.scrollIntoView({behavior:'smooth'});return}
   if(d.f!==undefined&&tab==='search'&&$('#ov').hidden){srch.f=srch.f===d.f?'':d.f;render();return}
   if(d.star){toggleStar(d.star);return}
