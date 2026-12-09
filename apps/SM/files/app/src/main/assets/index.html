@@ -599,13 +599,14 @@ function openStabDetails(){if(!CUR)return;const r=CUR.r,s=CUR.s,g=CUR.g,w=CUR.w,
 
 // ---------- tanks (volumes m3, SM groups) ----------
 const fieldMsg={};
+function renderTanksKeep(){if(tab!=='tk')return;const y=window.scrollY;renderTanks();window.scrollTo(0,y)}
 function renderTanks(){
   const u=st.unit==='m'?'m':'m3';
   let h=`<div class="sticky"><div class="row" style="margin:0 0 6px;justify-content:space-between"><div class="seg" id="unitSeg"><button data-v="m3" aria-pressed="${u==='m3'}">${L('Volume m³','Объём м³')}</button><button data-v="m" aria-pressed="${u==='m'}">${L('Sounding m','Замер м')}</button></div><span class="note n" id="tkDwt"></span></div>
   <div class="g2">${tlField('tc',L('Trim corr., m','Trim Corr, м'),st.tc,'m','t')}${tlField('hc',L('Heel corr., °','Heel Corr, °'),st.hc,'°','h')}</div>
   <div class="chips" style="margin:6px 0 0">${GROUPS.map(g=>`<button data-jump="${g.id}">${esc(L(g.en,g.ru))}</button>`).join('')}<button data-jump="CONST">${L('Constants','Константы')}</button></div><div class="live" id="tkLive" aria-live="polite"><div class="n" id="tkLiveA"></div><div id="tkLiveB"></div></div></div>`;
   for(const g of GROUPS){
-    h+=`<section class="grp" id="g-${g.id}"><div class="grph"><b>${esc(L(g.en,g.ru))} <span class="note">${g.a+1}–${g.b+1}</span></b><label class="note" style="display:flex;align-items:center;gap:6px">SG <input class="v n" data-sgg="${g.id}" inputmode="decimal" value="${st.sgG[g.id]==null?'':esc(+(+st.sgG[g.id]).toFixed(4))}" placeholder="${g.sg}" style="width:90px;height:38px;font-size:15px;text-align:right" aria-label="SG ${esc(g.en)}"></label></div>
+    h+=`<section class="grp" id="g-${g.id}"><div class="grph"><b>${esc(L(g.en,g.ru))} <span class="note">${g.a+1}–${g.b+1}</span></b><label class="note" style="display:flex;align-items:center;gap:6px">SG <input class="v n" data-sgg="${g.id}" inputmode="decimal" value="${st.sgG[g.id]==null?'':esc(+(+st.sgG[g.id]).toFixed(4))}" placeholder="${g.sg}" style="width:90px;height:38px;font-size:15px;text-align:right" aria-label="SG ${esc(g.en)}"></label><button class="btn sm" data-fsmg="${g.id}" style="min-height:38px;padding:0 8px">FSM ${fsmSum(g)}</button></div>
     <div class="trow" style="border-top:0;font-size:11px;color:var(--mut)"><span>No</span><span>${L('Tank','Танк')}</span><span class="r">${u==='m3'?L('Volume, m³','Объём, м³'):L('Sounding, m','Замер, м')}</span><span style="text-align:center">SG</span><span class="r">t</span></div>`;
     for(let k=g.a;k<=g.b;k++){if(!hasTank(k))continue;h+=`<div id="tr${k}">${tankRowHTML(k)}</div>`}
     h+=`<div class="row" style="justify-content:space-between;margin:4px 0 0;font-weight:700;color:var(--liq)"><span>${L('Total','Итого')}</span><span class="n" id="gt-${g.id}"></span></div></section>`}
@@ -660,6 +661,14 @@ function sgDialog(k){const g=grpOfK(k);openDlg(`<div class="grab"></div><h2>SG �
     commit('sgT|'+k,String(v),'SG '+TN(k));closeDlg();refreshRow(k)};
   $('#sgRes').onclick=()=>{commit('sgT|'+k,null,'SG '+TN(k));closeDlg();refreshRow(k)}}
 
+// v3.8: free surface mode per tank — A actual (inertia × SG at the filling, 0 empty/full), M maximum (Imax × SG always, SM "Maximum"), Z none
+function fsmSum(g){const m=new Set();for(let k=g.a;k<=g.b;k++)if(hasTank(k))m.add(st.fsm[k]||'A');return m.size===1?[...m][0]:L('mix','разн.')}
+const FSMN={A:['Actual','Факт'],M:['Max','Макс.'],Z:['None','Нет']};
+function fsmDialog(gid){const g=GROUPS.find(x=>x.id===gid);if(!g)return;let rows='';for(let k=g.a;k<=g.b;k++){if(!hasTank(k))continue;const m=st.fsm[k]||'A';
+    rows+=`<div class="cond"><span style="font-size:14px">${k+1}. ${esc(TN(k))}${E&&CUR?`<br><span class="s">${L('FSM now ','FSM сейчас ')}${f((CUR.r.items.find(i=>i.k===k)||{}).fsm||0,1)} t·m</span>`:''}</span><div class="seg">${'AMZ'.split('').map(x=>`<button data-fsmset="${gid}|${k}|${x}" aria-pressed="${m===x}" style="padding:0 9px">${L(...FSMN[x])}</button>`).join('')}</div></div>`}
+  openDlg(`<div class="grab"></div><h2>FSM · ${esc(L(g.en,g.ru))}</h2><p class="note">${L('Actual = inertia × SG at the present filling, 0 when empty or full. Max = maximum inertia × SG always (SM "Maximum", even when empty). None = 0. Manual entry starts as Actual; an SM .LDP brings its own modes.','Факт = инерция × SG при текущем заполнении, 0 пустой или полный. Макс. = максимальная инерция × SG всегда (SM «Maximum», даже пустой). Нет = 0. Ручной ввод — «Факт»; .LDP из SM приносит свои режимы.')}</p>
+  <div class="row">${'AMZ'.split('').map(x=>`<button class="btn sm" data-fsmall="${gid}|${x}">${L('All: ','Все: ')}${L(...FSMN[x])}</button>`).join('')}</div>${rows}
+  <p class="note">${CUR?L('Total FSM ','Всего FSM ')+f(CUR.r.fsm,1)+' t·m · GGo '+f(CUR.r.ggo,3)+' · GoM '+f(CUR.r.gom,3):''}</p><div class="row"><button class="btn pri" data-close>${L('Done','Готово')}</button></div>`)}
 // ---------- radar (cargo by radar levels, mm) ----------
 function renderRadar(){const R=st.radar;
   let h=`<div class="card"><h2>${L('1. Trim and heel (from loadicator)','1. Дифферент и крен (с лодикатора)')}</h2><div class="g2">${tlField('rt',L('Trim, m','Дифферент, м'),R.trim,'m','t')}${tlField('rh',L('Heel, °','Крен, °'),R.heel,'°','h')}</div>
@@ -982,6 +991,9 @@ if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const a=d
 document.addEventListener('click',e=>{const t=e.target;
   const bk=t.closest('[data-back]');if(bk){const k=+bk.dataset.back,pv=prevOf(['vol|'+k,'snd|'+k]);if(pv){const other=pv.k.startsWith('vol')?'snd|'+k:'vol|'+k;commitMany([[pv.k,pv.v],[other,null]],TN(k)+L(', back',', возврат'));delete fieldMsg[k];refreshRow(k)}return}
   const sg=t.closest('[data-sgt]');if(sg){sgDialog(+sg.dataset.sgt);return}
+  const fg=t.closest('[data-fsmg]');if(fg){fsmDialog(fg.dataset.fsmg);return}
+  const fs=t.closest('[data-fsmset]');if(fs){const[gid,k,m]=fs.dataset.fsmset.split('|');commit('fsm|'+k,m==='A'?null:m,'FSM '+TN(+k)+' '+m);renderTanksKeep();fsmDialog(gid);return}
+  const fa=t.closest('[data-fsmall]');if(fa){const[gid,m]=fa.dataset.fsmall.split('|');const g=GROUPS.find(x=>x.id===gid);const ch=[];for(let k=g.a;k<=g.b;k++)if(hasTank(k))ch.push(['fsm|'+k,m==='A'?null:m]);commitMany(ch,'FSM '+g.en+' '+m);renderTanksKeep();fsmDialog(gid);return}
   const j=t.closest('[data-jump]');if(j){const el=$('#g-'+j.dataset.jump);if(el)el.scrollIntoView({behavior:'smooth'});return}
   if(t.closest('[data-close]')){closeDlg();return}if(t.id==='dlg'){closeDlg();return}
   const po=t.closest('[data-popen]');if(po){openLDP(st.plan[+po.dataset.popen]);return}
@@ -1064,18 +1076,71 @@ function opsBallastProp(){const S=ops.stages,a=S[0],z=S.at(-1),ca=cTot(a),cz=cTo
 // ramp down
 function rdH(){const R=ops.rd,c=num(R.ctms),h=num(R.heelV),e=num(R.edq);if(R.given==='edq')return c!=null&&e!=null?c-e:h;return h}
 function rdEDQ(){const R=ops.rd,c=num(R.ctms),h=rdH();return c!=null&&h!=null?c-h:num(R.edq)}
-function rdTargets(){const R=ops.rd,H=rdH()??0;const t=CT.map(k=>num(R.tgt[k]));const oth=CT.filter(k=>k!==R.heelTank).reduce((a,k)=>a+(t[k]??0),0);return CT.map(k=>k===R.heelTank?(t[k]??Math.max(0,H-oth)):(t[k]??0))}
-function rdROB(k){const R=ops.rd,s=num(R.snd[k]);if(s==null)return null;return sndToVol(k,s,num(R.trim)??0,num(R.heel)??0)}
-function ampOf(q){const P=String(ops.curve||'').split(/[,;\n]+/).map(x=>x.split(/[=:]/).map(num)).filter(a=>a.length===2&&a[0]!=null&&a[1]!=null).sort((a,b)=>a[1]-b[1]);
-  if(P.length<2)return null;return ENG.lin(P.map(a=>a[1]),P.map(a=>a[0]),q).y}
-function rdEvents(){const R=ops.rd,q=num(R.q)||1,solo=(num(R.solo)??10)/60,tg=rdTargets(),ev=[];
-  CT.forEach(k=>{const rob=rdROB(k),n=+R.pumps[k]||0;if(rob==null||!n)return;const T=tg[k];if(rob<=T)return;
-    if(n>=2){const th=T+solo*q;const t1=rob>th?(rob-th)/(2*q):0,t2=rob>th?t1+solo:(rob-T)/q;if(t1>0)ev.push({k,t:t1,left:th,what:L('stop 1 of 2','стоп 1 из 2')});ev.push({k,t:t2,left:T,what:L('stop last pump','стоп последнего')})}
-    else ev.push({k,t:(rob-T)/q,left:T,what:L('stop pump','стоп насоса')})});
-  ev.sort((a,b)=>a.t-b.t);let tot=CT.reduce((a,k)=>a+(rdROB(k)??0),0);
-  // total ROB at each event: integrate pump rates between events
-  let tp=0,run=CT.map(k=>rdROB(k)==null?0:(+R.pumps[k]||0));ev.forEach(e=>{tot-=run.reduce((a,b)=>a+b,0)*q*(e.t-tp);tp=e.t;run[e.k]=Math.max(0,run[e.k]-(e.what===L('stop 1 of 2','стоп 1 из 2')?1:99));e.tot=tot});return ev}
+// v3.8 ramp down = the ship's Excel (final_RAMP_DOWN): backwards from heel. Bottom row (0 min): stripped tanks at their final raw sounding
+// (trim-corrected tables), heel tank = heel - draining - others. Each row above: ROB = ROB(row below) + minutes x rate of that row / 60.
+const PUMPA=[39,39.2,39.3,39.5,39.6,39.8,39.9,40.1,40.2,40.4,40.5,40.7,40.8,41,41.1,41.3,41.4,41.6,41.7,41.9,42,42.1,42.3,42.4,42.5,42.7,42.8,43,43.1,43.2,43.4,43.5,43.7,43.8,43.9,44.1,44.2,44.3,44.5,44.6,44.8,44.9,45,45.2,45.3,45.4,45.6,45.7,45.8,46,46.1,46.2,46.3,46.5,46.6,46.7,46.9,47,47.1,47.2,47.4,47.5,47.6,47.8,47.9,48,48.2,48.4,48.5,48.7,48.9,49,49.2,49.3,49.5,49.7,49.8,50,50.1,50.3,50.5,50.6,50.8,51,51.1,51.3,51.5,51.6,51.8,51.9,52.1,52.3,52.4,52.6,52.8,52.9,53.1,53.2,53.4,53.6,53.7,53.9,54.1,54.2,54.4,54.6,54.7,54.9,55,55.2,55.4,55.5,55.7,55.9,56,56.2,56.4,56.5,56.7,56.9,57,57.2,57.3]; // PUMP DATA sheet: flow 658 + 13·i m³/h
+const RD0=()=>({trim:1,drain:100,heelTank:3,fin:[0.3,0.3,0.3,0.3],rows:[[60,'',[1900,3200,3200,3200],[1,2,2,2]],[55,'',[1500,2800,2800,2800],[1,2,2,2]],[50,'',[1200,2400,2400,2400],[1,2,2,2]],[42,'',[1000,2400,2400,2400],[1,2,2,2]],[37,'CTk 2 1st',[1000,1200,2100,2000],[1,1,1,2]],[30,'CTk 3 1st',[1000,1200,1200,2000],[1,1,1,2]],[25,'CTk 4 1st',[1000,1200,1200,1200],[0,1,1,1]],[18,'CTk 1 2nd',[0,1000,1200,1000],[0,1,1,1]],[12,'CTk 2 2nd',[0,0,1000,1000],[0,0,1,1]],[6,'CTk 3 2nd',[0,0,0,1000],[0,0,0,1]],[0,'CTk 4 2nd',[0,0,0,0],[0,0,0,0]]].map(([m,l,r,p])=>({m,l,r,p}))});
+if(!ops.rd2)ops.rd2=RD0();
+function ampOf(q){if(q==null||!(q>0))return null;const P=String(ops.curve||'').split(/[,;\n]+/).map(x=>x.split(/[=:]/).map(num)).filter(a=>a.length===2&&a[0]!=null&&a[1]!=null).sort((a,b)=>a[1]-b[1]);
+  if(P.length>=2){let a=P[0][0];for(const[A,Q]of P)if(Q<=q)a=A;return a}return PUMPA[Math.max(0,Math.min(PUMPA.length-1,Math.floor((Math.max(658,q)-658)/13)))]}
+const rdTrim=()=>-(num(ops.rd2.trim)??0); // sheet: + = by stern; app tables: − = by stern
+function rdFin(){const R=ops.rd2,H=rdH()??0,D=num(R.drain)??0,v=CT.map(k=>k===R.heelTank?0:(num(R.fin[k])!=null?sndToVol(k,+R.fin[k],rdTrim(),0)||0:0));
+  v[R.heelTank]=H-D-v.reduce((a,b)=>a+b,0);return v}
+function rdTargets(){return rdFin().map(x=>Math.max(0,x))}
+function rdPlan(){const R=ops.rd2,rows=R.rows.slice().sort((a,b)=>(num(b.m)??0)-(num(a.m)??0));const n=rows.length,fin=rdFin(),rob=[];if(!n)return{rows,rob,fin};
+  rob[n-1]=fin.slice();for(let i=n-2;i>=0;i--){const dm=(num(rows[i].m)??0)-(num(rows[i+1].m)??0);rob[i]=CT.map(k=>rob[i+1][k]+dm*(num(rows[i].r[k])||0)/60)}
+  return{rows,rob,fin,tot:rob.map(x=>x.reduce((a,b)=>a+b,0)),snd:rob.map(x=>CT.map(k=>volToSnd(k,Math.max(0,x[k]),rdTrim(),0)))}}
+function rdROB(k){const R=ops.rd,s=num(R.snd[k]);if(s==null)return null;return sndToVol(k,s,-(num(R.trim)??0),num(R.heel)??0)}
+// where is a tank on the plan: minutes to its own stop, by interpolation of its planned ROB
+function rdPos(P,k,v){const n=P.rows.length;if(!n||v==null)return null;const m=i=>num(P.rows[i].m)??0;if(v<=P.rob[n-1][k]+0.5)return 0;
+  for(let i=n-2;i>=0;i--){const a=P.rob[i][k],b=P.rob[i+1][k];if(v<=a+1e-6&&a>b)return m(i+1)+(m(i)-m(i+1))*(v-b)/(a-b)}
+  const r=num(P.rows[0].r[k])||0;return r>0?m(0)+(v-P.rob[0][k])/r*60:null}
 const clk=h=>{const d=new Date(Date.now()+h*3600e3);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const KO=[3,2,1,0]; // display order as the sheet: CT4, CT3, CT2, CT1
+function opsRd(){const R=ops.rd,R2=ops.rd2,H=rdH(),edq=rdEDQ(),P=rdPlan(),rate=num(ops.cRate)||0;
+  let h=`<div class="card"><div class="hd"><h2>EDQ ⇄ ${L('heel','хил')}</h2><div class="seg"><button data-ogiv="heel" aria-pressed="${R.given==='heel'}">${L('Heel given','Задан хил')}</button><button data-ogiv="edq" aria-pressed="${R.given==='edq'}">${L('EDQ given','Задан EDQ')}</button></div></div>
+   <div class="g3">${ofld('rd.ctms',L('Open CTMS, m³','Open CTMS, м³'),R.ctms)}${R.given==='heel'?ofld('rd.heelV',L('Heel, m³','Хил, м³'),R.heelV):ofld('rd.edq','EDQ, m³',R.edq)}<div class="lbl">${R.given==='heel'?'EDQ, m³':L('Heel, m³','Хил, м³')}<div class="mid okc" style="height:42px;display:flex;align-items:center;justify-content:flex-end">${f(R.given==='heel'?edq:H,0)}</div></div></div>
+   <p class="note" style="margin:6px 0 0">${L('Open CTMS − heel = EDQ. Change one — the other and the whole ramp down follow.','Open CTMS − хил = EDQ. Меняешь одно — пересчитывается другое и весь рамп даун.')}</p></div>
+  <div class="card"><h2>${L('Ramp down plan — backwards from heel','План рамп дауна — от хила назад')}</h2>
+   <div class="g3">${ofld('rd2.trim',L('Trim by stern, m','Дифф. на корму, м'),R2.trim)}${ofld('rd2.drain',L('Draining, m³','Дрейнинг, м³'),R2.drain)}<div class="lbl">${L('Heel tank','Танк хила')}<div class="seg" style="margin-top:3px">${KO.map(k=>`<button data-orh="${k}" aria-pressed="${R2.heelTank===k}" style="padding:0 9px">${k+1}</button>`).join('')}</div></div></div>
+   <div class="lbl" style="margin-top:8px">${L('Final raw sounding of stripped tanks, m','Финальный замер зачищенных танков, м')}</div>
+   <div class="g4">${KO.map(k=>k===R2.heelTank?`<div class="lbl">CT ${k+1}<div class="mid" style="height:40px;display:flex;align-items:center;color:var(--warn)">${L('heel','хил')}</div></div>`:`<label class="lbl">CT ${k+1}<input class="v" data-orf="${k}" inputmode="decimal" value="${esc(R2.fin[k]??'')}" style="height:40px;font-size:17px;text-align:right"></label>`).join('')}</div>
+   <p class="note" style="margin:6px 0 0">${L('At 0 min: ','На 0 мин: ')}${KO.map(k=>`CT ${k+1} ${f(P.fin[k],0)}`).join(' · ')} = ${f(P.fin.reduce((a,b)=>a+b,0),0)} m³ + ${L('draining','дрейнинг')} ${f(num(R2.drain)??0,0)} = ${f(H,0)} ${L('heel','хил')}${P.fin[R2.heelTank]<0?` · <span class="bad">${L('heel too small for the stripped tanks','хил меньше, чем остаётся в зачищенных танках')}</span>`:''}</p></div>`;
+  if(P.rows.length){const t0=P.tot[0];h+=`<div class="card" style="padding:8px 10px"><div class="g3"><div class="lbl">${L('1 h notice at','Уведомление 1 ч при')}<div class="mid">${f(rate+t0,0)}</div></div><div class="lbl">${L('30 min notice at','Уведомление 30 мин при')}<div class="mid">${f(rate/2+t0,0)}</div></div><div class="lbl">${L('Ramp down from','Рамп даун с')}<div class="mid" style="color:var(--liq)">${f(t0,0)}</div></div></div><p class="note" style="margin:4px 0 0">${L('Total left on board, m³; full rate ','Всего на борту, м³; полный рейт ')}${f(rate,0)} m³/h (Setup).</p></div>`}
+  P.rows.forEach((row,i)=>{const ri=R2.rows.indexOf(row),tr=CT.reduce((a,k)=>a+(num(row.r[k])||0),0),last=i===P.rows.length-1;
+    h+=`<div class="card" style="padding:8px 10px"><div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="v" data-orm="${ri}" inputmode="numeric" value="${esc(row.m)}" aria-label="${L('Minutes before completion','Минут до окончания')}" style="width:62px;height:38px;font-size:18px;text-align:right"><span class="lbl">min</span><input class="v" data-orl="${ri}" value="${esc(row.l||'')}" placeholder="${L('CP stop / note','CP stop / заметка')}" style="flex:1;height:38px;font-size:14px;color:var(--warn)"><button class="btn sm" data-ordel="${ri}" aria-label="${L('Delete row','Удалить строку')}" style="padding:0 10px">✕</button></div>
+    <div style="display:grid;grid-template-columns:46px repeat(4,minmax(0,1fr));gap:4px;align-items:center;font-size:13px">
+     <span class="lbl"></span>${KO.map(k=>`<b style="text-align:right">CT ${k+1}</b>`).join('')}
+     <span class="lbl">ROB</span>${KO.map(k=>`<span class="n r">${f(P.rob[i][k],0)}</span>`).join('')}
+     <span class="lbl">${L('Sound','Замер')}</span>${KO.map(k=>`<span class="n r" style="color:var(--liq)">${f(P.snd[i][k],3)}</span>`).join('')}
+     ${last?'':`<span class="lbl">${L('Pumps','Нас.')}</span>${KO.map(k=>`<button class="btn sm" data-orp="${ri}|${k}" style="min-height:34px;padding:0;color:${(+row.p[k]||0)?'var(--liq)':'var(--dim)'}">${+row.p[k]||0}</button>`).join('')}
+     <span class="lbl">m³/h</span>${KO.map(k=>`<input data-orr="${ri}|${k}" inputmode="numeric" value="${esc(num(row.r[k])||'')}" placeholder="0" style="width:100%;height:34px;border:1px solid var(--line2);border-radius:7px;background:var(--in);color:var(--ink);font:600 15px 'Barlow Semi Condensed',sans-serif;text-align:right;padding:0 4px">`).join('')}
+     <span class="lbl">A</span>${KO.map(k=>{const p=+row.p[k]||0,r=num(row.r[k])||0;return`<span class="n r" style="color:var(--mut)">${p&&r?f(ampOf(r/p),1):''}</span>`}).join('')}`}
+    </div><div class="note" style="margin-top:4px">${L('Total left ','Всего ')}<b>${f(P.tot[i],0)}</b>${last?' · '+L('completed, then draining','окончание, затем дрейнинг'):` · ${L('rate','рейт')} ${f(tr,0)} m³/h`}</div></div>`});
+  h+=`<div class="row"><button class="btn sm" id="oRowAdd">+ ${L('row','строка')}</button><button class="btn sm" id="oRdReset">${L('Reset to the sheet example','Сброс к примеру из таблицы')}</button><button class="btn sm pri" id="oRdXls">Excel</button><button class="btn sm pri" id="oRdPdf">PDF</button><span class="note" id="oRdMsg"></span></div>
+  <p class="note">${L('Rows are minutes before completion. Rate and pumps of a row apply until the next row; empty rate = tank already finished. Soundings are raw readings at the trim above. Amps = PUMP DATA (CLEAN PLANET sheet) at rate ÷ pumps; a curve in Setup replaces it.','Строки — минуты до окончания. Рейт и насосы строки действуют до следующей строки; пустой рейт — танк уже закончил. Замеры — сырые показания при дифференте выше. Амперы — PUMP DATA (таблица CLEAN PLANET) по рейту ÷ насосы; кривая в Setup её заменяет.')}</p>`;
+  // live check
+  const act=CT.map(k=>rdROB(k)),pos=CT.map(k=>rdPos(P,k,act[k])),mx=Math.max(...pos.filter(x=>x!=null),0),any=act.some(x=>x!=null);
+  h+=`<div class="card"><h2>${L('Live check against the plan','Проверка по факту')}</h2>
+   <div class="g2">${ofld('rd.trim',L('Trim by stern, m','Дифф. на корму, м'),R.trim)}${ofld('rd.heel',L('Heel, ° (− port)','Крен, ° (− левый)'),R.heel)}</div>
+   <table class="tbl" style="margin-top:6px"><thead><tr><th></th>${KO.map(k=>`<th>CT ${k+1}</th>`).join('')}</tr></thead><tbody>
+   <tr><td>${L('Sounding','Замер')}</td>${KO.map(k=>`<td><input class="v" data-ors="${k}" inputmode="decimal" value="${esc(R.snd[k]??'')}" style="height:38px;font-size:16px;text-align:right;width:100%"></td>`).join('')}</tr>
+   <tr><td>ROB</td>${KO.map(k=>`<td>${act[k]==null?'—':f(act[k],0)}</td>`).join('')}</tr>
+   <tr><td>${L('Plan, min left','По плану, мин')}</td>${KO.map(k=>`<td>${pos[k]==null?'—':f(pos[k],0)}</td>`).join('')}</tr></tbody></table>
+   <p class="note">${any?L('Ship is at about ','Судно примерно на ')+`<b>T−${f(mx,0)} min</b> ${L('of the plan → completion about ','плана → окончание около ')}<b>${clk(mx/60)}</b>. ${L('Total ROB ','Всего ROB ')}${f(act.reduce((a,b)=>a+(b||0),0),0)} m³.`:L('Enter soundings: each tank is placed on its plan curve, the slowest one gives the completion time.','Введите замеры: каждый танк ставится на свою кривую плана, самый медленный даёт время окончания.')}</p></div>`;
+  return h}
+function rdSheet(){const P=rdPlan(),hd=['Min','CP stop'];KO.forEach(k=>hd.push(`CT${k+1} ROB`,`CT${k+1} sounding`,`CT${k+1} pumps`,`CT${k+1} m3/h`,`CT${k+1} A`));hd.push('Total left','Rate m3/h');
+  const rows=P.rows.map((row,i)=>{const o=[num(row.m),row.l||''];KO.forEach(k=>{const p=+row.p[k]||0,r=num(row.r[k])||0;o.push(r2(P.rob[i][k],0),r2(P.snd[i][k],3),p||'',r||'',p&&r?ampOf(r/p):'')});o.push(r2(P.tot[i],0),CT.reduce((a,k)=>a+(num(row.r[k])||0),0));return o});
+  return{P,rows:[hd,...rows]}}
+function rdXls(){const{P,rows}=rdSheet(),info=[['Ramp down','CLEAN PLANET'],['Port',ops.port||''],['Heel m3',rdH()??''],['EDQ m3',rdEDQ()??''],['Open CTMS m3',num(ops.rd.ctms)??''],['Trim by stern m',num(ops.rd2.trim)??''],['Draining m3',num(ops.rd2.drain)??''],['Heel tank','CT'+(ops.rd2.heelTank+1)],['1 h notice at m3',P.tot.length?r2((num(ops.cRate)||0)+P.tot[0],0):''],['30 min notice at m3',P.tot.length?r2((num(ops.cRate)||0)/2+P.tot[0],0):'']];
+  saveBlob(xlsx([['Ramp down',rows],['Info',info]]),'RampDown_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.xlsx',$('#oRdMsg'))}
+function rdPdf(){const{P,rows}=rdSheet(),d=PDFDoc(842,595);d.text(36,36,'RAMP DOWN WITH TRIM - CLEAN PLANET'+(ops.port?' - '+ops.port:''),11,{b:1});d.text(806,36,new Date().toLocaleString('en-GB'),8,{a:'r'});
+  d.text(36,50,`Heel ${f(rdH(),0)} m3 · EDQ ${f(rdEDQ(),0)} m3 · trim ${ops.rd2.trim} m by stern · draining ${ops.rd2.drain} m3 · heel in CT${ops.rd2.heelTank+1} · 1 h notice at ${P.tot.length?f((num(ops.cRate)||0)+P.tot[0],0):'-'} · 30 min at ${P.tot.length?f((num(ops.cRate)||0)/2+P.tot[0],0):'-'}`,8);
+  const X=[36,62];let x=120;KO.forEach(()=>{X.push(x,x+42,x+66,x+96,x+122);x+=150});X.push(x+10,x+60);
+  let y=72;KO.forEach((k,n)=>d.text(X[2+n*5]+60,y,'CT '+(k+1),8,{a:'c',b:1}));y+=11;const H2=['Min','CP stop',...KO.flatMap(()=>['ROB','Snd','P','m3/h','A']),'Total','Rate'];H2.forEach((v,j)=>d.text(j===1?X[j]:X[j]+(j===0?14:24),y,v,7.2,{a:j===1?'l':'r',b:1}));d.line(36,y+3,806,y+3,.4);y+=14;
+  rows.slice(1).forEach(r=>{r.forEach((v,j)=>d.text(j===1?X[j]:X[j]+(j===0?14:24),y,String(v??'').slice(0,12),7.2,{a:j===1?'l':'r'}));d.line(36,y+3,806,y+3,.2);y+=13});
+  saveBlob(d.blob(),'RampDown_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.pdf',$('#oRdMsg'))}
+
 // ---------- rendering ----------
 const OSUB=[['setup','Setup','Настройка'],['stages','Stages','Этапы'],['sum','Summary','Сводка'],['top','Topping','Топпинг'],['rd','Ramp down','Рамп даун']];
 const ofld=(id,lab,val,o={})=>`<label class="lbl" style="display:flex;flex-direction:column;gap:3px">${lab}<input class="v" data-o="${id}" inputmode="${o.text?'text':'decimal'}" value="${esc(val??'')}" placeholder="${esc(o.ph??'')}" style="font-size:17px;height:42px${o.text?'':';text-align:right'}"></label>`;
@@ -1091,7 +1156,7 @@ function opsSetup(){const o=ops,MD=maxDraftEff();
   <div class="card"><h2>${L('Rates & pumps','Производительность и насосы')}</h2><div class="g2">${ofld('cRate',L('Cargo rate, m³/h','Груз, м³/ч'),o.cRate)}${ofld('fill',L('Final fill, %','Заполнение, %'),o.fill)}${ofld('cPumps',L('Cargo pumps in use','Грузовых насосов в работе'),o.cPumps)}${ofld('cPump',L('Cargo pump, m³/h each','Груз. насос, м³/ч'),o.cPump)}${ofld('bPumps',L('Ballast pumps in use','Балластных в работе'),o.bPumps)}${ofld('bPump',L('Ballast pump, m³/h each','Балл. насос, м³/ч'),o.bPump)}</div>
   <div class="row"><button class="btn sm" id="oRateP">${L('Cargo rate = pumps × rate','Рейт груза = насосы × рейт')} (${f((num(o.cPumps)??0)*(num(o.cPump)??0),0)})</button></div>
   <p class="note" style="margin:0">${L('Ballast capacity ','Балласт ')}${f((num(o.bPumps)??0)*(num(o.bPump)??0),0)} m³/h · ${L('CLEAN PLANET: 8 cargo pumps × 1 900 m³/h, ballast 3 × 3 000 m³/h (booklet) — check on board.','CLEAN PLANET: 8 грузовых × 1 900 м³/ч, балласт 3 × 3 000 м³/ч (буклет) — уточнить на борту.')}</p>
-  <label class="lbl" style="display:block;margin-top:8px">${L('Cargo pump curve, amps = m³/h (e.g. 40=1000, 47=1500, 52=1900)','Кривая груз. насоса, амперы = м³/ч (напр. 40=1000, 47=1500, 52=1900)')}<input class="v" data-o="curve" value="${esc(o.curve)}" placeholder="—" style="font-size:15px;height:42px"></label></div>
+  <label class="lbl" style="display:block;margin-top:8px">${L('Cargo pump curve, amps = m³/h per pump. Empty = PUMP DATA of the CLEAN PLANET ramp down sheet (39 A at 658 … 57.3 A at 2 244 m³/h)','Кривая груз. насоса, амперы = м³/ч на насос. Пусто = PUMP DATA из таблицы рамп дауна CLEAN PLANET (39 А при 658 … 57.3 А при 2 244 м³/ч)')}<input class="v" data-o="curve" value="${esc(o.curve)}" placeholder="—" style="font-size:15px;height:42px"></label></div>
   <div class="card"><div class="hd"><h2>${L('Heel correction','Поправка крена')}</h2><div class="seg"><button data-ohc="1" aria-pressed="${o.hc.on}">${L('On','Вкл')}</button><button data-ohc="0" aria-pressed="${!o.hc.on}">${L('Off','Выкл')}</button></div></div>
   <p class="note" style="margin:0 0 6px">${L('Added to the calculated heel; + = to starboard. Interpolated by displacement between ticked rows, end values outside. Untick a row (or leave it empty) and it is not used.','Прибавляется к расчётному крену; + = на правый борт. Интерполяция по водоизмещению между отмеченными строками, за пределами — крайнее значение. Снять флажок (или оставить пустой) — строка не используется.')}</p>
   <table class="tbl"><thead><tr><th>${L('Displacement, t','Водоизмещение, т')}</th><th>${L('Correction, °','Поправка, °')}</th><th>${L('Use','Учёт')}</th><th></th></tr></thead><tbody>${o.hc.rows.map((r,i)=>`<tr><td><input class="v" data-ohr="${i}|0" inputmode="decimal" value="${esc(r[0]??'')}" style="height:38px;font-size:16px;text-align:right"></td><td><input class="v" data-ohr="${i}|1" inputmode="decimal" value="${esc(r[1]??'')}" style="height:38px;font-size:16px;text-align:right"></td><td><button class="btn sm" data-ohcb="${i}" aria-pressed="${!!r[2]}" style="min-width:48px">${r[2]?'✓':'—'}</button></td><td><button class="btn sm" data-ohdel="${i}" aria-label="${L('Delete row','Удалить строку')}">✕</button></td></tr>`).join('')}</tbody></table>
@@ -1148,21 +1213,6 @@ function opsTop(){const T=ops.top,fl=num(ops.fill)??99,dr=num(ops.drain)??0,rate
   <p class="note">${f(fl,1)} % = ${f(tg.reduce((a,b)=>a+b,0),0)} m³ · ${L('last tank stops ','последний танк стоп на ')}${f(dr,0)} m³ ${L('early; line draining brings it to ','раньше; дрейнинг линии доводит до ')}${f(fl,1)} %. ${L('Tick = tank finished, valve closed.','Флажок = танк закончен, клапан закрыт.')}</p></div>`;
   const N=[[2,'2 h'],[1,'1 h'],[0.5,'30 min'],[5/60,'5 min']];
   h+=`<div class="card"><h2>${L('Notices','Уведомления')}</h2><table class="tbl"><tbody>${N.map(([t,l])=>{const at=fin-rate*t,dn=on>=at;return`<tr style="${dn?'color:var(--dim)':''}"><td>${l} ${L('notice','уведомление')}</td><td>${f(at,0)} m³</td><td>${dn?'✓':clk(Math.max(0,(at-on)/rate))}</td></tr>`}).join('')}<tr><td><b>STOP</b></td><td>${f(fin,0)} m³</td><td><b>${clk(rem/rate)}</b></td></tr></tbody></table></div>`;return h}
-function opsRd(){const R=ops.rd,ev=rdEvents(),H=rdH(),edq=rdEDQ(),q=num(R.q)||0,amp=ampOf(q),pl=R.plan;
-  const tot=CT.reduce((a,k)=>a+(rdROB(k)??0),0),fin=ev.length?ev.at(-1).t:0;
-  let h=`<div class="card"><div class="hd"><h2>EDQ ⇄ ${L('heel','хил')}</h2><div class="seg"><button data-ogiv="heel" aria-pressed="${R.given==='heel'}">${L('Heel given','Задан хил')}</button><button data-ogiv="edq" aria-pressed="${R.given==='edq'}">${L('EDQ given','Задан EDQ')}</button></div></div>
-   <div class="g3">${ofld('rd.ctms',L('Open CTMS, m³','Open CTMS, м³'),R.ctms)}${R.given==='heel'?ofld('rd.heelV',L('Heel remaining','Хил'),R.heelV):ofld('rd.edq','EDQ, m³',R.edq)}<div class="lbl">${R.given==='heel'?'EDQ, m³':L('Heel, m³','Хил, м³')}<div class="mid okc" style="height:42px;display:flex;align-items:center;justify-content:flex-end">${f(R.given==='heel'?edq:H,0)}</div></div></div>
-   <p class="note" style="margin:6px 0 0">${L('Open CTMS − heel = EDQ. Change one, the other and the ramp down follow.','Open CTMS − хил = EDQ. Меняешь одно — пересчитывается другое и рамп даун.')}</p></div>
-  <div class="g3">${ofld('rd.trim',L('Trim, m (− stern)','Дифф., м (− корма)'),R.trim)}${ofld('rd.heel',L('Heel, ° (− port)','Крен, ° (− левый)'),R.heel)}${ofld('rd.q',L('Rate / pump, m³/h','Рейт насоса, м³/ч'),R.q)}</div>
-  <div class="card" style="margin-top:8px"><table class="tbl"><thead><tr><th>${L('Tank','Танк')}</th><th>${L('Sound, m','Замер, м')}</th><th>ROB</th><th>${L('Pumps','Нас.')}</th><th>${L('Target','Цель')}</th><th>${L('Heel','Хил')}</th></tr></thead><tbody>
-  ${CT.map(k=>{const rob=rdROB(k),tg=rdTargets()[k];return`<tr><td>CT ${k+1}</td><td><input class="v" data-ors="${k}" inputmode="decimal" value="${esc(R.snd[k]??'')}" style="height:40px;font-size:17px;text-align:right;width:78px"></td><td>${rob==null?'—':f(rob,0)}</td><td><button class="btn sm" data-orp="${k}" style="min-width:40px;color:var(--liq);border-color:var(--liq)">${R.pumps[k]}</button></td><td><input class="v" data-ort="${k}" inputmode="decimal" value="${esc(R.tgt[k]??'')}" placeholder="${f(tg,0)}" style="height:40px;font-size:16px;text-align:right;width:72px"></td><td><button class="btn sm" data-orh="${k}" aria-pressed="${R.heelTank===k}" style="min-width:40px;${R.heelTank===k?'color:var(--warn);border-color:var(--warn)':''}">${R.heelTank===k?'●':'○'}</button></td></tr>`}).join('')}</tbody>
-  <tfoot><tr><td>${L('Total','Итого')}</td><td></td><td>${f(tot,0)}</td><td>${R.pumps.reduce((a,b)=>a+(+b||0),0)}</td><td>${f(rdTargets().reduce((a,b)=>a+b,0),0)}</td><td></td></tr></tfoot></table>
-  <p class="note">${L('ROB from soundings at the entered trim and heel (gauging tables with trim and list corrections). Empty target = heel tank keeps the whole heel, others 0. Amps: ','ROB по замерам при введённых дифференте и крене (калибровочные таблицы с поправками на дифферент и крен). Пустая цель — весь хил в отмеченном танке, остальные 0. Амперы: ')}${amp!=null?'<b>'+f(amp,1)+' A</b> '+L('at ','при ')+f(q,0)+' m³/h':L('enter the pump curve in Setup','введите кривую насоса в «Настройке»')}.</p></div>
-  <div class="g2">${ofld('rd.solo',L('Last pump alone, min','Последний насос один, мин'),R.solo)}<div class="lbl">${L('Finish','Окончание')}<div class="mid">${ev.length?clk(fin):'—'}${pl&&ev.length?` <span class="${(Date.now()+fin*3600e3-pl.fin)/60e3>1?'wn':'okc'}" style="font-size:14px">${sgn((Date.now()+fin*3600e3-pl.fin)/60e3,0)} min ${L('vs plan','к плану')}</span>`:''}</div></div></div>
-  <div class="card" style="margin-top:8px"><h2>${L('Pump stops','Остановка насосов')}</h2><table class="tbl"><thead><tr><th></th><th>${L('ROB left','Остаток')}</th><th>${L('Plan','План')}</th><th>${L('Live','Факт')}</th></tr></thead><tbody>
-  ${ev.map((e,j)=>{const P=pl&&pl.ev.find(x=>x.k===e.k&&x.what===e.what);return`<tr><td>CT ${e.k+1} · ${e.what}</td><td>${f(e.tot,0)}</td><td>${P?new Date(P.at).toTimeString().slice(0,5):'—'}</td><td><b>${clk(e.t)}</b></td></tr>`}).join('')||`<tr><td colspan="4" class="note">${L('Enter soundings and pumps.','Введите замеры и насосы.')}</td></tr>`}</tbody></table>
-  <p class="note">${L('Plan = schedule saved from the heel target backwards (like the Excel). Live = forward from the latest soundings. Save the plan before starting, then enter new soundings.','План — расписание, сохранённое от хила назад (как в Excel). Факт — вперёд от последних замеров. Сохраните план перед началом, потом вводите новые замеры.')}</p>
-  <div class="row"><button class="btn pri" id="oPlanSave">${L('Save as plan','Сохранить как план')}</button>${pl?`<button class="btn sm" id="oPlanClr">${L('Clear plan','Сбросить план')}</button>`:''}</div></div>`;return h}
 // ---------- exports ----------
 function crc32(u){let c,t=crc32.t;if(!t){t=crc32.t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
 function zipStore(files){const te=new TextEncoder(),parts=[],cd=[];let off=0;const u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];
@@ -1196,7 +1246,7 @@ function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify
 function opsSet(path,v){const p=path.split('.');let o=ops;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p.at(-1)]=v}
 function opsRe(recalc){if(recalc)opsCalcAll();opsSave();renderOps()}
 $('#p-ops').addEventListener('change',e=>{const el=e.target,v=el.value.trim(),d=el.dataset;if(!ops.stages)return;const S=ops.stages,p=S[ops.si];
-  if(d.o){const tx=d.o==='port'||d.o==='curve';opsSet(d.o,tx?v:(num(v)));opsRe(['rho','fill','maxD','minD','depth','ukc','cRate','bPumps','bPump','dens'].includes(d.o)||d.o.startsWith('rd.'));return}
+  if(d.o){const tx=d.o==='port'||d.o==='curve';opsSet(d.o,tx?v:(num(v)));opsRe(['rho','fill','maxD','minD','depth','ukc','cRate','bPumps','bPump','dens'].includes(d.o)||d.o.startsWith('rd'));return}
   if(d.ohr){const[i,j]=d.ohr.split('|').map(Number);ops.hc.rows[i][j]=num(v);opsRe(true);return}
   if(d.osn){p.n=v||p.n;opsRe();return}
   if(d.os){p[d.os]=num(v);opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
@@ -1205,7 +1255,7 @@ $('#p-ops').addEventListener('change',e=>{const el=e.target,v=el.value.trim(),d=
   if(el.id==='oTT'){p.tt=num(v);opsSave();return}
   if(d.otv!=null){ops.top.v[+d.otv]=num(v);opsRe();return}
   if(d.ors!=null){ops.rd.snd[+d.ors]=num(v);opsRe();return}
-  if(d.ort!=null){ops.rd.tgt[+d.ort]=num(v);opsRe(true);return}});
+  const R2=ops.rd2;if(d.orf!=null){R2.fin[+d.orf]=num(v);opsRe(true);return}if(d.orm!=null){R2.rows[+d.orm].m=num(v)??0;opsRe(true);return}if(d.orl!=null){R2.rows[+d.orl].l=v;opsRe();return}if(d.orr!=null){const[i,k]=d.orr.split('|').map(Number);R2.rows[i].r[k]=num(v)??0;if(R2.rows[i].r[k]&&!(+R2.rows[i].p[k]))R2.rows[i].p[k]=1;opsRe(true);return}});
 $('#p-ops').addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'||el.tagName!=='INPUT')return;e.preventDefault();const all=$$('#p-ops input:not([readonly])'),i=all.indexOf(el);
   const key=x=>x&&Object.entries(x.dataset).map(([a,b])=>`[data-${a.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${b}"]`).join('')||(x&&x.id?'#'+x.id:'');const nk=key(all[i+1]);
   el.dispatchEvent(new Event('change',{bubbles:true}));setTimeout(()=>{const n=nk&&$('#p-ops '+nk);if(n){n.focus();n.select&&n.select()}else document.activeElement&&document.activeElement.blur()},0)});
@@ -1234,10 +1284,13 @@ $('#p-ops').addEventListener('click',e=>{const t=e.target.closest('button,tr[dat
   if(t.id==='oAll'){const all=ops.top.done.every(Boolean);ops.top.done=CT.map(()=>all?0:1);opsRe();return}
   if(d.olast!=null){ops.top.last=+d.olast;opsRe();return}
   if(d.ogiv){ops.rd.given=d.ogiv;opsRe(true);return}
-  if(d.orp!=null){const k=+d.orp;ops.rd.pumps[k]=((+ops.rd.pumps[k]||0)+2)%3;opsRe();return}
-  if(d.orh!=null){ops.rd.heelTank=+d.orh;opsRe(true);return}
-  if(t.id==='oPlanSave'){const ev=rdEvents();ops.rd.plan={t:Date.now(),fin:Date.now()+(ev.length?ev.at(-1).t:0)*3600e3,ev:ev.map(x=>({k:x.k,what:x.what,at:Date.now()+x.t*3600e3}))};opsRe();toast(L('Plan saved','План сохранён'));return}
-  if(t.id==='oPlanClr'){ops.rd.plan=null;opsRe();return}});
+  const R2=ops.rd2;
+  if(d.orp!=null){const[i,k]=d.orp.split('|').map(Number);R2.rows[i].p[k]=((+R2.rows[i].p[k]||0)+1)%3;opsRe();return}
+  if(d.orh!=null){R2.heelTank=+d.orh;opsRe(true);return}
+  if(d.ordel!=null){R2.rows.splice(+d.ordel,1);opsRe(true);return}
+  if(t.id==='oRowAdd'){const P=rdPlan(),top=P.rows[0];R2.rows.push({m:top?(num(top.m)??0)+5:0,l:'',r:top?top.r.slice():[0,0,0,0],p:top?top.p.slice():[0,0,0,0]});opsRe(true);return}
+  if(t.id==='oRdReset'){ops.rd2=RD0();opsRe(true);return}
+  if(t.id==='oRdXls'){rdXls();return}if(t.id==='oRdPdf'){rdPdf();return}});
 
 // ---------- boot ----------
 function boot(){applyTheme();document.documentElement.lang=opts.lang;
