@@ -63,12 +63,12 @@ public class DigestReceiver extends BroadcastReceiver {
         if (title == null || title.isEmpty()) {
             if (!test) return; // nothing important today
             title = "PMS Pocket";
-            text = "Нет данных на сегодня: обновите выгрузку VMA.";
+            text = "Nothing for today: update the VMA export.";
         }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        NotificationChannel ch = new NotificationChannel(CH, "Утренняя сводка PMS", NotificationManager.IMPORTANCE_DEFAULT);
-        ch.setDescription("Одно уведомление утром: просрочки, ★ и работы на сегодня");
+        NotificationChannel ch = new NotificationChannel(CH, "Morning PMS summary", NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("One notification in the morning: overdue, ★, enclosed space entries and today's jobs");
         nm.createNotificationChannel(ch);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent po = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

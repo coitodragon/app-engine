@@ -8,40 +8,40 @@
   "expectedCert": "8fb866d84dbe2f8a8820a21b58cadcbf53091ea8f2118c6c99bb717ad9cf5996",
   "versionPrefix": "0.1.",
   "barColor": "#0F1B2D",
-  "lang": "ru",
+  "lang": "en",
   "author": "coitodragon",
-  "tagline": "PMS судна в кармане: сроки, ★ важные работы, просрочки, поиск и утренняя сводка. Без интернета.",
+  "tagline": "Ship PMS in your pocket: due dates, ★ key jobs, overdue list, enclosed space entries, search and a morning summary. Offline.",
   "appAttrs": {
     "allowBackup": "false"
   },
   "data": [
-    "Работы PMS и звёздочки берутся только из файлов, которые вы сами выбираете (pms_jobs.tsv и planner.json из VMA Lover).",
-    "Все данные хранятся в памяти приложения на этом телефоне и никуда не отправляются. Кнопка «Стереть всё» удаляет их.",
-    "Копия ваших отметок сохраняется в Download/PMS Pocket, только когда вы нажмёте «Сохранить копию»."
+    "PMS jobs and stars come only from files you pick yourself (pms_jobs.tsv and planner.json from VMA Lover).",
+    "All data stays in the app's storage on this phone and is never sent anywhere. “Erase everything” deletes it.",
+    "A backup of your marks is saved to Download/PMS Pocket only when you tap “Save backup”."
   ],
   "permissions": [
     {
-      "name": "Выбор файлов",
-      "why": "открыть выгрузку VMA и копию, которые вы выбираете; отдельного разрешения нет"
+      "name": "File picker",
+      "why": "open the VMA export and backups that you choose; no separate permission"
     },
     {
       "perm": "android.permission.POST_NOTIFICATIONS",
-      "name": "Уведомления",
-      "why": "одна утренняя сводка: просрочки, ★ и работы на сегодня"
+      "name": "Notifications",
+      "why": "one morning summary: overdue, ★, enclosed space entries and today's jobs"
     },
     {
       "perm": "android.permission.RECEIVE_BOOT_COMPLETED",
-      "name": "Запуск после перезагрузки",
-      "why": "снова поставить утреннюю сводку после перезагрузки телефона"
+      "name": "Run after restart",
+      "why": "set the morning summary again after the phone restarts"
     },
     {
-      "name": "Интернет",
-      "why": "проверить и скачать обновление с GitHub",
+      "name": "Internet",
+      "why": "check for and download updates from GitHub",
       "github": true
     },
     {
-      "name": "Установка приложений",
-      "why": "поставить скачанное обновление через установщик Android, только после вашего подтверждения",
+      "name": "Install apps",
+      "why": "install a downloaded update through the Android installer, only after you confirm",
       "github": true
     }
   ],
