@@ -98,7 +98,7 @@ body.typing .trow.cur{background:color-mix(in srgb,var(--liq) 14%,transparent);b
 .cond:first-child{border-top:0}
 .cond .s{font-size:13px;color:var(--mut)}
 .radr{display:grid;grid-template-columns:34px minmax(0,1fr) 120px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card2);border-top:1px solid var(--line);padding:4px 4px calc(6px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card2);border-top:1px solid var(--line);padding:4px 4px calc(6px + env(safe-area-inset-bottom))}
 .nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;background:none;color:var(--mut);font-size:12px;font-weight:600;cursor:pointer}
 .nav button[aria-current=page]{color:var(--liq)}
 .dlg{position:fixed;inset:0;z-index:20;background:rgba(3,10,14,.6);display:flex;align-items:flex-end;justify-content:center}
@@ -126,6 +126,7 @@ svg text{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
 <section class="panel" id="p-rad"></section>
 <section class="panel" id="p-rep"></section>
 <section class="panel" id="p-plan"></section>
+<section class="panel" id="p-ops"></section>
 <section class="panel" id="p-log"></section>
 <section class="panel" id="p-set"></section>
 </main>
@@ -562,7 +563,7 @@ function renderOv(){
   h+=`<div class="card"><div class="hd"><h2>${L('Draft & heel','Осадки и крен')}</h2><span class="note">${L('at perpendiculars','на перпендикулярах')}</span></div>${profileSVG()}
   <div class="g3"><div><div class="lbl">${L('Aft','Корма')}</div><div class="big">${f(r.aft,3)}</div></div><div style="text-align:center"><div class="lbl">${L('Mean','Средняя')}</div><div class="big">${f(r.mean,3)}</div></div><div style="text-align:right"><div class="lbl">${L('Fore','Нос')}</div><div class="big">${f(r.fwd,3)}</div></div></div>
   <div class="g4" style="margin-top:8px"><div class="lbl">${L('Trim','Дифф.')}<div class="mid">${sgn(r.trim,3)}</div></div><div class="lbl ${Math.abs(r.heel)>=0.5?'wn':''}">${L('Heel','Крен')}<div class="mid ${Math.abs(r.heel)>=0.5?'wn':''}">${isFinite(r.heel)?f(Math.abs(r.heel),2)+'° '+heelTxt(r.heel):'—'}</div></div><div class="lbl">${L('Draft eq.','Eq')}<div class="mid">${f(r.eq,3)}</div></div><div class="lbl">${L('Propeller','Винт')}<div class="mid">${f(propImm(r),1)} %</div></div></div>
-  <p class="note" style="margin:6px 0 0">${trimTxt(r.trim)} · ρ ${f(r.rho,4)}</p></div>`;
+  <p class="note" style="margin:6px 0 0">${trimTxt(r.trim)} · ρ ${f(r.rho,4)}${ops.hc.on&&Math.abs(hcAt(r.disp))>=0.005&&isFinite(r.heel)?` · ${L('heel with correction','крен с поправкой')} ${sgn(hcAt(r.disp),2)}° = <b>${f(Math.abs(heelC(r)),2)}° ${heelTxt(heelC(r))}</b>`:''}</p></div>`;
   h+=`<div class="card"><div class="hd"><h2>${L('Intact stability','Остойчивость')}</h2><span class="${s.ok&&(!w||w.ok)?'okc':'bad'}" style="font-size:13px">${s.ok?'✓':'✗'} IS Code ${s.crit.filter(c=>c.ok).length}/6${w?' · '+L('weather','погода')+' '+(w.ok?'✓':'✗'):''}</span></div>
   <div class="row" style="margin:2px 0;align-items:baseline"><span class="lbl">GoM</span><span class="big ${r.gom>=0.15?'okc':'bad'}" style="font-size:34px">${f(r.gom,3)}</span><span class="lbl">m ≥ 0.15</span></div>
   <div class="kv"><div><span>KMT</span><span>${f(r.kmt,3)}</span></div><div><span>KG</span><span>${f(r.kg,3)}</span></div><div><span>GM</span><span>${f(r.gm,3)}</span></div><div><span>GGo</span><span>${f(r.ggo,3)}</span></div><div><span>LCG</span><span>${f(r.lcg,3)}</span></div><div><span>TCG</span><span>${f(r.tcg,3)}</span></div></div>
@@ -942,15 +943,15 @@ function openDlg(h){$('#dlgBody').innerHTML=h;$('#dlg').hidden=false}
 function closeDlg(){$('#dlg').hidden=true}
 
 // ---------- navigation / wiring ----------
-const TABS=[['ov','<path d="M2 16h20l-2 4H5z"/><path d="M6 16V9h12v7"/>','Overview','Обзор'],['tk','<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 13h16"/>','Tanks','Танки'],['rad','<circle cx="12" cy="12" r="8"/><path d="M12 12l5-5M12 4v2"/>','Radar','Радар'],['rep','<path d="M8 4h8l4 4v12H4V4h4"/><path d="M8 12h8M8 16h5"/>','Report','Отчёт'],['plan','<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/>','Plan','План']];
+const TABS=[['ov','<path d="M2 16h20l-2 4H5z"/><path d="M6 16V9h12v7"/>','Overview','Обзор'],['tk','<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 13h16"/>','Tanks','Танки'],['rad','<circle cx="12" cy="12" r="8"/><path d="M12 12l5-5M12 4v2"/>','Radar','Радар'],['rep','<path d="M8 4h8l4 4v12H4V4h4"/><path d="M8 12h8M8 16h5"/>','Report','Отчёт'],['plan','<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/>','Plan','План'],['ops','<path d="M3 17h18l-2 3H5z"/><path d="M6 17V8h4v9M12 17V5h4v12"/>','Cargo ops','Груз. опер.']];
 function buildNav(){$('#nav').innerHTML=TABS.map(([k,ic,en,ru])=>`<button data-t="${k}"${k===tab?' aria-current="page"':''}><svg viewBox="0 0 24 24">${ic}</svg>${L(en,ru)}</button>`).join('');$$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));$('#undo').setAttribute('aria-label',L('Undo','Отменить'));$('#menuBtn').setAttribute('aria-label',L('Menu','Меню'))}
 function openMenu(){openDlg(`<div class="grab"></div><h2>${L('Menu','Меню')}</h2><div class="menu">${[['log',L('Change log','Журнал изменений')],['set',L('Settings, language, backup','Настройки, язык, копия')],['about',L('About','О приложении')]].map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('')}</div>`);
   $$('.menu [data-m]').forEach(b=>b.onclick=()=>{closeDlg();const m=b.dataset.m;if(m==='about'){if(window.Engine&&Engine.about)Engine.about();else toast('LNG Loadicator');return}go(m)})}
-const MAIN=['ov','tk','rad','rep','plan'];
+const MAIN=['ov','tk','rad','rep','plan','ops'];
 function go(t){if(t!==tab&&MAIN.includes(tab))prevTab=tab;tab=t;
   $$('#nav button').forEach(b=>{if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $$('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
-  ({ov:renderOv,tk:renderTanks,rad:renderRadar,rep:renderRep,plan:renderPlan,log:renderLog,set:renderSet})[t]?.();
+  ({ov:renderOv,tk:renderTanks,rad:renderRadar,rep:renderRep,plan:renderPlan,ops:renderOps,log:renderLog,set:renderSet})[t]?.();
   LS.set('tab3',MAIN.includes(t)?t:'ov');window.scrollTo(0,0)}
 function subtitle(){$('#ttl').firstChild.nodeValue=ship.id==='cp_sm'?'CLEAN PLANET':ship.short.replace(/\s*\(.*\)/,'');$('#sub').textContent=[st.voy||st.name||L('Current condition','Текущая кондиция'),CUR?'ρ '+f(CUR.r.rho,3):''].filter(Boolean).join(' · ')}
 function recalc(){compute();subtitle();if(tab==='ov')renderOv();if(tab==='tk')updTankTotals();if(tab==='rad')updRadar();if(tab==='rep')renderRep();if(tab==='plan')renderPlan();if(tab==='log')renderLog();save()}
@@ -994,6 +995,249 @@ window.onFileSaved=(ok,name)=>{if(!ok){toast(L('Could not save the file','Не �
 window.toast=toast;
 window.handleBack=()=>{if(!$('#dlg').hidden){closeDlg();return true}if(!MAIN.includes(tab)){go(prevTab);return true}if(tab!=='ov'){go('ov');return true}return false};
 $('#undo').onclick=undo;$('#menuBtn').onclick=openMenu;
+
+// ---------- v3.7 Cargo ops: setup, stages (stagger, ship plan), summary + ballast check, topping off, ramp down ----------
+const WB=[4,5,6,7,8,9,10,11,12,13,14],WBN={4:'1C',5:'2C',6:'No.1 P',7:'No.1 S',8:'No.2 P',9:'No.2 S',10:'No.3 P',11:'No.3 S',12:'No.4 P',13:'No.4 S',14:'APT'};
+const OPS0=()=>({sub:'setup',mode:'load',port:'',depth:null,ukc:null,maxD:null,minD:null,rho:1.025,dens:0.45,
+  cRate:12000,cPumps:8,cPump:1900,bPumps:2,bPump:3000,fill:99,drain:80,curve:'',
+  hc:{on:true,rows:[[88000,0.3,1],[112000,1.1,1]]},stages:null,si:0,
+  top:{v:[null,null,null,null],done:[0,0,0,0],last:3,rate:null},
+  rd:{trim:null,heel:null,snd:[null,null,null,null],pumps:[2,2,2,2],q:1900,tgt:[null,null,null,null],heelTank:3,solo:10,given:'heel',ctms:null,heelV:null,edq:null,plan:null}});
+let ops=(()=>{const o=Object.assign(OPS0(),LS.get('ops3',{}));const d=OPS0();o.hc=Object.assign(d.hc,o.hc);o.top=Object.assign(d.top,o.top);o.rd=Object.assign(d.rd,o.rd);return o})();
+const opsSave=()=>LS.set('ops3',ops);
+const CT=[0,1,2,3],ctCap=k=>E.S.tanks[k].cap,ctCapAll=()=>CT.reduce((a,k)=>a+ctCap(k),0);
+// heel correction (deg, + = to starboard) interpolated by displacement over ticked rows, end values outside
+function hcAt(D){if(!ops.hc.on)return 0;const R=ops.hc.rows.filter(r=>r[2]&&num(r[0])!=null&&num(r[1])!=null).map(r=>[+r[0],+r[1]]).sort((a,b)=>a[0]-b[0]);
+  if(!R.length)return 0;if(D<=R[0][0])return R[0][1];if(D>=R.at(-1)[0])return R.at(-1)[1];
+  for(let i=0;i<R.length-1;i++)if(D<=R[i+1][0])return R[i][1]+(R[i+1][1]-R[i][1])*(D-R[i][0])/(R[i+1][0]-R[i][0]);return 0}
+const heelC=r=>isFinite(r.heel)?r.heel+hcAt(r.disp):NaN;
+// true (corrected) level <-> volume, main table of the cargo tank (independent of trim)
+const ctMain=k=>{const t=ship.cargo[k];const x=t.main_F;return x&&x!=='N'&&x.h?x:t.main_N};
+const lvlToV=(k,h)=>{const m=ctMain(k);if(h<=0)return 0;return Math.min(ENG.lin(m.h,m.v,h*1000).y/1000,m.v.at(-1)/1000)};
+const vToLvl=(k,V)=>{const m=ctMain(k);if(V<=0)return 0;let lo=0,hi=m.h.at(-1)/1000;for(let i=0;i<50;i++){const x=(lo+hi)/2;if(lvlToV(k,x)<V)lo=x;else hi=x}return(lo+hi)/2};
+function opsCargo(sg,i){const S=ops.stages,p=S[i];const tot=(num(p.pct)??0)/100*ctCapAll();
+  if(p.cm==='same'&&i>0)return S[i-1].cv.slice();
+  if(p.cm==='equal')return CT.map(k=>(num(p.pct)??0)/100*ctCap(k));
+  if(p.cm==='heel')return rdTargets();
+  if(p.cm==='stagger'){const ord=(p.order||[0,1,2,3]),step=num(p.step)??0.3,off=[];ord.forEach((k,j)=>off[k]=(ord.length-1-j)*step);
+    const V=b=>CT.reduce((a,k)=>a+lvlToV(k,b+off[k]),0);let lo=-3,hi=28;for(let j=0;j<60;j++){const m=(lo+hi)/2;if(V(m)<tot)lo=m;else hi=m}const b=(lo+hi)/2;return CT.map(k=>lvlToV(k,b+off[k]))}
+  return p.cv.slice()}
+function opsInit(){const cur=k=>+(volOf(k)||0);const cv=CT.map(cur),wb={};WB.forEach(k=>wb[k]=cur(k));const capA=ctCapAll(),pc=cv.reduce((a,b)=>a+b,0)/capA*100;
+  const S=[{n:L('Arrival','Прибытие'),cm:'manual',pct:+pc.toFixed(1),cv,wb:{...wb},order:[0,1,2,3],step:0.3}];
+  const add=(n,cm,pct)=>S.push({n,cm,pct,cv:cv.slice(),wb:{...wb},order:[0,1,2,3],step:0.3});
+  if(ops.mode==='load'){add('25 %','stagger',25);add('50 %','stagger',50);add('75 %','stagger',75);add(L('Completion','Окончание'),'equal',ops.fill);add(L('Departure','Отход'),'same',ops.fill)}
+  else{add('75 %','stagger',75);add('50 %','stagger',50);add('25 %','stagger',25);add(L('Completion (heel)','Окончание (хил)'),'heel',0);add(L('Departure','Отход'),'same',0)}
+  ops.stages=S;ops.si=0;opsCalcAll();opsSave()}
+function stageInput(p){const inp=stabInput();CT.forEach(k=>inp.vol[k]=p.cv[k]||0);WB.forEach(k=>inp.vol[k]=num(p.wb[k])??0);inp.rho=num(ops.rho)??1.025;return inp}
+function stageCond(p){try{const r=E.condition(stageInput(p)),s=E.stability(r),g=E.strength(r);let D=null;try{D=damageCheck(r)}catch(e){}return{r,s,g,D}}catch(e){console.error(e);return null}}
+function opsCalc(i){const p=ops.stages[i];p.cv=opsCargo(null,i);if(p.cm!=='manual'&&p.cm!=='same'&&p.cm!=='heel')p.pct=num(p.pct);p.res=stageCond(p);return p.res}
+function opsCalcAll(){ops.stages.forEach((p,i)=>opsCalc(i))}
+const maxDraftEff=()=>{const a=num(ops.maxD),d=num(ops.depth),u=num(ops.ukc)??0;const b=d!=null?d-u:null;return a!=null&&b!=null?Math.min(a,b):a??b};
+function stageChecks(p){const R=p.res;if(!R)return{ok:false,list:[L('not calculated','не посчитано')]};const r=R.r,md='port',SF=R.g[md].sf.per,BM=R.g[md].bm.per,out=[];
+  const mx=Math.max(r.fwd,r.aft),mn=Math.min(r.fwd,r.aft),MD=maxDraftEff(),mD=num(ops.minD);
+  if(MD!=null&&mx>MD+1e-4)out.push(L('max draft ','макс. осадка ')+f(mx,2)+' > '+f(MD,2));
+  if(mD!=null&&mn<mD-1e-4)out.push(L('min draft ','мин. осадка ')+f(mn,2)+' < '+f(mD,2));
+  if(r.gom<0.15||!R.s.ok)out.push('IS / GoM');if(SF.v>100||BM.v>100)out.push(`SF ${f(SF.v,0)} / BM ${f(BM.v,0)} %`);
+  if(R.D&&R.D.req!=null&&!R.D.ok)out.push(L('damage','аварийная'));if(Math.abs(heelC(r))>=0.5)out.push(L('heel ','крен ')+f(Math.abs(heelC(r)),1)+'°');
+  return{ok:!out.length,list:out,SF,BM}}
+const cTot=p=>CT.reduce((a,k)=>a+(p.cv[k]||0),0),bTot=p=>WB.reduce((a,k)=>a+(num(p.wb[k])??0),0);
+function stepInfo(i){const S=ops.stages;if(i<1)return null;const a=S[i-1],b=S[i];const dC=Math.abs(cTot(b)-cTot(a)),dB=WB.reduce((s,k)=>s+Math.abs((num(b.wb[k])??0)-(num(a.wb[k])??0)),0);
+  const rate=num(ops.cRate)||1,h=dC/rate,av=(num(ops.bPumps)??0)*(num(ops.bPump)??0),need=h>0?dB/h:null,bh=av>0?dB/av:null;return{dC,dB,h,need,av,bh,ok:h>0?need<=av+1e-6:true}}
+const hm=h=>{if(h==null||!isFinite(h))return'—';const m=Math.round(h*60);return`${Math.floor(m/60)} h ${String(m%60).padStart(2,'0')}`};
+// ballast helpers: trim lever (aft <-> fwd) and heel transfer (P <-> S)
+function setWB(p,k,v){p.wb[k]=Math.max(0,Math.min(ctCapW(k),v))}
+const ctCapW=k=>E.S.tanks[k].cap*LIMIT/100;
+function leverApply(base,x){const wb={...base};const FW=[[4],[5],[6,7]],AF=[[14],[12,13]];
+  const take=(grp,a)=>{for(const g of grp){if(a<=0)break;const have=g.reduce((s,k)=>s+wb[k],0),t=Math.min(have,a);g.forEach(k=>wb[k]-=have?t*wb[k]/have:0);a-=t}return a};
+  const put=(grp,a)=>{for(const g of grp){if(a<=0)break;const room=g.reduce((s,k)=>s+ctCapW(k)-wb[k],0),t=Math.min(room,a);g.forEach(k=>wb[k]+=room?t*(ctCapW(k)-wb[k])/room:0);a-=t}return a};
+  if(x>0)put(FW,take(AF,x));else if(x<0)put(AF,take(FW,-x));return wb}
+function opsFixTrim(i,tt){const p=ops.stages[i];const base={};WB.forEach(k=>base[k]=num(p.wb[k])??0);const tr=x=>{p.wb=leverApply(base,x);const R=stageCond(p);return R?R.r.trim:0};
+  let lo=-40000,hi=40000,tlo=tr(lo),thi=tr(hi);if((tlo-tt)*(thi-tt)>0){p.wb=leverApply(base,Math.abs(tlo-tt)<Math.abs(thi-tt)?lo:hi);opsCalc(i);return false}
+  for(let j=0;j<40;j++){const m=(lo+hi)/2,t=tr(m);if((t-tt)*(tlo-tt)>0){lo=m;tlo=t}else hi=m}p.wb=leverApply(base,(lo+hi)/2);WB.forEach(k=>p.wb[k]=Math.round(p.wb[k]));opsCalc(i);return true}
+function opsFixHeel(i){const p=ops.stages[i];const base={};WB.forEach(k=>base[k]=num(p.wb[k])??0);
+  for(const[P,S]of[[10,11],[8,9],[12,13],[6,7]]){const ap=y=>{const wb={...base};wb[P]=base[P]-y;wb[S]=base[S]+y;return wb};const lo0=-Math.min(base[S],ctCapW(P)-base[P]),hi0=Math.min(base[P],ctCapW(S)-base[S]);
+    const hh=y=>{p.wb=ap(y);const R=stageCond(p);return R?heelC(R.r):0};let lo=lo0,hi=hi0,hl=hh(lo),hu=hh(hi);if(hl*hu>0)continue;
+    for(let j=0;j<40;j++){const m=(lo+hi)/2,h=hh(m);if(h*hl>0){lo=m;hl=h}else hi=m}p.wb=ap((lo+hi)/2);WB.forEach(k=>p.wb[k]=Math.round(p.wb[k]));opsCalc(i);return true}
+  p.wb=base;opsCalc(i);return false}
+function opsBallastProp(){const S=ops.stages,a=S[0],z=S.at(-1),ca=cTot(a),cz=cTot(z);if(Math.abs(cz-ca)<1)return;
+  for(let i=1;i<S.length-1;i++){const t=(cTot(S[i])-ca)/(cz-ca);WB.forEach(k=>S[i].wb[k]=Math.round((num(a.wb[k])??0)+((num(z.wb[k])??0)-(num(a.wb[k])??0))*Math.max(0,Math.min(1,t))))}opsCalcAll()}
+// ramp down
+function rdH(){const R=ops.rd,c=num(R.ctms),h=num(R.heelV),e=num(R.edq);if(R.given==='edq')return c!=null&&e!=null?c-e:h;return h}
+function rdEDQ(){const R=ops.rd,c=num(R.ctms),h=rdH();return c!=null&&h!=null?c-h:num(R.edq)}
+function rdTargets(){const R=ops.rd,H=rdH()??0;const t=CT.map(k=>num(R.tgt[k]));const oth=CT.filter(k=>k!==R.heelTank).reduce((a,k)=>a+(t[k]??0),0);return CT.map(k=>k===R.heelTank?(t[k]??Math.max(0,H-oth)):(t[k]??0))}
+function rdROB(k){const R=ops.rd,s=num(R.snd[k]);if(s==null)return null;return sndToVol(k,s,num(R.trim)??0,num(R.heel)??0)}
+function ampOf(q){const P=String(ops.curve||'').split(/[,;\n]+/).map(x=>x.split(/[=:]/).map(num)).filter(a=>a.length===2&&a[0]!=null&&a[1]!=null).sort((a,b)=>a[1]-b[1]);
+  if(P.length<2)return null;return ENG.lin(P.map(a=>a[1]),P.map(a=>a[0]),q).y}
+function rdEvents(){const R=ops.rd,q=num(R.q)||1,solo=(num(R.solo)??10)/60,tg=rdTargets(),ev=[];
+  CT.forEach(k=>{const rob=rdROB(k),n=+R.pumps[k]||0;if(rob==null||!n)return;const T=tg[k];if(rob<=T)return;
+    if(n>=2){const th=T+solo*q;const t1=rob>th?(rob-th)/(2*q):0,t2=rob>th?t1+solo:(rob-T)/q;if(t1>0)ev.push({k,t:t1,left:th,what:L('stop 1 of 2','стоп 1 из 2')});ev.push({k,t:t2,left:T,what:L('stop last pump','стоп последнего')})}
+    else ev.push({k,t:(rob-T)/q,left:T,what:L('stop pump','стоп насоса')})});
+  ev.sort((a,b)=>a.t-b.t);let tot=CT.reduce((a,k)=>a+(rdROB(k)??0),0);
+  // total ROB at each event: integrate pump rates between events
+  let tp=0,run=CT.map(k=>rdROB(k)==null?0:(+R.pumps[k]||0));ev.forEach(e=>{tot-=run.reduce((a,b)=>a+b,0)*q*(e.t-tp);tp=e.t;run[e.k]=Math.max(0,run[e.k]-(e.what===L('stop 1 of 2','стоп 1 из 2')?1:99));e.tot=tot});return ev}
+const clk=h=>{const d=new Date(Date.now()+h*3600e3);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+// ---------- rendering ----------
+const OSUB=[['setup','Setup','Настройка'],['stages','Stages','Этапы'],['sum','Summary','Сводка'],['top','Topping','Топпинг'],['rd','Ramp down','Рамп даун']];
+const ofld=(id,lab,val,o={})=>`<label class="lbl" style="display:flex;flex-direction:column;gap:3px">${lab}<input class="v" data-o="${id}" inputmode="${o.text?'text':'decimal'}" value="${esc(val??'')}" placeholder="${esc(o.ph??'')}" style="font-size:17px;height:42px${o.text?'':';text-align:right'}"></label>`;
+function renderOps(){const el=$('#p-ops');if(!E){el.innerHTML=`<p class="note">${L('Tables not loaded','Таблицы не загружены')}</p>`;return}
+  if(!ops.stages||!ops.stages.length)opsInit();else if(!ops.stages[0].res)opsCalcAll();
+  let h=`<div class="chips" role="tablist">${OSUB.map(([k,en,ru])=>`<button data-osub="${k}" aria-pressed="${ops.sub===k}" style="${ops.sub===k?'background:var(--liq);color:var(--onliq);border-color:var(--liq)':''}">${L(en,ru)}</button>`).join('')}</div>`;
+  h+=({setup:opsSetup,stages:opsStage,sum:opsSum,top:opsTop,rd:opsRd}[ops.sub]||opsSetup)();el.innerHTML=h;if(ops.sub==='stages')requestAnimationFrame(()=>{const s=$('#oShip');if(s)s.style.transform=s.dataset.tf})}
+function opsSetup(){const o=ops,MD=maxDraftEff();
+  return`<div class="card"><div class="hd"><h2>${L('Operation','Операция')}</h2><div class="seg"><button data-omode="load" aria-pressed="${o.mode==='load'}">${L('Loading','Погрузка')}</button><button data-omode="disch" aria-pressed="${o.mode==='disch'}">${L('Discharging','Выгрузка')}</button></div></div>
+  <div class="g2">${ofld('port',L('Port','Порт'),o.port,{text:1})}${ofld('rho',L('Dock water SG','Плотность воды'),o.rho)}</div></div>
+  <div class="card"><h2>${L('Draft limits','Ограничения осадки')}</h2><div class="g2">${ofld('maxD',L('Max draft, m','Макс. осадка, м'),o.maxD,{ph:'—'})}${ofld('minD',L('Min draft, m','Мин. осадка, м'),o.minD,{ph:'—'})}${ofld('depth',L('Depth at berth, m','Глубина у причала, м'),o.depth,{ph:'—'})}${ofld('ukc',L('Min UKC, m','Мин. UKC, м'),o.ukc,{ph:'—'})}</div>
+  <p class="note" style="margin:6px 0 0">${MD!=null?L('Max draft used: ','Предел осадки: ')+'<b>'+f(MD,2)+' m</b>'+(num(o.depth)!=null?L(' (smaller of max draft and depth − UKC)',' (меньшее из макс. осадки и глубины − UKC)'):''):L('No draft limit set.','Предел осадки не задан.')}${num(o.minD)!=null?' · '+L('min ','мин. ')+f(+o.minD,2)+' m':''}</p></div>
+  <div class="card"><h2>${L('Rates & pumps','Производительность и насосы')}</h2><div class="g2">${ofld('cRate',L('Cargo rate, m³/h','Груз, м³/ч'),o.cRate)}${ofld('fill',L('Final fill, %','Заполнение, %'),o.fill)}${ofld('cPumps',L('Cargo pumps in use','Грузовых насосов в работе'),o.cPumps)}${ofld('cPump',L('Cargo pump, m³/h each','Груз. насос, м³/ч'),o.cPump)}${ofld('bPumps',L('Ballast pumps in use','Балластных в работе'),o.bPumps)}${ofld('bPump',L('Ballast pump, m³/h each','Балл. насос, м³/ч'),o.bPump)}</div>
+  <div class="row"><button class="btn sm" id="oRateP">${L('Cargo rate = pumps × rate','Рейт груза = насосы × рейт')} (${f((num(o.cPumps)??0)*(num(o.cPump)??0),0)})</button></div>
+  <p class="note" style="margin:0">${L('Ballast capacity ','Балласт ')}${f((num(o.bPumps)??0)*(num(o.bPump)??0),0)} m³/h · ${L('CLEAN PLANET: 8 cargo pumps × 1 900 m³/h, ballast 3 × 3 000 m³/h (booklet) — check on board.','CLEAN PLANET: 8 грузовых × 1 900 м³/ч, балласт 3 × 3 000 м³/ч (буклет) — уточнить на борту.')}</p>
+  <label class="lbl" style="display:block;margin-top:8px">${L('Cargo pump curve, amps = m³/h (e.g. 40=1000, 47=1500, 52=1900)','Кривая груз. насоса, амперы = м³/ч (напр. 40=1000, 47=1500, 52=1900)')}<input class="v" data-o="curve" value="${esc(o.curve)}" placeholder="—" style="font-size:15px;height:42px"></label></div>
+  <div class="card"><div class="hd"><h2>${L('Heel correction','Поправка крена')}</h2><div class="seg"><button data-ohc="1" aria-pressed="${o.hc.on}">${L('On','Вкл')}</button><button data-ohc="0" aria-pressed="${!o.hc.on}">${L('Off','Выкл')}</button></div></div>
+  <p class="note" style="margin:0 0 6px">${L('Added to the calculated heel; + = to starboard. Interpolated by displacement between ticked rows, end values outside. Untick a row (or leave it empty) and it is not used.','Прибавляется к расчётному крену; + = на правый борт. Интерполяция по водоизмещению между отмеченными строками, за пределами — крайнее значение. Снять флажок (или оставить пустой) — строка не используется.')}</p>
+  <table class="tbl"><thead><tr><th>${L('Displacement, t','Водоизмещение, т')}</th><th>${L('Correction, °','Поправка, °')}</th><th>${L('Use','Учёт')}</th><th></th></tr></thead><tbody>${o.hc.rows.map((r,i)=>`<tr><td><input class="v" data-ohr="${i}|0" inputmode="decimal" value="${esc(r[0]??'')}" style="height:38px;font-size:16px;text-align:right"></td><td><input class="v" data-ohr="${i}|1" inputmode="decimal" value="${esc(r[1]??'')}" style="height:38px;font-size:16px;text-align:right"></td><td><button class="btn sm" data-ohcb="${i}" aria-pressed="${!!r[2]}" style="min-width:48px">${r[2]?'✓':'—'}</button></td><td><button class="btn sm" data-ohdel="${i}" aria-label="${L('Delete row','Удалить строку')}">✕</button></td></tr>`).join('')}</tbody></table>
+  <div class="row"><button class="btn sm" id="oHcAdd">+ ${L('row','строка')}</button>${CUR?`<span class="note">${L('Now Δ ','Сейчас Δ ')}${f(CUR.r.disp,0)} t → ${sgn(hcAt(CUR.r.disp),2)}° · ${L('heel ','крен ')}${f(CUR.r.heel,2)}° → <b>${f(heelC(CUR.r),2)}°</b></span>`:''}</div></div>
+  <div class="card"><h2>${L('Plan','План')}</h2><p class="note">${L('Arrival = the current condition of the app (Tanks). Other tanks (fuel, water, constants) are taken from it for every stage.','Прибытие = текущая кондиция приложения («Танки»). Остальные танки (топливо, вода, константы) берутся из неё для всех этапов.')}</p>
+  <div class="row"><button class="btn pri" id="oNew">${L('New plan from current condition','Новый план от текущей кондиции')}</button></div></div>`}
+function shipPlan(p,R){const r=R&&R.r,tr=r?r.trim:0,hl=r?heelC(r):0;const rx=Math.max(-12,Math.min(12,tr*4)),ry=Math.max(-14,Math.min(14,-hl*5));
+  const wbIn=(k,lab)=>`<label style="display:flex;flex-direction:column;justify-content:center;font-size:11px;color:var(--mut);background:var(--card2);border-radius:8px;padding:2px 4px">${lab}<input data-ob="${k}" inputmode="decimal" value="${Math.round(num(p.wb[k])??0)}" style="width:100%;height:32px;border:1px solid var(--line2);border-radius:7px;background:var(--in);color:var(--bal);font:600 15px 'Barlow Semi Condensed',sans-serif;text-align:right;padding:0 4px"><span style="font-size:10px;color:var(--dim)">${f((num(p.wb[k])??0)/E.S.tanks[k].cap*100,0)} %</span></label>`;
+  const ctCell=k=>{const V=p.cv[k]||0,pc=V/ctCap(k)*100,lv=vToLvl(k,V),ed=p.cm==='manual';return`<div style="position:relative;border:1px solid var(--line2);border-radius:10px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;min-height:84px">
+    <div style="position:absolute;left:0;right:0;bottom:0;height:${Math.min(100,pc)}%;background:var(--liq);opacity:.28"></div>
+    <span style="position:relative;font-size:12px;font-weight:700">CT ${k+1} · ${f(pc,1)} %</span>
+    <input data-oc="${k}" inputmode="decimal" value="${Math.round(V)}" ${ed?'':'readonly'} aria-label="CT ${k+1} m³" style="position:relative;width:104px;height:34px;border:1px solid ${ed?'var(--liq)':'var(--line2)'};border-radius:8px;background:var(--in);color:var(--ink);font:700 17px 'Barlow Semi Condensed',sans-serif;text-align:center">
+    <span style="position:relative;font-size:12px;color:var(--warn)">${f(lv,2)} m</span></div>`};
+  return`<div style="position:relative;perspective:800px;padding:4px 0 6px">
+   <div style="position:absolute;left:2px;top:4px;font-size:11px;color:var(--mut)">${L('FWD','НОС')} ↑ · ${L('tilt exaggerated','наклон усилен')}</div>
+   <div id="oShip" data-tf="rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)" style="margin:0 auto;max-width:330px;transform-origin:50% 50%;transition:transform .5s;background:var(--card);border:2px solid var(--line2);border-radius:160px 160px 26px 26px / 120px 120px 26px 26px;box-shadow:0 10px 24px rgba(0,0,0,.35);padding:22px 8px 8px;display:flex;flex-direction:column;gap:5px">
+    <div style="display:flex;justify-content:center"><div style="width:110px">${wbIn(4,'1C')}</div></div>
+    <div style="display:flex;justify-content:center"><div style="width:130px">${wbIn(5,'2C')}</div></div>
+    ${CT.map(k=>`<div style="display:grid;grid-template-columns:66px minmax(0,1fr) 66px;gap:5px">${wbIn(6+2*k,'No.'+(k+1)+' P')}${ctCell(k)}${wbIn(7+2*k,'No.'+(k+1)+' S')}</div>`).join('')}
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr);gap:5px;align-items:center"><span style="font-size:11px;color:var(--dim);text-align:center">E/R</span>${wbIn(14,'APT')}<span></span></div>
+   </div></div>`}
+function opsStage(){const S=ops.stages,i=Math.min(ops.si,S.length-1),p=S[i],R=p.res,C=stageChecks(p),si=stepInfo(i);ops.si=i;
+  let h=`<div class="chips">${S.map((q,j)=>{const c=stageChecks(q);return`<button data-osi="${j}" aria-pressed="${j===i}" style="${j===i?'background:var(--liq);color:var(--onliq);border-color:var(--liq)':''}">${esc(q.n)} ${c.ok?'✓':'⚠'}</button>`}).join('')}<button data-oadd="1">+</button></div>`;
+  if(R){const r=R.r;h+=`<div class="card" style="padding:8px 10px"><div class="g4"><div class="lbl">F / A<div class="mid">${f(r.fwd,2)} / ${f(r.aft,2)}</div></div><div class="lbl">${L('Trim','Дифф.')}<div class="mid">${sgn(r.trim,2)}</div></div><div class="lbl">${L('Heel','Крен')}${ops.hc.on?'*':''}<div class="mid ${Math.abs(heelC(r))>=0.5?'wn':''}">${f(Math.abs(heelC(r)),1)}° ${heelTxt(heelC(r))}</div></div><div class="lbl">GoM<div class="mid ${r.gom>=0.15?'okc':'bad'}">${f(r.gom,2)}</div></div></div>
+    <div class="note" style="margin-top:4px">SF ${f(C.SF.v,0)} % · BM ${f(C.BM.v,0)} % (${L('port','порт')}) · ${L('damage','аварийная')} ${R.D&&R.D.req!=null?(R.D.ok?'✓':'✗'):'—'} · Δ ${f(r.disp,0)} t${si?` · ${hm(si.h)}, ${L('ballast','балласт')} <span class="${si.ok?'okc':'bad'}">${f(si.need??0,0)}/${f(si.av,0)} m³/h</span>`:''}</div>
+    ${C.ok?'':`<div class="note bad">${esc(C.list.join(' · '))}</div>`}</div>`}
+  const cm=p.cm;h+=`<div class="card" style="padding:8px 10px"><div class="hd"><input class="v" data-osn="1" value="${esc(p.n)}" style="height:38px;font-size:16px;max-width:150px"><div class="seg">${(i?[['stagger',L('Stagger','Стаггер')],['equal',L('Equal %','Равный %')],['manual',L('Manual','Вручную')],['same',L('Same','Как пред.')]].concat(ops.mode==='disch'?[['heel',L('Heel','Хил')]]:[]):[['manual',L('Manual','Вручную')]]).map(([k,l])=>`<button data-ocm="${k}" aria-pressed="${cm===k}" style="padding:0 8px">${l}</button>`).join('')}</div></div>`;
+  if(cm==='stagger'||cm==='equal')h+=`<div style="display:grid;grid-template-columns:76px minmax(0,1fr)${cm==='stagger'?' 76px':''};gap:8px;align-items:end">${ofldS('pct',L('Total, %','Всего, %'),p.pct)}
+    ${cm==='stagger'?`<div class="lbl">${L('Order, highest first (tap to move up)','Порядок, выше первым (нажать — поднять)')}<div style="display:flex;gap:4px;align-items:center;height:42px">${p.order.map((k,j)=>`<button class="btn sm" data-oord="${j}" style="min-width:40px;padding:0;color:var(--liq);border-color:var(--liq)">${k+1}</button>${j<3?'<span class="lbl">&gt;</span>':''}`).join('')}</div></div>${ofldS('step',L('Step, m','Шаг, м'),p.step)}`:`<div class="note">${L('Same % in every tank.','Одинаковый % во всех танках.')}</div>`}</div>`;
+  h+=`<div class="note" style="margin-top:6px">${L('Total ','Всего ')}<b>${f(cTot(p),0)} m³</b> · ${f(cTot(p)/ctCapAll()*100,1)} % · ${f(cTot(p)*(num(ops.dens)??0.45),0)} t LNG · ${L('ballast ','балласт ')}${f(bTot(p),0)} m³</div></div>`;
+  h+=shipPlan(p,R);
+  h+=`<div class="g3" style="margin-top:6px"><button class="btn sm" id="oFixH">${L('Heel → 0','Крен → 0')}</button><div style="display:flex;gap:4px"><input class="v" id="oTT" inputmode="decimal" value="${esc(p.tt??'0.00')}" aria-label="${L('Target trim','Целевой дифферент')}" style="height:40px;font-size:16px;text-align:right;width:62px"><button class="btn sm" id="oFixT" style="flex:1;padding:0 6px">${L('Trim','Дифф.')}</button></div><button class="btn sm" id="oOpen">${L('Open in app','Открыть')}</button></div>
+  <p class="note">${L('Trim target: − by stern, + by head. "Trim" moves ballast between APT / No.4 and 1C / 2C / No.1, "Heel → 0" between P and S (No.3, No.2, No.4, No.1). "Open in app" loads this stage as the current condition (Report: SM PDF, .LDP).','Цель дифферента: − на корму, + на нос. «Дифф.» перекачивает балласт между APT / No.4 и 1C / 2C / No.1, «Крен → 0» — между P и S (No.3, No.2, No.4, No.1). «Открыть» загружает этап как текущую кондицию (Отчёт: PDF SM, .LDP).')}${ops.hc.on?' * '+L('heel with correction','крен с поправкой'):''}</p>
+  ${i?`<div class="row"><button class="btn sm" id="oDel">${L('Delete stage','Удалить этап')}</button></div>`:`<div class="row"><button class="btn sm" id="oArr">${L('Arrival = current condition again','Прибытие = снова текущая кондиция')}</button></div>`}`;
+  return h}
+const ofldS=(id,lab,val)=>`<label class="lbl" style="display:flex;flex-direction:column;gap:2px">${lab}<input class="v" data-os="${id}" inputmode="decimal" value="${esc(val??'')}" style="height:42px;font-size:18px;text-align:right"></label>`;
+function opsSum(){const S=ops.stages;let tt=0;
+  let h=`<div class="card scroll"><table class="tbl ptab"><thead><tr><th>${L('Stage','Этап')}</th><th>${L('Cargo','Груз')} m³</th><th>%</th><th>${L('Ballast','Балласт')}</th><th>F / A</th><th>${L('Trim','Дифф')}</th><th>${L('Heel','Крен')}</th><th>GoM</th><th>SF/BM %</th><th>${L('Time','Время')}</th><th>${L('Ballast m³/h','Балласт м³/ч')}</th><th></th></tr></thead><tbody>`;
+  S.forEach((p,i)=>{const R=p.res,C=stageChecks(p),si=stepInfo(i);if(si)tt+=si.h;const r=R&&R.r;
+    h+=`<tr data-osi="${i}" style="cursor:pointer"><td>${esc(p.n)}</td><td>${f(cTot(p),0)}</td><td>${f(cTot(p)/ctCapAll()*100,1)}</td><td>${f(bTot(p),0)}</td><td>${r?f(r.fwd,2)+' / '+f(r.aft,2):'—'}</td><td>${r?sgn(r.trim,2):'—'}</td><td>${r?f(heelC(r),1):'—'}</td><td class="${r&&r.gom>=0.15?'':'bad'}">${r?f(r.gom,2):'—'}</td><td>${C.SF?f(C.SF.v,0)+' / '+f(C.BM.v,0):'—'}</td><td>${si?hm(si.h):'—'}</td><td class="${si&&!si.ok?'bad':''}">${si?(si.need!=null?f(si.need,0):hm(si.bh)):'—'}</td><td class="${C.ok?'okc':'bad'}">${C.ok?'✓':'✗'}</td></tr>`});
+  h+=`</tbody><tfoot><tr><td>${L('Total','Итого')}</td><td colspan="8"></td><td>${hm(tt)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
+  const bad=S.map((p,i)=>[p,stageChecks(p),stepInfo(i)]).filter(([p,c,s])=>!c.ok||(s&&!s.ok));
+  h+=bad.length?bad.map(([p,c,s])=>`<div class="alert x">${esc(p.n)}: ${esc(c.list.concat(s&&!s.ok?[L('ballast too slow: need ','балласт не успевает: нужно ')+f(s.need,0)+' > '+f(s.av,0)+' m³/h']:[]).join(' · '))}</div>`).join(''):`<div class="alert" style="border-color:var(--ok);color:var(--ok)">${L('All stages within limits; ballast keeps up with cargo.','Все этапы в пределах; балласт успевает за грузом.')}</div>`;
+  h+=`<div class="card"><h2>${L('Levels for the cargo plan (true level, m · m³)','Уровни для карго-плана (истинный уровень, м · м³)')}</h2><div class="scroll"><table class="tbl"><thead><tr><th>${L('Stage','Этап')}</th>${CT.map(k=>`<th>CT ${k+1}</th>`).join('')}</tr></thead><tbody>${S.map(p=>`<tr><td>${esc(p.n)}</td>${CT.map(k=>`<td>${f(vToLvl(k,p.cv[k]||0),3)}<br><span class="lbl">${f(p.cv[k]||0,0)}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
+  <div class="row"><button class="btn sm" id="oProp">${L('Ballast between arrival and departure ∝ cargo','Балласт между прибытием и отходом ∝ грузу')}</button></div>
+  <div class="row"><button class="btn pri" id="oXls">Excel</button><button class="btn pri" id="oPdf">PDF</button><span class="note" id="oMsg" role="status"></span></div>`;return h}
+function opsTop(){const T=ops.top,fl=num(ops.fill)??99,dr=num(ops.drain)??0,rate=num(T.rate)??num(ops.cRate)??1;
+  const tg=CT.map(k=>ctCap(k)*fl/100),stop=CT.map(k=>tg[k]-(k===T.last?dr:0)),v=CT.map(k=>num(T.v[k]));
+  const on=CT.reduce((a,k)=>a+(v[k]??0),0),fin=CT.reduce((a,k)=>a+stop[k],0),rem=CT.reduce((a,k)=>a+(T.done[k]?0:Math.max(0,stop[k]-(v[k]??0))),0);
+  let h=`<div class="card" style="padding:8px 10px"><div class="g3"><div class="lbl">${L('On board','На борту')}<div class="mid">${f(on,0)}</div></div><div class="lbl">${L('To go','Осталось')}<div class="mid" style="color:var(--liq)">${f(rem,0)} m³</div></div><div class="lbl">${L('Stop at','Стоп в')}<div class="mid">${clk(rem/rate)}</div></div></div></div>
+  <div class="g3">${ofld('top.rate',L('Rate, m³/h','Рейт, м³/ч'),T.rate??ops.cRate)}${ofld('fill',L('Final, %','Финал, %'),ops.fill)}${ofld('drain',L('Draining, m³','Дрейнинг, м³'),ops.drain)}</div>
+  <div class="card" style="margin-top:8px"><table class="tbl"><thead><tr><th><button class="btn sm" id="oAll" style="min-width:44px">${T.done.every(Boolean)?'✓':'—'}</button></th><th>${L('Tank','Танк')}</th><th>${L('Now, m³','Сейчас, м³')}</th><th>${L('Stop at','Стоп')}</th><th>%</th><th>${L('Last','Посл.')}</th></tr></thead><tbody>
+  ${CT.map(k=>`<tr style="${T.done[k]?'opacity:.55':''}"><td><button class="btn sm" data-odone="${k}" aria-pressed="${!!T.done[k]}" style="min-width:44px">${T.done[k]?'✓':'—'}</button></td><td>CT ${k+1}</td><td><input class="v" data-otv="${k}" inputmode="decimal" value="${esc(T.v[k]??'')}" style="height:40px;font-size:17px;text-align:right;width:96px"></td><td class="${k===T.last?'wn':''}">${f(stop[k],0)}</td><td>${v[k]!=null?f(v[k]/ctCap(k)*100,1):'—'}</td><td><button class="btn sm" data-olast="${k}" aria-pressed="${k===T.last}" style="min-width:44px;${k===T.last?'color:var(--warn);border-color:var(--warn)':''}">${k===T.last?'●':'○'}</button></td></tr>`).join('')}</tbody></table>
+  <p class="note">${f(fl,1)} % = ${f(tg.reduce((a,b)=>a+b,0),0)} m³ · ${L('last tank stops ','последний танк стоп на ')}${f(dr,0)} m³ ${L('early; line draining brings it to ','раньше; дрейнинг линии доводит до ')}${f(fl,1)} %. ${L('Tick = tank finished, valve closed.','Флажок = танк закончен, клапан закрыт.')}</p></div>`;
+  const N=[[2,'2 h'],[1,'1 h'],[0.5,'30 min'],[5/60,'5 min']];
+  h+=`<div class="card"><h2>${L('Notices','Уведомления')}</h2><table class="tbl"><tbody>${N.map(([t,l])=>{const at=fin-rate*t,dn=on>=at;return`<tr style="${dn?'color:var(--dim)':''}"><td>${l} ${L('notice','уведомление')}</td><td>${f(at,0)} m³</td><td>${dn?'✓':clk(Math.max(0,(at-on)/rate))}</td></tr>`}).join('')}<tr><td><b>STOP</b></td><td>${f(fin,0)} m³</td><td><b>${clk(rem/rate)}</b></td></tr></tbody></table></div>`;return h}
+function opsRd(){const R=ops.rd,ev=rdEvents(),H=rdH(),edq=rdEDQ(),q=num(R.q)||0,amp=ampOf(q),pl=R.plan;
+  const tot=CT.reduce((a,k)=>a+(rdROB(k)??0),0),fin=ev.length?ev.at(-1).t:0;
+  let h=`<div class="card"><div class="hd"><h2>EDQ ⇄ ${L('heel','хил')}</h2><div class="seg"><button data-ogiv="heel" aria-pressed="${R.given==='heel'}">${L('Heel given','Задан хил')}</button><button data-ogiv="edq" aria-pressed="${R.given==='edq'}">${L('EDQ given','Задан EDQ')}</button></div></div>
+   <div class="g3">${ofld('rd.ctms',L('Open CTMS, m³','Open CTMS, м³'),R.ctms)}${R.given==='heel'?ofld('rd.heelV',L('Heel remaining','Хил'),R.heelV):ofld('rd.edq','EDQ, m³',R.edq)}<div class="lbl">${R.given==='heel'?'EDQ, m³':L('Heel, m³','Хил, м³')}<div class="mid okc" style="height:42px;display:flex;align-items:center;justify-content:flex-end">${f(R.given==='heel'?edq:H,0)}</div></div></div>
+   <p class="note" style="margin:6px 0 0">${L('Open CTMS − heel = EDQ. Change one, the other and the ramp down follow.','Open CTMS − хил = EDQ. Меняешь одно — пересчитывается другое и рамп даун.')}</p></div>
+  <div class="g3">${ofld('rd.trim',L('Trim, m (− stern)','Дифф., м (− корма)'),R.trim)}${ofld('rd.heel',L('Heel, ° (− port)','Крен, ° (− левый)'),R.heel)}${ofld('rd.q',L('Rate / pump, m³/h','Рейт насоса, м³/ч'),R.q)}</div>
+  <div class="card" style="margin-top:8px"><table class="tbl"><thead><tr><th>${L('Tank','Танк')}</th><th>${L('Sound, m','Замер, м')}</th><th>ROB</th><th>${L('Pumps','Нас.')}</th><th>${L('Target','Цель')}</th><th>${L('Heel','Хил')}</th></tr></thead><tbody>
+  ${CT.map(k=>{const rob=rdROB(k),tg=rdTargets()[k];return`<tr><td>CT ${k+1}</td><td><input class="v" data-ors="${k}" inputmode="decimal" value="${esc(R.snd[k]??'')}" style="height:40px;font-size:17px;text-align:right;width:78px"></td><td>${rob==null?'—':f(rob,0)}</td><td><button class="btn sm" data-orp="${k}" style="min-width:40px;color:var(--liq);border-color:var(--liq)">${R.pumps[k]}</button></td><td><input class="v" data-ort="${k}" inputmode="decimal" value="${esc(R.tgt[k]??'')}" placeholder="${f(tg,0)}" style="height:40px;font-size:16px;text-align:right;width:72px"></td><td><button class="btn sm" data-orh="${k}" aria-pressed="${R.heelTank===k}" style="min-width:40px;${R.heelTank===k?'color:var(--warn);border-color:var(--warn)':''}">${R.heelTank===k?'●':'○'}</button></td></tr>`}).join('')}</tbody>
+  <tfoot><tr><td>${L('Total','Итого')}</td><td></td><td>${f(tot,0)}</td><td>${R.pumps.reduce((a,b)=>a+(+b||0),0)}</td><td>${f(rdTargets().reduce((a,b)=>a+b,0),0)}</td><td></td></tr></tfoot></table>
+  <p class="note">${L('ROB from soundings at the entered trim and heel (gauging tables with trim and list corrections). Empty target = heel tank keeps the whole heel, others 0. Amps: ','ROB по замерам при введённых дифференте и крене (калибровочные таблицы с поправками на дифферент и крен). Пустая цель — весь хил в отмеченном танке, остальные 0. Амперы: ')}${amp!=null?'<b>'+f(amp,1)+' A</b> '+L('at ','при ')+f(q,0)+' m³/h':L('enter the pump curve in Setup','введите кривую насоса в «Настройке»')}.</p></div>
+  <div class="g2">${ofld('rd.solo',L('Last pump alone, min','Последний насос один, мин'),R.solo)}<div class="lbl">${L('Finish','Окончание')}<div class="mid">${ev.length?clk(fin):'—'}${pl&&ev.length?` <span class="${(Date.now()+fin*3600e3-pl.fin)/60e3>1?'wn':'okc'}" style="font-size:14px">${sgn((Date.now()+fin*3600e3-pl.fin)/60e3,0)} min ${L('vs plan','к плану')}</span>`:''}</div></div></div>
+  <div class="card" style="margin-top:8px"><h2>${L('Pump stops','Остановка насосов')}</h2><table class="tbl"><thead><tr><th></th><th>${L('ROB left','Остаток')}</th><th>${L('Plan','План')}</th><th>${L('Live','Факт')}</th></tr></thead><tbody>
+  ${ev.map((e,j)=>{const P=pl&&pl.ev.find(x=>x.k===e.k&&x.what===e.what);return`<tr><td>CT ${e.k+1} · ${e.what}</td><td>${f(e.tot,0)}</td><td>${P?new Date(P.at).toTimeString().slice(0,5):'—'}</td><td><b>${clk(e.t)}</b></td></tr>`}).join('')||`<tr><td colspan="4" class="note">${L('Enter soundings and pumps.','Введите замеры и насосы.')}</td></tr>`}</tbody></table>
+  <p class="note">${L('Plan = schedule saved from the heel target backwards (like the Excel). Live = forward from the latest soundings. Save the plan before starting, then enter new soundings.','План — расписание, сохранённое от хила назад (как в Excel). Факт — вперёд от последних замеров. Сохраните план перед началом, потом вводите новые замеры.')}</p>
+  <div class="row"><button class="btn pri" id="oPlanSave">${L('Save as plan','Сохранить как план')}</button>${pl?`<button class="btn sm" id="oPlanClr">${L('Clear plan','Сбросить план')}</button>`:''}</div></div>`;return h}
+// ---------- exports ----------
+function crc32(u){let c,t=crc32.t;if(!t){t=crc32.t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){const te=new TextEncoder(),parts=[],cd=[];let off=0;const u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];
+  files.forEach(([n,s])=>{const nm=te.encode(n),d=te.encode(s),c=crc32(d);const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),0,0,0,0,0,0,0,0,...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),0,0]);
+    parts.push(lh,nm,d);cd.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),0,0,0,0,0,0,0,0,...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off)]),nm);off+=lh.length+nm.length+d.length});
+  const cds=cd.reduce((a,b)=>a+b.length,0);return new Blob([...parts,...cd,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cds),...u32(off),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(sheets){const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));const col=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s};
+  const sh=rows=>`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((r,i)=>`<row r="${i+1}">${r.map((v,j)=>v==null||v===''?'':typeof v==='number'&&isFinite(v)?`<c r="${col(j)}${i+1}"><v>${v}</v></c>`:`<c r="${col(j)}${i+1}" t="inlineStr"><is><t>${x(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const F=[['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i)=>`<sheet name="${x(s[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`]];
+  sheets.forEach((s,i)=>F.push([`xl/worksheets/sheet${i+1}.xml`,sh(s[1])]));return zipStore(F)}
+const r2=(x,n)=>x==null||!isFinite(x)?'':+x.toFixed(n);
+function opsTable(){const S=ops.stages;const head=['Stage','Cargo m3','Cargo %','LNG t',...CT.map(k=>'CT'+(k+1)+' m3'),...CT.map(k=>'CT'+(k+1)+' level m'),...WB.map(k=>WBN[k]+' m3'),'Ballast m3','Fwd','Aft','Mean','Trim','Heel'+(ops.hc.on?' (corr)':''),'Displ t','GoM','SF % port','BM % port','Damage','Time h:mm','Ballast need m3/h','Ballast avail m3/h','Checks'];
+  const rows=S.map((p,i)=>{const R=p.res,r=R&&R.r,C=stageChecks(p),si=stepInfo(i);return[p.n,r2(cTot(p),0),r2(cTot(p)/ctCapAll()*100,1),r2(cTot(p)*(num(ops.dens)??0.45),0),...CT.map(k=>r2(p.cv[k],0)),...CT.map(k=>r2(vToLvl(k,p.cv[k]||0),3)),...WB.map(k=>r2(num(p.wb[k])??0,0)),r2(bTot(p),0),
+    r&&r2(r.fwd,3),r&&r2(r.aft,3),r&&r2(r.mean,3),r&&r2(r.trim,3),r&&r2(heelC(r),2),r&&r2(r.disp,0),r&&r2(r.gom,3),C.SF?r2(C.SF.v,1):'',C.BM?r2(C.BM.v,1):'',R&&R.D&&R.D.req!=null?(R.D.ok?'OK':'NOT MET'):'',si?hm(si.h):'',si&&si.need!=null?r2(si.need,0):'',si?r2(si.av,0):'',C.ok&&(!si||si.ok)?'OK':C.list.concat(si&&!si.ok?['ballast too slow']:[]).join('; ')]});
+  return[head,...rows]}
+function opsXls(){const T=opsTable(),info=[['LNG Loadicator — Cargo ops','CLEAN PLANET'],['Operation',ops.mode==='load'?'Loading':'Discharging'],['Port',ops.port||''],['Date',new Date().toLocaleString()],['Max draft m',maxDraftEff()??''],['Min draft m',num(ops.minD)??''],['Dock SG',num(ops.rho)??''],['Cargo rate m3/h',num(ops.cRate)??''],['Ballast pumps x m3/h',`${ops.bPumps} x ${ops.bPump}`],['Heel correction',ops.hc.on?ops.hc.rows.filter(r=>r[2]).map(r=>r[0]+' t: '+r[1]+' deg').join('; '):'off']];
+  const tr=T[0].map((_,j)=>T.map(r=>r[j]));
+  saveBlob(xlsx([['Stages',tr],['Rows',T],['Info',info]]),'CargoOps_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.xlsx',$('#oMsg'))}
+function opsPdf(){const T=opsTable(),d=PDFDoc(842,595);const S=ops.stages,cw=Math.min(90,(806-150)/S.length);
+  d.text(36,36,'LNG Loadicator - Cargo ops · CLEAN PLANET · '+(ops.mode==='load'?'Loading':'Discharging')+(ops.port?' · '+ops.port:''),11,{b:1});d.text(806,36,new Date().toLocaleString('en-GB'),8,{a:'r'});
+  d.text(36,50,`Max draft ${maxDraftEff()??'-'} m · min draft ${num(ops.minD)??'-'} m · dock SG ${ops.rho} · cargo ${ops.cRate} m3/h · ballast ${ops.bPumps} x ${ops.bPump} m3/h · heel corr ${ops.hc.on?'on':'off'}`,8);
+  let y=70;T[0].forEach((lab,j)=>{if(y>570){d.page();y=40}d.text(36,y,lab,7.2,{b:j===0});T.slice(1).forEach((r,i)=>d.text(186+cw*(i+1)-4,y,String(r[j]??'').slice(0,18),7.2,{a:'r',b:j===0}));d.line(36,y+2.5,186+cw*S.length,y+2.5,.2);y+=11.2});
+  d.text(36,y+12,'Check against the ship loadicator: open each stage in the app (Stages > Open in app) for the SM-format report and .LDP.',7.5);
+  saveBlob(d.blob(),'CargoOps_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.pdf',$('#oMsg'))}
+function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify(st));CT.concat(WB).forEach(k=>{n.vol[k]=String(+((k<4?p.cv[k]:num(p.wb[k]))||0).toFixed(2));if(n.snd)n.snd[k]=null});n.rho=String(num(ops.rho)??1.025);n.name=(L('Cargo ops: ','План: ')+p.n);
+  snapshotReplace(n,L('Cargo ops stage ','Этап плана ')+p.n);go('ov');toast(L('Stage opened as the current condition','Этап открыт как текущая кондиция'))}
+// ---------- events ----------
+function opsSet(path,v){const p=path.split('.');let o=ops;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p.at(-1)]=v}
+function opsRe(recalc){if(recalc)opsCalcAll();opsSave();renderOps()}
+$('#p-ops').addEventListener('change',e=>{const el=e.target,v=el.value.trim(),d=el.dataset;if(!ops.stages)return;const S=ops.stages,p=S[ops.si];
+  if(d.o){const tx=d.o==='port'||d.o==='curve';opsSet(d.o,tx?v:(num(v)));opsRe(['rho','fill','maxD','minD','depth','ukc','cRate','bPumps','bPump','dens'].includes(d.o)||d.o.startsWith('rd.'));return}
+  if(d.ohr){const[i,j]=d.ohr.split('|').map(Number);ops.hc.rows[i][j]=num(v);opsRe(true);return}
+  if(d.osn){p.n=v||p.n;opsRe();return}
+  if(d.os){p[d.os]=num(v);opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
+  if(d.oc!=null){p.cv[+d.oc]=Math.max(0,Math.min(ctCap(+d.oc)*LIMIT/100,num(v)??0));opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
+  if(d.ob!=null){const k=+d.ob;p.wb[k]=Math.max(0,Math.min(E.S.tanks[k].cap*LIMIT/100,num(v)??0));opsCalc(ops.si);opsRe();return}
+  if(el.id==='oTT'){p.tt=num(v);opsSave();return}
+  if(d.otv!=null){ops.top.v[+d.otv]=num(v);opsRe();return}
+  if(d.ors!=null){ops.rd.snd[+d.ors]=num(v);opsRe();return}
+  if(d.ort!=null){ops.rd.tgt[+d.ort]=num(v);opsRe(true);return}});
+$('#p-ops').addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'||el.tagName!=='INPUT')return;e.preventDefault();const all=$$('#p-ops input:not([readonly])'),i=all.indexOf(el);
+  const key=x=>x&&Object.entries(x.dataset).map(([a,b])=>`[data-${a.replace(/[A-Z]/g,m=>'-'+m.toLowerCase())}="${b}"]`).join('')||(x&&x.id?'#'+x.id:'');const nk=key(all[i+1]);
+  el.dispatchEvent(new Event('change',{bubbles:true}));setTimeout(()=>{const n=nk&&$('#p-ops '+nk);if(n){n.focus();n.select&&n.select()}else document.activeElement&&document.activeElement.blur()},0)});
+$('#p-ops').addEventListener('click',e=>{const t=e.target.closest('button,tr[data-osi]');if(!t)return;const d=t.dataset,S=ops.stages;
+  if(d.osub){ops.sub=d.osub;opsRe();window.scrollTo(0,0);return}
+  if(d.osi!=null){ops.si=+d.osi;if(ops.sub==='sum')ops.sub='stages';opsRe();return}
+  if(d.omode){if(ops.mode!==d.omode){ops.mode=d.omode;opsInit()}opsRe();return}
+  if(d.ohc){ops.hc.on=d.ohc==='1';opsRe(true);return}
+  if(d.ohcb!=null){const r=ops.hc.rows[+d.ohcb];r[2]=r[2]?0:1;opsRe(true);return}
+  if(d.ohdel!=null){ops.hc.rows.splice(+d.ohdel,1);opsRe(true);return}
+  if(t.id==='oHcAdd'){ops.hc.rows.push([null,null,1]);opsRe();return}
+  if(t.id==='oNew'){opsInit();ops.sub='stages';opsRe();toast(L('New plan from the current condition','Новый план от текущей кондиции'));return}
+  if(t.id==='oRateP'){ops.cRate=(num(ops.cPumps)??0)*(num(ops.cPump)??0);opsRe(true);return}
+  const p=S&&S[ops.si];
+  if(d.oadd){const b=S[ops.si],nw=JSON.parse(JSON.stringify({...b,res:null}));nw.n=b.n+' +';nw.cm=b.cm==='manual'||b.cm==='heel'?'manual':b.cm;S.splice(ops.si+1,0,nw);ops.si++;opsCalc(ops.si);opsRe();return}
+  if(d.ocm){p.cm=d.ocm;if(p.cm!=='manual'&&num(p.pct)==null)p.pct=+(cTot(p)/ctCapAll()*100).toFixed(1);opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
+  if(d.oord!=null){const j=+d.oord;if(j>0){[p.order[j-1],p.order[j]]=[p.order[j],p.order[j-1]]}else p.order.push(p.order.shift());opsCalc(ops.si);opsRe();return}
+  if(t.id==='oFixH'){const ok=opsFixHeel(ops.si);opsRe();toast(ok?L('Heel 0 by P/S transfer','Крен 0 перекачкой P/S'):L('Cannot reach 0 with wing tanks','Не получается 0 бортовыми танками'));return}
+  if(t.id==='oFixT'){const tt=num($('#oTT').value)??0;p.tt=tt;const ok=opsFixTrim(ops.si,tt);opsFixHeel(ops.si);opsRe();toast(ok?L('Trim set by ballast','Дифферент выставлен балластом'):L('Target trim out of reach — closest shown','Дифферент недостижим — показан ближайший'));return}
+  if(t.id==='oOpen'){opsOpenStage(ops.si);return}
+  if(t.id==='oDel'){S.splice(ops.si,1);ops.si=Math.max(0,ops.si-1);opsRe(true);return}
+  if(t.id==='oArr'){const c=k=>+(volOf(k)||0);S[0].cv=CT.map(c);WB.forEach(k=>S[0].wb[k]=c(k));opsRe(true);return}
+  if(t.id==='oProp'){opsBallastProp();opsRe();toast(L('Ballast set in proportion to cargo','Балласт пропорционально грузу'));return}
+  if(t.id==='oXls'){opsXls();return}if(t.id==='oPdf'){opsPdf();return}
+  if(d.odone!=null){ops.top.done[+d.odone]=ops.top.done[+d.odone]?0:1;opsRe();return}
+  if(t.id==='oAll'){const all=ops.top.done.every(Boolean);ops.top.done=CT.map(()=>all?0:1);opsRe();return}
+  if(d.olast!=null){ops.top.last=+d.olast;opsRe();return}
+  if(d.ogiv){ops.rd.given=d.ogiv;opsRe(true);return}
+  if(d.orp!=null){const k=+d.orp;ops.rd.pumps[k]=((+ops.rd.pumps[k]||0)+2)%3;opsRe();return}
+  if(d.orh!=null){ops.rd.heelTank=+d.orh;opsRe(true);return}
+  if(t.id==='oPlanSave'){const ev=rdEvents();ops.rd.plan={t:Date.now(),fin:Date.now()+(ev.length?ev.at(-1).t:0)*3600e3,ev:ev.map(x=>({k:x.k,what:x.what,at:Date.now()+x.t*3600e3}))};opsRe();toast(L('Plan saved','План сохранён'));return}
+  if(t.id==='oPlanClr'){ops.rd.plan=null;opsRe();return}});
 
 // ---------- boot ----------
 function boot(){applyTheme();document.documentElement.lang=opts.lang;
