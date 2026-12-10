@@ -86,6 +86,12 @@ svg{flex-shrink:0}
 .toast[hidden]{display:none}
 .es{font-style:normal;display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.03em;color:#fff;background:#6B3FA0;border-radius:5px;padding:2px 6px;margin-right:6px;vertical-align:1px}
 .row.esr{background:#F6F1FC}
+.pb{font-style:normal;display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.02em;border-radius:5px;padding:2px 6px;margin:0 4px 2px 0}
+.pbs{display:flex;flex-wrap:wrap}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchips button{border:0;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;min-height:40px}
+.ptab{display:grid;grid-template-columns:110px 1fr;gap:3px 10px;font-size:13px;margin-top:6px}
+.ptab span:nth-child(odd){color:var(--mut)}
 .card.esr{box-shadow:inset 0 0 0 2px #6B3FA0}
 .warnbox{background:#F1EAFB;border:1px solid #D9C8F0;color:#3E2366;border-radius:14px;padding:12px 14px;margin-top:10px;font-size:13px}
 .warnbox b{display:block;font-size:14px;margin-bottom:4px}
@@ -152,6 +158,42 @@ const R_SPACE=/w\.?b\.?t\b|ballast tank|cofferdam|trunk tank|void space|chain lo
 const R_NOTENTRY=/vent|valve|fan\b|pump|motor|light|sounding|external|megger|alarm|sensor|gauge/i;
 const R_ALOFT=/\bmast\b|radar|crane|aloft|monkey island|davit|funnel|antenna|whistle|navigation light/i;
 const R_PORT=/lowering of .*boat|boat in water|\bin water\b/i;
+/* Permit to Work (Safety Manual Rev17, 5.1 — handover "Safety Manual, CP11 и Permit to Work").
+   Each PMS job gets the permits it most likely needs, from its machine / name / job type.
+   Rules checked on the real export; when in doubt the Manual says: issue the permit. */
+const PERMITS={
+ '1': {f:'F.PERMIT.1', n:'Enclosed space entry', s:'ENCLOSED SPACE', bg:'#6B3FA0',fg:'#fff', auth:'Master', iss:'Chief Officer', co:'No*'},
+ '1A':{f:'F.PERMIT.1A',n:'Bow thruster / fwd pump room entry', s:'BOW THRUSTER RM', bg:'#5B2E8C',fg:'#fff', auth:'Chief Officer', iss:'Chief Officer / DOOW', co:'No*'},
+ '1b':{f:'F.PERMIT.1b',n:'Azipod entry', s:'AZIPOD ENTRY', bg:'#5B2E8C',fg:'#fff', auth:'Master', iss:'Chief Officer', co:'No*'},
+ '4': {f:'F.PERMIT.4', n:'Electrical isolation', s:'ELEC. ISOLATION', bg:'#FFE08A',fg:'#5C3D00', auth:'Chief Officer, Chief Engineer', iss:'C/O, C/E, 2/E, ETO', co:'No*'},
+ '5a':{f:'F.PERMIT.5a',n:'Work aloft', s:'WORK ALOFT', bg:'#1F4FD8',fg:'#fff', auth:'Chief Officer, Chief Engineer', iss:'Chief Officer, Chief Engineer', co:'No*'},
+ '5b':{f:'F.PERMIT.5b',n:'Work overside', s:'OVERSIDE', bg:'#0E6C8C',fg:'#fff', auth:'Chief Officer, Chief Engineer', iss:'Chief Officer, Chief Engineer', co:'No* (non-routine — yes)'},
+ '7': {f:'F.PERMIT.7', n:'Diving operation', s:'DIVING', bg:'#0B3D6B',fg:'#fff', auth:'Master', iss:'Chief Officer, Chief Engineer', co:'No*, but port permission needed'},
+ '8': {f:'F.PERMIT.8', n:'Pressurized system / piping', s:'PRESSURE', bg:'#CDEFE6',fg:'#0B4F3E', auth:'Chief Officer, Chief Engineer', iss:'Chief Officer, Chief Engineer', co:'No*'},
+ '10':{f:'F.PERMIT.10',n:'Lifting operations', s:'LIFTING', bg:'#B4510F',fg:'#fff', auth:'Chief Officer, Chief Engineer', iss:'Chief Officer, Chief Engineer', co:'No*'},
+ '11':{f:'F.PERMIT.11',n:'Elevator work', s:'ELEVATOR', bg:'#4A5868',fg:'#fff', auth:'Chief Officer, Chief Engineer', iss:'Chief Officer, Chief Engineer', co:'No*'},
+ '12':{f:'F.PERMIT.12',n:'System / device isolation', s:'ISOLATION · CERA', bg:'#B42318',fg:'#fff', auth:'Master', iss:'Chief Engineer', co:'No*; critical equipment — CERA for approval'}
+};
+const P_ORDER=['1','1A','1b','12','5a','5b','7','10','8','4','11'];
+function permitsOf(o){
+  const s=o.machine+' '+o.name+' '+o.job, nj=o.name+' '+o.job, job=o.job||'';
+  const p=[];
+  if(isEnclosed(o))p.push('1');
+  if(/^bow thruster\b/i.test(o.machine)&&!/supply fan|heater/i.test(o.machine)&&/clean|check|grease|megger|disassembl|overhaul|sample|landing|inspect/i.test(job))p.push('1A');
+  if(/fwd pump room|forward pump room/i.test(s)&&!/fan|alarm|light/i.test(s))p.push('1A');
+  if(/azipod|propulsion pod/i.test(s)&&/internal|inside|entry|inspect/i.test(s))p.push('1b');
+  if('C'===o.flg.replace(/[NK]/g,'')&&/overhaul|open|replace|renew|dismantl|disassembl|desludg/i.test(job))p.push('12');
+  if(/antenna|wind indicator|radar retracting mast|flame screen|mast whistle|mast light|scanner|monkey island main mast|aloft/i.test(s)&&!/inventory|report|daily/i.test(nj))p.push('5a');
+  if(/overside|ship'?s side|draft mark|draught mark|hull marking/i.test(s))p.push('5b');
+  if(/diving|diver|underwater/i.test(s))p.push('7');
+  if(/load test|lifting test|weight test|proof test/i.test(s))p.push('10');
+  if((/pressure|hydrostatic|leak test/i.test(job)&&!/immersion suit/i.test(o.name))||(/relief valve|safety valve|pressure vessel|air receiver/i.test(o.machine+' '+o.name)&&/overhaul|open|test|renew|replace/i.test(job)))p.push('8');
+  if(/megger|insulation res|breaker|switchboard|\bmcc\b|transformer|carbon brush/i.test(s)||((o.location==='Electrical'||o.location==='ECR')&&/overhaul|open|replace|renew|clean/i.test(job)))p.push('4');
+  if(/elevator/i.test(o.machine))p.push('11');
+  return [...new Set(p)].sort((a,b)=>P_ORDER.indexOf(a)-P_ORDER.indexOf(b));
+}
+function pb(code,long){const P=PERMITS[code];return '<i class="pb" style="background:'+P.bg+';color:'+P.fg+'">'+(long?P.f+' · '+P.n.toUpperCase():'P'+code+' '+P.s)+'</i>'}
+function pbs(j){return j.permits.length?'<span class="pbs">'+j.permits.map(c=>pb(c)).join('')+'</span>':''}
 function isEnclosed(o){const s=o.machine+' '+o.name+' '+o.job;if(/internal/i.test(s)&&/tank/i.test(s))return true;return R_SPACE.test(s)&&!R_NOTENTRY.test(s)}
 function hoursFor(j){
   if(ST.hours[j.id])return ST.hours[j.id];
@@ -177,7 +219,7 @@ function build(){
     o.q=o.queue==='1';
     o.ranksArr=(o.ranks||'').split(',').map(s=>s.trim()).filter(Boolean);
     const s=(o.machine+' '+o.name+' '+o.job).toLowerCase();
-    o.encl=isEnclosed(o);o.aloft=R_ALOFT.test(s);o.port=R_PORT.test(s);
+    o.permits=permitsOf(o);o.encl=o.permits.includes('1');o.aloft=o.permits.includes('5a');o.port=R_PORT.test(s);
     o.weather=o.location==='Deck'||o.location==='Hull';
     o.star=stars.has(o.id);
     if(o.ld&&o.d){
@@ -187,7 +229,7 @@ function build(){
       o.left=Math.round((o.effDue-TODAY)/DAY);
     }else o.left=null;
     o.hrs=hoursFor(o);
-    o.search=(o.id+' '+o.machine+' '+o.name+' '+o.job+' '+o.location+' '+o.desc+' '+o.note+' '+o.ranks+' '+o.period+(o.encl?' enclosed space entry':'')).toLowerCase();
+    o.search=(o.id+' '+o.machine+' '+o.name+' '+o.job+' '+o.location+' '+o.desc+' '+o.note+' '+o.ranks+' '+o.period+' '+o.permits.map(c=>PERMITS[c].f+' '+PERMITS[c].n).join(' ')).toLowerCase();
     return o;
   });
   BYID={};JOBS.forEach(j=>BYID[j.id]=j);
@@ -226,9 +268,8 @@ function enclSoon(list,days){return list.filter(j=>j.encl&&j.left!=null&&j.left<
 /* ===== small render helpers ===== */
 function dlCls(j){if(j.left==null)return j.rhStatus==='alarm'?'bad':j.rhStatus==='warn'?'warn':'grey';if(j.q||isDone(j))return 'grey';if(j.left<0)return 'bad';if(j.warnFrom&&TODAY>=j.warnFrom||j.left<=7)return 'warn';return 'ok'}
 function dlTxt(j){if(isDone(j))return '✓';if(j.q)return 'queued';if(j.left==null)return j.rhStatus==='alarm'?'RH !':j.rhStatus==='warn'?'RH':'—';if(j.left===0)return 'today';return j.left+' d'}
-const ES='<i class="es">ENCLOSED SPACE</i>';
 function meta(j){const a=[];if(j.location)a.push(esc(j.location));a.push(esc(j.period||''));if(j.flg)a.push('<span class="fl">'+esc(j.flg)+'</span>');if(j.resUntil)a.push('postponed to '+fd(j.resUntil));if(j.q)a.push('IN QUEUE');if(ST.planned[j.id])a.push('planned '+fd(fromIso(ST.planned[j.id])));return a.join(' · ')}
-function row(j){return '<button class="row'+(j.encl?' esr':'')+'" data-job="'+esc(j.id)+'"><span class="dl '+dlCls(j)+'">'+esc(dlTxt(j))+'</span><span class="rt">'+(j.encl?'<i class="es" style="align-self:flex-start">ENCLOSED SPACE</i>':'')+'<b>'+(j.star?'<span class="st">★</span> ':'')+esc(j.title)+'</b><span>'+meta(j)+'</span></span></button>'}
+function row(j){return '<button class="row'+(j.encl?' esr':'')+'" data-job="'+esc(j.id)+'"><span class="dl '+dlCls(j)+'">'+esc(dlTxt(j))+'</span><span class="rt">'+pbs(j)+'<b>'+(j.star?'<span class="st">★</span> ':'')+esc(j.title)+'</b><span>'+meta(j)+'</span></span></button>'}
 function listBlock(items,limit,key){
   if(!items.length)return '';
   // long lists grow in steps of 100 so the phone stays fast
@@ -285,6 +326,9 @@ function week(){
   h+='<h2 id="sec-ov" style="color:var(--bad)">Overdue · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' queued for office)</small>':'')+'</h2>'+(ov.length?listBlock(ov,5,'ov'):'<div class="empty">Nothing overdue 👍</div>');
   if(BATCH&&BATCH.left!=null&&BATCH.left<=7)h+=batchCard();
   h+='<h2 id="sec-es" style="color:#6B3FA0">Enclosed space entries · next 30 days · '+es.length+'</h2>'+(es.length?'<p class="hint" style="margin-top:-4px;margin-bottom:8px">Plan the permit, ventilation, gas test and standby team ahead.</p>'+listBlock(es,6,'es'):'<div class="empty">None in the next 30 days</div>');
+  const p7=L.filter(j=>j.permits.length&&j.left!=null&&j.left<=14&&open_(j)&&!j.inBatch);
+  const pc={};p7.forEach(j=>j.permits.forEach(c=>pc[c]=(pc[c]||0)+1));
+  h+='<h2 id="sec-pt">Permits to work · next 14 days · '+p7.length+' jobs</h2>'+(p7.length?'<div class="pchips">'+P_ORDER.filter(c=>pc[c]).map(c=>'<button data-pf="'+c+'" style="background:'+PERMITS[c].bg+';color:'+PERMITS[c].fg+'">'+PERMITS[c].f.replace('F.PERMIT.','P')+' '+esc(PERMITS[c].n)+' · '+pc[c]+'</button>').join('')+'</div><p class="hint">Tap a permit to see its jobs. Plan them at the work planning meeting (F.SAF.2).</p>':'<div class="empty">No permit jobs in the next 14 days</div>');
   if(st.length)h+='<h2>★ coming up · '+st.length+'</h2>'+listBlock(st,5,'st');
   h+='<h2 id="sec-in7">Due in the next 7 days · '+in7.length+'</h2>'+(in7.length?listBlock(in7,8,'in7'):'<div class="empty">Nothing</div>');
   if(rh.length)h+='<h2>Running hours · '+rh.length+'</h2>'+listBlock(rh,5,'rh');
@@ -306,10 +350,11 @@ function board(){
   let h='<div class="wrap"><div class="top"><h1>Board</h1>'+dataChip()+'</div><div class="sub">Column = due day, or the day you planned the job for. Tap a card → “Plan for a day”.</div></div><div class="board">';
   cols.forEach(c=>{
     if(BATCH&&!ST.done.__batch&&BATCH.left!=null&&((BATCH.left<0&&c.k==='ov')||(BATCH.left>=0&&c.k===iso(BATCH.due))))c.batch=true;
-    c.items.sort((a,b)=>(b.encl-a.encl)||(b.star-a.star)||((a.left||0)-(b.left||0)));
+    c.items.sort((a,b)=>(b.permits.length?1:0)-(a.permits.length?1:0)||(b.encl-a.encl)||(b.star-a.star)||((a.left||0)-(b.left||0)));
     const hrs=c.items.reduce((s,j)=>s+j.hrs,0);const ne=c.items.filter(j=>j.encl).length;
     h+='<div class="col"><h3>'+esc(c.t)+'<span>'+c.items.length+(c.items.length?' · ≈'+(Math.round(hrs*2)/2)+' h':'')+'</span></h3>';
-    if(ne)h+='<i class="es" style="align-self:flex-start">'+ne+' × ENCLOSED SPACE</i>';
+    const pc={};c.items.forEach(j=>j.permits.forEach(p=>pc[p]=(pc[p]||0)+1));const pk=P_ORDER.filter(p=>pc[p]);
+    if(pk.length)h+='<span class="pbs">'+pk.map(p=>'<i class="pb" style="background:'+PERMITS[p].bg+';color:'+PERMITS[p].fg+'">'+pc[p]+'× P'+p+'</i>').join('')+'</span>';
     if(c.batch)h+='<button class="card" data-batch="1" style="background:var(--ink);color:#fff"><span class="t">Weekly · '+BATCH.ids.length+' as one batch</span><span class="m" style="color:#C9D3DE">close only as a batch</span></button>';
     c.items.slice(0,40).forEach(j=>{h+=boardCard(j)});
     if(c.items.length>40)h+='<span class="m" style="font-size:12px;color:var(--mut)">+ '+(c.items.length-40)+' more — see Search</span>';
@@ -318,12 +363,12 @@ function board(){
   });
   return h+'</div>';
 }
-function tagsOf(j){const t=[];if(j.encl)t.push(['enclosed space entry','#6B3FA0','#fff']);if(j.port)t.push(['port / anchorage','#FFE7C2','#6A3A00']);if(j.aloft)t.push(['aloft','#DCE6FB','#163BA6']);if(j.weather&&!j.encl)t.push(['weather','#E6F4EA','#1D6B3A']);return t}
+function tagsOf(j){const t=[];if(j.port)t.push(['port / anchorage','#FFE7C2','#6A3A00']);if(j.weather&&!j.encl&&!j.permits.includes('1A'))t.push(['weather','#E6F4EA','#1D6B3A']);return t}
 function boardCard(j){
   const c=dlCls(j);const bg={bad:'var(--badbg)',warn:'var(--warnbg)',ok:'var(--okbg)',grey:'var(--grey)'}[c],fg={bad:'var(--bad)',warn:'var(--warn)',ok:'var(--ok)',grey:'var(--mut)'}[c];
   const lab=j.left<0?'overdue '+dd(-j.left):'due '+fd(j.effDue);
-  const tg=tagsOf(j).filter(t=>t[0]!=='enclosed space entry').map(t=>t[0]).join(', ');
-  return '<button class="card'+(j.encl?' esr':'')+'" data-job="'+esc(j.id)+'"><span style="display:flex;justify-content:space-between;gap:6px"><span class="tag" style="background:'+bg+';color:'+fg+'">'+(j.star?'★ ':'')+esc(lab)+'</span><span class="m">≈'+j.hrs+' h</span></span>'+(j.encl?'<span>'+ES+'</span>':'')+'<span class="t">'+esc(j.title)+'</span><span class="m">'+esc([j.location,j.flg,tg].filter(Boolean).join(' · '))+(ST.planned[j.id]?' · 📌':'')+'</span></button>';
+  const tg=tagsOf(j).map(t=>t[0]).join(', ');
+  return '<button class="card'+(j.encl?' esr':'')+'" data-job="'+esc(j.id)+'"><span style="display:flex;justify-content:space-between;gap:6px"><span class="tag" style="background:'+bg+';color:'+fg+'">'+(j.star?'★ ':'')+esc(lab)+'</span><span class="m">≈'+j.hrs+' h</span></span>'+pbs(j)+'<span class="t">'+esc(j.title)+'</span><span class="m">'+esc([j.location,j.flg,tg].filter(Boolean).join(' · '))+(ST.planned[j.id]?' · 📌':'')+'</span></button>';
 }
 /* Russian words → English terms (search still understands Russian) */
 const SYN={'шлюп':'life boat|lifeboat|boat','плот':'raft','лебед':'winch','кран':'crane','балласт':'ballast|w.b.t|wbt','танк':'tank','цистерн':'tank','коффердам':'cofferdam','пожар':'fire','огнетуш':'extinguisher','шланг':'hose','рукав':'hose','насос':'pump','двигат':'engine','генерат':'generator','мачт':'mast','якор':'anchor|windlass','брашпил':'windlass','швартов':'mooring','трап':'ladder|gangway','спасат':'life|lsa','вентил':'vent|fan','клапан':'valve','датчик':'sensor|detector|detection','газ':'gas','компресс':'compressor','фильтр':'filter','радар':'radar','гиро':'gyro','рул':'steering|rudder','свет':'light','аварийн':'emergency','сигнал':'alarm','проверк':'check|inspection|test','осмотр':'inspection','смазк':'grease|lubric','цепн':'chain','люк':'hatch','шлюпбал':'davit','инерт':'inert','азот':'nitrogen|n2','дыхат':'breathing|scba','мегг':'megger','изоляц':'insulation|megger','палуб':'deck','машин':'engine room|e/r','мостик':'bridge','груз':'cargo','пресн':'fresh water','топлив':'fuel|hfo|mgo|mdo','замкн':'enclosed space','enclosed':'enclosed space'};
@@ -333,11 +378,11 @@ function terms(q){
     return alts;
   });
 }
-const FILT=[['','All'],['mine','My ranks'],['soon','Due soon'],['ov','Overdue'],['es','Enclosed space'],['cnk','C / N / K'],['star','★'],['rh','Running hours']];
+const FILT=[['','All'],['mine','My ranks'],['soon','Due soon'],['ov','Overdue'],['pt','Needs permit'],['es','Enclosed space'],['cnk','C / N / K'],['star','★'],['rh','Running hours']];
 function search(){
   return '<div class="wrap"><div class="top"><h1>Search</h1>'+dataChip()+'</div>'+
   '<label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5868" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="machine, area, name, id…" aria-label="Search jobs" autocomplete="off"></label>'+
-  '<div class="chips">'+FILT.map(f=>'<button data-f="'+f[0]+'" class="'+(srch.f===f[0]?'on':'')+'">'+f[1]+'</button>').join('')+'</div>'+
+  (srch.f.startsWith('p:')?'<div class="chips"><button data-f="'+srch.f+'" class="on">'+esc(PERMITS[srch.f.slice(2)].f+' '+PERMITS[srch.f.slice(2)].n)+' ✕</button></div>':'')+'<div class="chips">'+FILT.map(f=>'<button data-f="'+f[0]+'" class="'+(srch.f===f[0]?'on':'')+'">'+f[1]+'</button>').join('')+'</div>'+
   '<p class="hint">'+JOBS.length+' jobs, offline. Russian words work too.</p><div id="res" style="margin-top:10px">'+searchRes()+'</div></div>';
 }
 function searchRes(){
@@ -347,6 +392,8 @@ function searchRes(){
     if(f==='soon'&&!(j.left!=null&&j.left>=0&&j.left<=30))return false;
     if(f==='ov'&&!(j.left!=null&&j.left<0&&!j.q))return false;
     if(f==='es'&&!j.encl)return false;
+    if(f==='pt'&&!j.permits.length)return false;
+    if(f.startsWith('p:')&&!j.permits.includes(f.slice(2)))return false;
     if(f==='cnk'&&!j.flg)return false;
     if(f==='star'&&!j.star)return false;
     if(f==='rh'&&!j.rhJob)return false;
@@ -370,7 +417,7 @@ function closeOv(){ovStack.pop();const o=$('#ov');if(!ovStack.length){o.hidden=t
 function openJob(id){
   const j=BYID[id];if(!j)return;
   let h='<div class="wrap"><div class="top"><button class="back" data-a="close">‹ Back</button><button class="iconbtn" data-star="'+esc(id)+'" aria-label="'+(j.star?'Remove star':'Add star')+'" style="background:'+(j.star?'#FFF4DE':'var(--card)')+';color:var(--star);font-size:24px">'+(j.star?'★':'☆')+'</button></div>'+
-  (j.encl?ES:'')+'<h1 style="font-size:21px;line-height:1.25;margin-top:4px">'+esc(j.title)+'</h1><div class="sub">'+esc([j.machine,j.job,'id '+j.id].filter(Boolean).join(' · '))+'</div>';
+  pbs(j)+'<h1 style="font-size:21px;line-height:1.25;margin-top:4px">'+esc(j.title)+'</h1><div class="sub">'+esc([j.machine,j.job,'id '+j.id].filter(Boolean).join(' · '))+'</div>';
   h+='<div class="box">';
   if(j.left!=null){
     const c=dlCls(j);const col={bad:'var(--bad)',warn:'var(--warn)',ok:'var(--ok)',grey:'var(--mut)'}[c];
@@ -385,8 +432,15 @@ function openJob(id){
     h+='<div class="big" style="color:'+(j.rhStatus==='alarm'?'var(--bad)':j.rhStatus==='warn'?'var(--warn)':'var(--ok)')+'">Running hours: '+esc(j.rhStatus||'—')+'</div><div class="sub">Hours '+esc(j.rh||'—')+(L2>1?' · limit '+L2+' · left '+(L2-(+j.rh||0)):'')+'</div>';
   }else h+='<div class="sub">No last-done date in the export.</div>';
   h+='</div>';
-  if(j.encl)h+='<div class="warnbox"><b>Enclosed space entry</b>Entry permit, ventilation, gas test before and during entry, standby person and rescue gear at the entrance. At an LNG terminal only with the terminal’s approval.</div>';
-  const tg=tagsOf(j).filter(t=>t[0]!=='enclosed space entry');
+  if(j.permits.length){
+    h+='<div class="warnbox"><b>Permit to work needed</b>';
+    j.permits.forEach(c=>{const P=PERMITS[c];h+='<div style="margin-top:8px">'+pb(c,true)+'<div class="ptab"><span>Authorization</span><span>'+esc(P.auth)+'</span><span>Issued by</span><span>'+esc(P.iss)+'</span><span>Company</span><span>'+esc(P.co)+'</span></div></div>'});
+    if(j.encl)h+='<p style="margin:8px 0 0">Enclosed space: ventilation, gas test before and during entry, standby person and rescue gear at the entrance. At an LNG terminal only with the terminal’s approval.</p>';
+    if(j.permits.includes('12'))h+='<p style="margin:8px 0 0">Critical equipment out of service: CERA for company approval.</p>';
+    h+='<p style="margin:8px 0 0;font-size:12px">Valid max 8 h (lunch not counted). Issued on site after a task-specific RA, residual risk ALARP. Plan it at the work planning meeting and attach it to F.SAF.2; otherwise unscheduled work permit. Nobody authorizes or issues a permit for their own work. Several permits for one task — one RA covering both. Toolbox talk on site and at shift change. In doubt — issue the permit.</p>';
+    h+='<p style="margin:6px 0 0;font-size:12px">* Company only if the permit requirements cannot be met or residual risk is outside ALARP. Permit list from Safety Manual Rev17, 5.1; the app picks it from the job name — check before work.</p></div>';
+  }
+  const tg=tagsOf(j);
   h+='<div style="margin-top:10px">'+tg.map(t=>'<span class="pill" style="background:'+t[1]+';color:'+t[2]+';border-color:transparent">'+t[0]+'</span>').join('')+'<span class="pill">≈ '+j.hrs+' h</span>'+(j.ranks?'<span class="pill">'+esc(j.ranks)+'</span>':'')+'</div>';
   h+='<div class="box"><div class="kv"><span>Period</span><span>'+esc(j.period)+' · '+esc(j.periodicity)+' d</span><span>Area</span><span>'+esc(j.location||'—')+'</span><span>Importance</span><span>'+esc(j.flg?j.flg.split('').map(x=>({C:'Critical',N:'Navigational',K:'Class'}[x]||x)).join(', '):'—')+'</span><span>VMA status</span><span>'+esc(j.status||'—')+(j.q?' · IN QUEUE':'')+'</span>'+(j.note?'<span>Note</span><span>'+esc(j.note)+'</span>':'')+'</div></div>';
   if(j.desc)h+='<div class="box"><div class="lab">WHAT TO DO</div><div class="desc">'+esc(j.desc.replace(/^>+\s*/,''))+'</div></div>';
@@ -447,6 +501,7 @@ document.addEventListener('click',e=>{
   if(d.more){listBlock.open[d.more]=(+d.shown||0)+100;if($('#ov').hidden)render();else reopen(ovStack[ovStack.length-1]);return}
   if(d.jump){const el=document.getElementById(d.jump);if(el)el.scrollIntoView({behavior:'smooth'});return}
   if(d.f!==undefined&&tab==='search'&&$('#ov').hidden){srch.f=srch.f===d.f?'':d.f;render();return}
+  if(d.pf){srch={q:'',f:'p:'+d.pf};tab='search';closeAllOv();render();window.scrollTo(0,0);return}
   if(d.star){toggleStar(d.star);return}
   if(d.plan!==undefined){if(d.plan)ST.planned[d.id]=d.plan;else delete ST.planned[d.id];save();toast(d.plan?'Planned for '+fd(fromIso(d.plan)):'Removed from plan');reopen('job:'+d.id);pushDigests();return}
   if(d.hrs){ST.hours[d.id]=+d.hrs;save();BYID[d.id].hrs=+d.hrs;reopen('job:'+d.id);return}
@@ -543,6 +598,8 @@ function digestFor(D){
   es.forEach(j=>{const o=off(j);lines.push('Enclosed space entry: '+j.title+(o===0?' — due today':' — in '+dd(o)))});
   if(stOv.length)lines.push('★ overdue: '+stOv.length);
   if(plan.length)lines.push('Planned today: '+plan.length);
+  const pt={};L.filter(j=>j.permits.length&&(ST.planned[j.id]===iso(D)||(!ST.planned[j.id]&&off(j)===0))).forEach(j=>j.permits.forEach(c=>pt[c]=(pt[c]||0)+1));
+  const ptk=P_ORDER.filter(c=>pt[c]);if(ptk.length)lines.push('Permits today: '+ptk.map(c=>PERMITS[c].f.replace('F.PERMIT.','P')+' '+PERMITS[c].n+' ×'+pt[c]).join(', '));
   if(dueToday.length)lines.push('Due today: '+dueToday.length);
   if(b===0||b===1)lines.push('Weekly batch: due '+(b===0?'today':'tomorrow')+' — close as a batch');
   if(ovC.length)lines.push('Overdue C/N/K: '+ovC.length);
