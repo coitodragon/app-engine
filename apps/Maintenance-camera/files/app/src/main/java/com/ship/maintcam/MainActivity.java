@@ -15,7 +15,9 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.media.MediaScannerConnection;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -555,6 +557,7 @@ public class MainActivity extends EngineActivity {
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Maintenance/");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);   // size is recorded when pending goes 1 → 0; without it a PC over USB sees 0 bytes and cannot copy
             out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (out == null) throw new Exception("Cannot create file");
             long size;
@@ -564,9 +567,16 @@ public class MainActivity extends EngineActivity {
                 if (pdf) size = writePdf(spec, bos); else size = writeDocx(spec, bos);
                 bos.flush();
             }
+            ContentValues fin = new ContentValues();
+            fin.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(out, fin, null, null);
             String shown = fileName;
             try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
                 if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
+            } catch (Exception ignored) { }
+            try {   // tell the media scanner too, so a connected PC sees the real size at once
+                java.io.File f = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Maintenance/" + shown);
+                MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, new String[]{mime}, null);
             } catch (Exception ignored) { }
             lastReport = out;
             lastReportMime = mime;
