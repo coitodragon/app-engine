@@ -1013,7 +1013,7 @@ $('#undo').onclick=undo;$('#menuBtn').onclick=openMenu;
 
 // ---------- v3.7 Cargo ops: setup, stages (stagger, ship plan), summary + ballast check, topping off, ramp down ----------
 const WB=[4,5,6,7,8,9,10,11,12,13,14],WBN={4:'1C',5:'2C',6:'No.1 P',7:'No.1 S',8:'No.2 P',9:'No.2 S',10:'No.3 P',11:'No.3 S',12:'No.4 P',13:'No.4 S',14:'APT'};
-const OPS0=()=>({sub:'setup',mode:'load',port:'',depth:null,ukc:null,maxD:null,minD:null,rho:1.025,dens:null,unit:'m',
+const OPS0=()=>({sub:'setup',mode:'load',port:'',depth:null,ukc:null,maxD:null,minD:null,rho:1.025,dens:null,unit:'m',gauge:'N',
   cRate:12000,cPumps:8,cPump:1900,bPumps:2,bPump:3000,fill:99,drain:80,curve:'',
   hc:{on:true,rows:[[88000,0.3,1],[112000,1.1,1]]},stages:null,si:0,
   top:{v:[null,null,null,null],done:[0,0,0,0],last:3,rate:null},
@@ -1027,17 +1027,22 @@ function hcAt(D){if(!ops.hc.on)return 0;const R=ops.hc.rows.filter(r=>r[2]&&num(
   for(let i=0;i<R.length-1;i++)if(D<=R[i+1][0])return R[i][1]+(R[i+1][1]-R[i][1])*(D-R[i][0])/(R[i+1][0]-R[i][0]);return 0}
 const heelC=r=>isFinite(r.heel)?r.heel+hcAt(r.disp):NaN;
 // true (corrected) level <-> volume, main table of the cargo tank (independent of trim)
-const radarLvl=(k,V,r)=>V<=0?0:ENG.cargoRawFor(ship.cargo[k],'N',V,r?r.trim:0,r?(heelC(r)||0):0,{roundCorr:true});
+const opG=()=>ops.gauge==='F'?'F':'N';
+const oSndToVol=(k,s,tr,hl)=>k<4?(s<=0?0:ENG.cargo(ship.cargo[k],opG(),s,tr,hl,{roundCorr:true}).V):sndToVol(k,s,tr,hl);
+const oVolToSnd=(k,V,tr,hl)=>k<4?(V<=0?0:ENG.cargoRawFor(ship.cargo[k],opG(),V,tr,hl,{roundCorr:true})):volToSnd(k,V,tr,hl);
+const radarLvl=(k,V,r)=>V<=0?0:ENG.cargoRawFor(ship.cargo[k],opG(),V,r?r.trim:0,r?(heelC(r)||0):0,{roundCorr:true});
 const wbSnd=(k,V,r)=>V<=0?0:volToSnd(k,V,r?r.trim:0,r?(heelC(r)||0):0);
 const ctMain=k=>{const t=ship.cargo[k];const x=t.main_F;return x&&x!=='N'&&x.h?x:t.main_N};
 const lvlToV=(k,h)=>{const m=ctMain(k);if(h<=0)return 0;return Math.min(ENG.lin(m.h,m.v,h*1000).y/1000,m.v.at(-1)/1000)};
 const vToLvl=(k,V)=>{const m=ctMain(k);if(V<=0)return 0;let lo=0,hi=m.h.at(-1)/1000;for(let i=0;i<50;i++){const x=(lo+hi)/2;if(lvlToV(k,x)<V)lo=x;else hi=x}return(lo+hi)/2};
-function opsCargo(sg,i){const S=ops.stages,p=S[i];const tot=(num(p.pct)??0)/100*ctCapAll();
+const stTot=p=>p.basis==='m3'&&num(p.totV)!=null?Math.min(num(p.totV),ctCapAll()):(num(p.pct)??0)/100*ctCapAll();
+const rdQty=()=>ops.mode==='disch'?(rdPlan().tot||[])[0]:topCascade().t0;
+function opsCargo(sg,i){const S=ops.stages,p=S[i];const tot=stTot(p);
   if(p.cm==='same'&&i>0)return S[i-1].cv.slice();
-  if(p.cm==='equal')return CT.map(k=>(num(p.pct)??0)/100*ctCap(k));
+  if(p.cm==='equal')return CT.map(k=>tot*ctCap(k)/ctCapAll());
   if(p.cm==='heel')return rdTargets();
   if(p.cm==='stagger'){const ord=(p.order||[0,1,2,3]),step=num(p.step)??0.3,off=[],n=ord.length,ld=ops.mode!=='disch';ord.forEach((k,j)=>off[k]=(ld?n-1-j:j)*step);
-    const tr=p.res?p.res.r.trim:0,hl=p.res?(heelC(p.res.r)||0):0,vol=(k,h)=>h<=0?0:Math.min(ctCap(k),ENG.cargo(ship.cargo[k],'N',h,tr,hl,{roundCorr:true}).V);
+    const tr=p.res?p.res.r.trim:0,hl=p.res?(heelC(p.res.r)||0):0,vol=(k,h)=>h<=0?0:Math.min(ctCap(k),ENG.cargo(ship.cargo[k],opG(),h,tr,hl,{roundCorr:true}).V);
     const V=b=>CT.reduce((a,k)=>a+vol(k,b+off[k]),0);let lo=-3,hi=28;for(let j=0;j<60;j++){const m=(lo+hi)/2;if(V(m)<tot)lo=m;else hi=m}const b=(lo+hi)/2;return CT.map(k=>vol(k,b+off[k]))}
   return p.cv.slice()}
 function opsInit(){const cur=k=>+(volOf(k)||0);const cv=CT.map(cur),wb={};WB.forEach(k=>wb[k]=cur(k));const capA=ctCapAll(),pc=cv.reduce((a,b)=>a+b,0)/capA*100;
@@ -1091,13 +1096,13 @@ if(!ops.rd2)ops.rd2=RD0();
 function ampOf(q){if(q==null||!(q>0))return null;const P=String(ops.curve||'').split(/[,;\n]+/).map(x=>x.split(/[=:]/).map(num)).filter(a=>a.length===2&&a[0]!=null&&a[1]!=null).sort((a,b)=>a[1]-b[1]);
   if(P.length>=2){let a=P[0][0];for(const[A,Q]of P)if(Q<=q)a=A;return a}return PUMPA[Math.max(0,Math.min(PUMPA.length-1,Math.floor((Math.max(658,q)-658)/13)))]}
 const rdTrim=()=>-(num(ops.rd2.trim)??0); // sheet: + = by stern; app tables: − = by stern
-function rdFin(){const R=ops.rd2,H=rdH()??0,D=num(R.drain)??0,v=CT.map(k=>k===R.heelTank?0:(num(R.fin[k])!=null?sndToVol(k,+R.fin[k],rdTrim(),0)||0:0));
+function rdFin(){const R=ops.rd2,H=rdH()??0,D=num(R.drain)??0,v=CT.map(k=>k===R.heelTank?0:(num(R.fin[k])!=null?oSndToVol(k,+R.fin[k],rdTrim(),0)||0:0));
   v[R.heelTank]=H-D-v.reduce((a,b)=>a+b,0);return v}
-function rdTargets(){return rdFin().map(x=>Math.max(0,x))}
+function rdTargets(){const v=rdFin().map(x=>Math.max(0,x));v[ops.rd2.heelTank]+=num(ops.rd2.drain)??0;return v}
 function rdPlan(){const R=ops.rd2,rows=R.rows.slice().sort((a,b)=>(num(b.m)??0)-(num(a.m)??0));const n=rows.length,fin=rdFin(),rob=[];if(!n)return{rows,rob,fin};
   rob[n-1]=fin.slice();for(let i=n-2;i>=0;i--){const dm=(num(rows[i].m)??0)-(num(rows[i+1].m)??0);rob[i]=CT.map(k=>rob[i+1][k]+dm*(num(rows[i].r[k])||0)/60)}
-  return{rows,rob,fin,tot:rob.map(x=>x.reduce((a,b)=>a+b,0)),snd:rob.map(x=>CT.map(k=>volToSnd(k,Math.max(0,x[k]),rdTrim(),0)))}}
-function rdROB(k){const R=ops.rd,s=num(R.snd[k]);if(s==null)return null;return sndToVol(k,s,-(num(R.trim)??0),num(R.heel)??0)}
+  return{rows,rob,fin,tot:rob.map(x=>x.reduce((a,b)=>a+b,0)),snd:rob.map(x=>CT.map(k=>oVolToSnd(k,Math.max(0,x[k]),rdTrim(),0)))}}
+function rdROB(k){const R=ops.rd,s=num(R.snd[k]);if(s==null)return null;return oSndToVol(k,s,-(num(R.trim)??0),num(R.heel)??0)}
 // where is a tank on the plan: minutes to its own stop, by interpolation of its planned ROB
 function rdPos(P,k,v){const n=P.rows.length;if(!n||v==null)return null;const m=i=>num(P.rows[i].m)??0;if(v<=P.rob[n-1][k]+0.5)return 0;
   for(let i=n-2;i>=0;i--){const a=P.rob[i][k],b=P.rob[i+1][k];if(v<=a+1e-6&&a>b)return m(i+1)+(m(i)-m(i+1))*(v-b)/(a-b)}
@@ -1158,6 +1163,7 @@ function renderOps(){const el=$('#p-ops');if(!E){el.innerHTML=`<p class="note">$
 function opsSetup(){const o=ops,MD=maxDraftEff();
   return`<div class="card"><div class="hd"><h2>${L('Operation','Операция')}</h2><div class="seg"><button data-omode="load" aria-pressed="${o.mode==='load'}">${L('Loading','Погрузка')}</button><button data-omode="disch" aria-pressed="${o.mode==='disch'}">${L('Discharging','Выгрузка')}</button></div></div>
   <div class="g3">${ofld('port',L('Port','Порт'),o.port,{text:1})}${ofld('rho',L('Dock water SG','Плотность воды'),o.rho)}${ofld('dens',L('LNG density','Плотность LNG'),o.dens,{ph:f(sgOf(0),4)})}</div><p class="note" style="margin:6px 0 0">${L('LNG density for all stages (empty = cargo SG of the current condition, ','Плотность LNG для всех этапов (пусто — SG груза текущей кондиции, ')}${f(sgOf(0),4)}).</p></div>
+  <div class="card"><div class="hd"><h2>${L('Cargo levels','Уровни груза')}</h2><div class="seg"><button data-ogauge="N" aria-pressed="${opG()==='N'}">${L('Radar','Радар')}</button><button data-ogauge="F" aria-pressed="${opG()==='F'}">${L('Float','Поплавок')}</button></div></div><p class="note" style="margin:0">${L('Tables for cargo soundings in Cargo ops (stages, ramp down). Radar = Kongsberg main, as the ship ramp down sheet (CT TRIM CORR). The Tanks page uses the float tables.','Таблицы для уровней груза в Cargo ops (этапы, рамп даун). Радар = Kongsberg главный, как таблица рамп дауна судна (CT TRIM CORR). Страница «Танки» считает по таблицам поплавка.')}</p></div>
   <div class="card"><h2>${L('Draft limits','Ограничения осадки')}</h2><div class="g2">${ofld('maxD',L('Max draft, m','Макс. осадка, м'),o.maxD,{ph:'—'})}${ofld('minD',L('Min draft, m','Мин. осадка, м'),o.minD,{ph:'—'})}${ofld('depth',L('Depth at berth, m','Глубина у причала, м'),o.depth,{ph:'—'})}${ofld('ukc',L('Min UKC, m','Мин. UKC, м'),o.ukc,{ph:'—'})}</div>
   <p class="note" style="margin:6px 0 0">${MD!=null?L('Max draft used: ','Предел осадки: ')+'<b>'+f(MD,2)+' m</b>'+(num(o.depth)!=null?L(' (smaller of max draft and depth − UKC)',' (меньшее из макс. осадки и глубины − UKC)'):''):L('No draft limit set.','Предел осадки не задан.')}${num(o.minD)!=null?' · '+L('min ','мин. ')+f(+o.minD,2)+' m':''}</p></div>
   <div class="card"><h2>${L('Rates & pumps','Производительность и насосы')}</h2><div class="g2">${ofld('cRate',L('Cargo rate, m³/h','Груз, м³/ч'),o.cRate)}${ofld('fill',L('Final fill, %','Заполнение, %'),o.fill)}${ofld('cPumps',L('Cargo pumps in use','Грузовых насосов в работе'),o.cPumps)}${ofld('cPump',L('Cargo pump, m³/h each','Груз. насос, м³/ч'),o.cPump)}${ofld('bPumps',L('Ballast pumps in use','Балластных в работе'),o.bPumps)}${ofld('bPump',L('Ballast pump, m³/h each','Балл. насос, м³/ч'),o.bPump)}</div>
@@ -1174,9 +1180,9 @@ function opsSetup(){const o=ops,MD=maxDraftEff();
 const STK=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14],STN=k=>k<4?'CT '+(k+1):WBN[k];
 const stTC=p=>num(p.tc)??(p.res?+p.res.r.trim.toFixed(2):0),stHC=p=>num(p.hc)??0;
 const stVol=(p,k)=>k<4?(p.cv[k]||0):(num(p.wb[k])??0);
-function stApplySnd(p){if(!p.snd)return;for(const k of Object.keys(p.snd)){const s=num(p.snd[k]);if(s==null){delete p.snd[k];continue}const V=sndToVol(+k,s,stTC(p),stHC(p))||0;if(+k<4)p.cv[+k]=V;else p.wb[+k]=V}}
+function stApplySnd(p){if(!p.snd)return;for(const k of Object.keys(p.snd)){const s=num(p.snd[k]);if(s==null){delete p.snd[k];continue}const V=oSndToVol(+k,s,stTC(p),stHC(p))||0;if(+k<4)p.cv[+k]=V;else p.wb[+k]=V}}
 function stCell(p,k,small){const V=stVol(p,k),u=ops.unit==='m',has=p.snd&&p.snd[k]!=null;let val,ph='';
-  if(u){if(has)val=p.snd[k];else{const s=V>0?volToSnd(k,V,stTC(p),stHC(p)):0;val='';ph=s!=null?f(s,3):'—'}}else val=+V.toFixed(small?0:2);
+  if(u){if(has)val=p.snd[k];else{const s=V>0?oVolToSnd(k,V,stTC(p),stHC(p)):0;val='';ph=s!=null?f(s,3):'—'}}else val=+V.toFixed(small?0:2);
   const col='var(--ink)';
   return`<input data-ost="${k}" inputmode="decimal" value="${esc(val)}" placeholder="${esc(ph)}" aria-label="${STN(k)}" style="width:100%;height:${small?28:38}px;border:1px solid ${k<4?'var(--line2)':'var(--line)'};border-radius:7px;background:var(--in);color:${ph?'var(--liq)':col};font:600 ${small?12:16}px 'Barlow Semi Condensed',sans-serif;text-align:right;padding:0 ${small?3:6}px">`}
 function stageEditor(p,R){const r=R&&R.r,tr=r?r.trim:0,hl=r?heelC(r):0,rx=Math.max(-12,Math.min(12,tr*4)),ry=Math.max(-14,Math.min(14,hl*5)),pc=k=>stVol(p,k)/E.S.tanks[k].cap*100;
@@ -1202,7 +1208,7 @@ function opsStage(){const S=ops.stages,i=Math.min(ops.si,S.length-1),p=S[i],R=p.
     <div class="note" style="margin-top:4px">SF ${f(C.SF.v,0)} % · BM ${f(C.BM.v,0)} % (${st.smode==='port'?L('port','порт'):L('sea','море')}) · ${L('damage','аварийная')} ${R.D&&R.D.req!=null?(R.D.ok?'✓':'✗'):'—'} · Δ ${f(r.disp,0)} t${si?` · ${hm(si.h)}, ${L('ballast','балласт')} <span class="${si.ok?'okc':'bad'}">${f(si.need??0,0)}/${f(si.av,0)} m³/h</span>`:''}</div>
     ${C.ok?'':`<div class="note bad">${esc(C.list.join(' · '))}</div>`}</div>`}
   const cm=p.cm;h+=`<div class="card" style="padding:8px 10px"><div class="hd"><input class="v" data-osn="1" value="${esc(p.n)}" style="height:38px;font-size:16px;max-width:150px"><div class="seg">${(i?[['stagger',L('Stagger','Стаггер')],['equal',L('Equal %','Равный %')],['manual',L('Manual','Вручную')],['same',L('Same','Как пред.')]].concat(ops.mode==='disch'?[['heel',L('Heel','Хил')]]:[]):[['manual',L('Manual','Вручную')]]).map(([k,l])=>`<button data-ocm="${k}" aria-pressed="${cm===k}" style="padding:0 8px">${l}</button>`).join('')}</div></div>`;
-  if(cm==='stagger'||cm==='equal')h+=`<div style="display:grid;grid-template-columns:76px minmax(0,1fr)${cm==='stagger'?' 76px':''};gap:8px;align-items:end">${ofldS('pct',L('Total, %','Всего, %'),p.pct)}
+  if(cm==='stagger'||cm==='equal')h+=`<div style="display:grid;grid-template-columns:${p.basis==='m3'?'104px':'80px'} minmax(0,1fr)${cm==='stagger'?' 70px':''};gap:8px;align-items:end"><div class="lbl"><div class="seg" style="margin-bottom:3px"><button data-obas="pct" aria-pressed="${p.basis!=='m3'}" style="padding:0 8px;min-height:30px">%</button><button data-obas="m3" aria-pressed="${p.basis==='m3'}" style="padding:0 8px;min-height:30px">m³</button></div>${p.basis==='m3'?`<input class="v" data-ostot="1" inputmode="decimal" value="${esc(p.totV??'')}" style="height:42px;font-size:17px;text-align:right;padding:0 6px"><button class="btn sm" data-ordq="1" style="min-height:30px;margin-top:3px;width:100%;padding:0 4px">= RD ${f(rdQty(),0)}</button>`:`<input class="v" data-os="pct" inputmode="decimal" value="${esc(p.pct??'')}" style="height:42px;font-size:18px;text-align:right">`}</div>
     ${cm==='stagger'?`<div class="lbl">${L(''+(ops.mode==='disch'?'Discharging':'Loading')+': finish order, first → last (tap = earlier)','Порядок окончания '+(ops.mode==='disch'?'выгрузки':'погрузки')+', первый → последний (нажать — раньше)')}<div style="display:flex;gap:4px;align-items:center;height:42px">${p.order.map((k,j)=>`<button class="btn sm" data-oord="${j}" style="min-width:40px;padding:0;color:var(--liq);border-color:var(--liq)">${k+1}</button>${j<3?'<span class="lbl">&gt;</span>':''}`).join('')}</div></div>${ofldS('step',L('Step, m','Шаг, м'),p.step)}`:`<div class="note">${L('Same % in every tank.','Одинаковый % во всех танках.')}</div>`}</div>`;
   h+=`<div class="note" style="margin-top:6px">${L('Total ','Всего ')}<b>${f(cTot(p),0)} m³</b> · ${f(cTot(p)/ctCapAll()*100,1)} % · ${f(cTot(p)*lngSG(),0)} t LNG · ${L('ballast ','балласт ')}${f(bTot(p),0)} m³</div></div>`;
   h+=stageEditor(p,R);
@@ -1276,7 +1282,7 @@ function opsPdf(){const T=opsTable(),d=PDFDoc(842,595);const S=ops.stages,cw=Mat
   saveBlob(d.blob(),'CargoOps_'+(ops.port||'plan').replace(/[^\w-]+/g,'_')+'.pdf',$('#oMsg'))}
 function opsTakeCur(i){const p=ops.stages[i];if(!p)return;p.cv=CT.map(k=>+(volOf(k)||0));WB.forEach(k=>p.wb[k]=+(volOf(k)||0));p.snd={};STK.forEach(k=>{if(st.snd[k]!=null)p.snd[k]=String(st.snd[k])});if(Object.keys(p.snd).length){p.tc=num(st.tc)??0;p.hc=num(st.hc)??0}p.cm='manual';p.pct=+(cTot(p)/ctCapAll()*100).toFixed(1);
   const rh=num(st.rho);if(rh!=null&&Math.abs(rh-(num(ops.rho)??1.025))>1e-6)ops.rho=rh;opsCalcAll();opsSave()}
-function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify(st));n.snd=n.snd||{};CT.concat(WB).forEach(k=>{if(p.snd&&p.snd[k]!=null){n.snd[k]=p.snd[k];delete n.vol[k]}else{n.vol[k]=String(+((k<4?p.cv[k]:num(p.wb[k]))||0).toFixed(2));delete n.snd[k]}});if(p.snd&&Object.keys(p.snd).length){n.tc=stTC(p);n.hc=stHC(p)}n.rho=String(num(ops.rho)??1.025);n.name=(L('Cargo ops: ','План: ')+p.n);n.opsFrom=i;n.opsName=p.n;
+function opsOpenStage(i){const p=ops.stages[i];const n=JSON.parse(JSON.stringify(st));n.snd=n.snd||{};CT.concat(WB).forEach(k=>{if(p.snd&&p.snd[k]!=null&&(k>=4||opG()==='F')){n.snd[k]=p.snd[k];delete n.vol[k]}else{n.vol[k]=String(+((k<4?p.cv[k]:num(p.wb[k]))||0).toFixed(2));delete n.snd[k]}});if(p.snd&&Object.keys(p.snd).length){n.tc=stTC(p);n.hc=stHC(p)}n.rho=String(num(ops.rho)??1.025);n.name=(L('Cargo ops: ','План: ')+p.n);n.opsFrom=i;n.opsName=p.n;
   snapshotReplace(n,L('Cargo ops stage ','Этап плана ')+p.n);go('ov');toast(L('Stage opened as the current condition','Этап открыт как текущая кондиция'))}
 // ---------- events ----------
 function opsSet(path,v){const p=path.split('.');let o=ops;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p.at(-1)]=v}
@@ -1290,6 +1296,7 @@ $('#p-ops').addEventListener('change',e=>{const el=e.target,v=el.value.trim(),d=
   if(d.ost!=null){const k=+d.ost,x=num(v);p.snd=p.snd||{};if(k<4&&p.cm!=='manual'){p.cm='manual';toast(L('Stage switched to Manual','Этап переключён на «Вручную»'))}
     if(ops.unit==='m'){if(x==null)delete p.snd[k];else p.snd[k]=String(x)}else{delete p.snd[k];const V=Math.max(0,Math.min(E.S.tanks[k].cap,x??0));if(k<4)p.cv[k]=V;else p.wb[k]=V}
     opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
+  if(d.ostot){p.totV=num(v);opsCalc(ops.si);for(let i=ops.si+1;i<S.length;i++)if(S[i].cm==='same')opsCalc(i);opsRe();return}
   if(d.ostc){p.tc=num(v);opsCalc(ops.si);opsRe();return}if(d.oshc){p.hc=num(v);opsCalc(ops.si);opsRe();return}
   if(d.ob!=null){const k=+d.ob;p.wb[k]=Math.max(0,Math.min(E.S.tanks[k].cap,num(v)??0));opsCalc(ops.si);opsRe();return}
   if(el.id==='oTT'){p.tt=num(v);opsSave();return}
@@ -1303,6 +1310,9 @@ $('#p-ops').addEventListener('keydown',e=>{const el=e.target;if(e.key!=='Enter'|
 $('#p-ops').addEventListener('click',e=>{const t=e.target.closest('button,tr[data-osi]');if(!t)return;const d=t.dataset,S=ops.stages;
   if(d.osub){ops.sub=d.osub;opsRe();window.scrollTo(0,0);return}
   if(d.osi!=null){ops.si=+d.osi;if(ops.sub==='sum')ops.sub='stages';opsRe();return}
+  if(d.obas){const p=S[ops.si];p.basis=d.obas;if(p.basis==='m3'&&num(p.totV)==null)p.totV=Math.round(stTot({pct:p.pct}));opsCalc(ops.si);opsRe();return}
+  if(d.ordq){const p=S[ops.si];p.basis='m3';p.totV=Math.round(rdQty());opsCalc(ops.si);opsRe();return}
+  if(d.ogauge){ops.gauge=d.ogauge;opsRe(true);return}
   if(d.ounit){ops.unit=d.ounit;opsRe();return}
   if(d.omode){if(ops.mode!==d.omode){ops.mode=d.omode;opsInit()}opsRe();return}
   if(d.ohc){ops.hc.on=d.ohc==='1';opsRe(true);return}
