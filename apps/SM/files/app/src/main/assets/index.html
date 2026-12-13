@@ -1212,8 +1212,8 @@ function opsStage(){const S=ops.stages,i=Math.min(ops.si,S.length-1),p=S[i],R=p.
     <div class="seg"><button data-obas="pct" aria-pressed="${!m3}" style="padding:0 12px">%</button><button data-obas="m3" aria-pressed="${m3}" style="padding:0 12px">m³</button></div>
     <label class="lbl" style="flex:1;min-width:100px">${m3?L('Total, m³','Всего, м³'):L('Total, %','Всего, %')}${m3?`<input class="v" data-ostot="1" inputmode="decimal" value="${esc(p.totV??'')}" style="height:42px;font-size:18px;text-align:right">`:`<input class="v" data-os="pct" inputmode="decimal" value="${esc(p.pct??'')}" style="height:42px;font-size:18px;text-align:right">`}</label>
     ${cm==='stagger'?`<label class="lbl" style="width:72px">${L('Step, m','Шаг, м')}<input class="v" data-os="step" inputmode="decimal" value="${esc(p.step??'')}" style="height:42px;font-size:18px;text-align:right"></label>`:''}</div>
-   ${m3?`<button class="btn sm" data-ordq="1" style="margin-top:6px;width:100%">${L('Ramp down quantity','Количество рамп дауна')} = ${f(rdQty(),0)} m³</button>`:''}
    ${cm==='stagger'?`<div class="lbl" style="margin-top:8px">${ops.mode==='disch'?L('Discharging: finish order, first → last (tap = earlier)','Выгрузка: порядок окончания, первый → последний (нажать — раньше)'):L('Loading: finish order, first → last (tap = earlier)','Погрузка: порядок окончания, первый → последний (нажать — раньше)')}</div><div style="display:flex;gap:6px;align-items:center;margin-top:4px">${p.order.map((k,j)=>`<button class="btn sm" data-oord="${j}" style="flex:1;min-width:0;padding:0;color:var(--liq);border-color:var(--liq)">CT ${k+1}</button>${j<3?'<span class="lbl">→</span>':''}`).join('')}</div>`:`<div class="note" style="margin-top:4px">${L('Same % in every tank.','Одинаковый % во всех танках.')}</div>`}`}
+  if(i)h+=`<button class="btn sm" data-ordq="1" style="margin-top:8px;width:100%">${L('Ramp down quantity','Количество рамп дауна')} = ${f(rdQty(),0)} m³${cm==='stagger'||cm==='equal'?'':' · '+L('stagger','стаггер')}</button>`;
   h+=`<div class="note" style="margin-top:6px">${L('Total ','Всего ')}<b>${f(cTot(p),0)} m³</b> · ${f(cTot(p)/ctCapAll()*100,1)} % · ${f(cTot(p)*lngSG(),0)} t LNG · ${L('ballast ','балласт ')}${f(bTot(p),0)} m³</div></div>`;
   h+=stageEditor(p,R);
   h+=`<div class="g3" style="margin-top:6px"><button class="btn sm" id="oFixH">${L('Heel → 0','Крен → 0')}</button><div style="display:flex;gap:4px"><input class="v" id="oTT" inputmode="decimal" value="${esc(p.tt??'0.00')}" aria-label="${L('Target trim','Целевой дифферент')}" style="height:40px;font-size:16px;text-align:right;width:62px"><button class="btn sm" id="oFixT" style="flex:1;padding:0 6px">${L('Trim','Дифф.')}</button></div><button class="btn sm" id="oOpen">${L('Open in app','Открыть')}</button></div>
@@ -1315,7 +1315,7 @@ $('#p-ops').addEventListener('click',e=>{const t=e.target.closest('button,tr[dat
   if(d.osub){ops.sub=d.osub;opsRe();window.scrollTo(0,0);return}
   if(d.osi!=null){ops.si=+d.osi;if(ops.sub==='sum')ops.sub='stages';opsRe();return}
   if(d.obas){const p=S[ops.si];p.basis=d.obas;if(p.basis==='m3'&&num(p.totV)==null)p.totV=Math.round(stTot({pct:p.pct}));opsCalc(ops.si);opsRe();return}
-  if(d.ordq){const p=S[ops.si];p.basis='m3';p.totV=Math.round(rdQty());opsCalc(ops.si);opsRe();return}
+  if(d.ordq){const p=S[ops.si];if(p.cm!=='stagger'&&p.cm!=='equal'){p.cm='stagger';if(p.snd)CT.forEach(k=>delete p.snd[k])}p.basis='m3';p.totV=Math.round(rdQty());opsCalc(ops.si);opsRe();return}
   if(d.ogauge){ops.gauge=d.ogauge;opsRe(true);return}
   if(d.ounit){ops.unit=d.ounit;opsRe();return}
   if(d.omode){if(ops.mode!==d.omode){ops.mode=d.omode;opsInit()}opsRe();return}
