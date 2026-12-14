@@ -92,15 +92,88 @@ public class MainActivity extends EngineActivity {
     }
 
     /** Rewrites a photo this app owns as a ~200 KB JPEG. Keeps the original if anything fails. */
-    void shrinkInPlace(Uri u) {
+    void shrinkInPlace(Uri u) { shrinkOk(u); }
+
+    /** Same, but says whether the picture could be read. A camera that is still writing the file gives false. */
+    boolean shrinkOk(Uri u) {
         try {
-            if (fileSize(u) <= TARGET) return;
-            byte[] jpg = shrink(u);
-            if (jpg.length == 0) return;
+            if (fileSize(u) <= TARGET) {   // small already: only check that it decodes completely
+                Bitmap b = decodeSmall(u, 64);
+                if (b == null) return false;
+                b.recycle();
+                return true;
+            }
+            byte[] jpg = shrink(u);   // throws on a half-written JPEG
+            if (jpg.length < 100) return false;
             try (OutputStream os = getContentResolver().openOutputStream(u, "wt")) {
                 if (os != null) os.write(jpg);
             }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Ids of photos being written right now: thumbnails wait for them (else a white half-written picture is shown). */
+    final java.util.Set<String> writing = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** After the camera returns: some camera apps still write the file for a moment. Wait until it is complete, then shrink. */
+    void finishCapture(Uri u) {
+        String id = String.valueOf(ContentUris.parseId(u));
+        writing.add(id);
+        try {
+            long until = System.currentTimeMillis() + 12000;
+            while (System.currentTimeMillis() < until) {
+                long a = fileSize(u);
+                sleep(250);
+                long b = fileSize(u);
+                if (a <= 0 || a != b) continue;   // still growing
+                sleep(250);
+                if (fileSize(u) != b) continue;
+                if (shrinkOk(u)) break;
+                sleep(400);
+            }
+        } finally {
+            writing.remove(id);
+        }
+        refreshThumb(u);
+    }
+
+    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
+
+    /** Makes Android rebuild its own thumbnail of this photo. */
+    void refreshThumb(Uri u) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Images.Media.IS_PENDING, 1);
+            getContentResolver().update(u, v, null, null);
+            v.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(u, v, null, null);
         } catch (Throwable ignored) { }
+    }
+
+    /** Decodes the photo itself (EXIF rotation applied) at most `max` px on the long side; null if it cannot be read. */
+    Bitmap decodeSmall(Uri u, int max) {
+        try {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), u), (dec, info, so) -> {
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight(), m = Math.max(w, h);
+                if (m > max) { float sc = (float) max / m; dec.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); }
+                dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** True when the picture is one flat colour (a white or grey thumbnail of a half-written file). */
+    static boolean flat(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight(), lo = 255, hi = 0;
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) {
+            int c = b.getPixel(Math.min(w - 1, (2 * x + 1) * w / 16), Math.min(h - 1, (2 * y + 1) * h / 16));
+            int l = (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
+            lo = Math.min(lo, l); hi = Math.max(hi, l);
+        }
+        return hi - lo < 6;
     }
 
     /** Photos of one job in Pictures/Maintenance/<area>/ : name -> bytes. */
@@ -208,10 +281,14 @@ public class MainActivity extends EngineActivity {
             boolean ok = false;
             if (p != null) {
                 Uri u = Uri.parse(p);
-                ok = res == RESULT_OK && fileSize(u) > 0;
-                if (!ok) deleteQuiet(u);
+                if (res != RESULT_OK) deleteQuiet(u);
                 else {
-                    pool.execute(() -> { shrinkInPlace(u); js("window.onPhotoResult&&onPhotoResult(true,'','" + ContentUris.parseId(u) + "')"); });
+                    pool.execute(() -> {
+                        for (int k = 0; k < 20 && fileSize(u) <= 0; k++) sleep(200);   // some camera apps return before they start writing
+                        if (fileSize(u) <= 0) { deleteQuiet(u); js("window.onPhotoResult&&onPhotoResult(false,'Photo was not saved – try again')"); return; }
+                        finishCapture(u);
+                        js("window.onPhotoResult&&onPhotoResult(true,'','" + ContentUris.parseId(u) + "')");
+                    });
                     return;
                 }
             }
@@ -330,13 +407,7 @@ public class MainActivity extends EngineActivity {
                 os.write(jpg);
             }
             shrinkInPlace(u);
-            try {   // makes Android rebuild its thumbnail of this photo
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Images.Media.IS_PENDING, 1);
-                getContentResolver().update(u, v, null, null);
-                v.put(MediaStore.Images.Media.IS_PENDING, 0);
-                getContentResolver().update(u, v, null, null);
-            } catch (Throwable ignored) { }
+            refreshThumb(u);
             js("window.onPhotoSaved&&onPhotoSaved(true,'" + id + "')");
         } catch (SecurityException se) {
             if (mayAsk && Build.VERSION.SDK_INT >= 30) {
@@ -1061,7 +1132,14 @@ public class MainActivity extends EngineActivity {
                 String data = "";
                 try {
                     Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
-                    Bitmap b = getContentResolver().loadThumbnail(u, new Size(400, 400), null);
+                    for (int k = 0; k < 80 && writing.contains(id); k++) sleep(150);   // camera still writing: wait, never show a half file
+                    Bitmap b = null;
+                    try { b = getContentResolver().loadThumbnail(u, new Size(400, 400), null); } catch (Exception ignored) { }
+                    if (b == null || flat(b)) {   // missing or white: decode the photo itself
+                        Bitmap d = decodeSmall(u, 400);
+                        if (d != null) b = d;
+                    }
+                    if (b == null) throw new IllegalStateException("no picture");
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.JPEG, 75, bo);
                     data = "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
