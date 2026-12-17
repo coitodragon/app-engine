@@ -8,6 +8,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.os.Environment;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 
@@ -15,6 +17,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 
@@ -24,7 +28,10 @@ import java.io.OutputStream;
  *  pickFiles -> system file picker, contents to window.onFilesPicked([{name,b64}]);
  *  saveFile -> Download/PMS Pocket/ (backup), result to window.onFileSaved(ok,name);
  *  setDigests(json, hour, minute) -> morning notification texts per day (DigestReceiver shows them);
- *  askNotify / notifyAllowed -> Android 13+ notification permission.
+ *  askNotify / notifyAllowed -> Android 13+ notification permission;
+ *  autoAllowed / askAuto / scanDownloads(sinceMs) -> newest pms_jobs*.tsv / planner*.json in Download
+ *    (incl. Bluetooth / Quick Share subfolders) newer than sinceMs, to window.onAutoFiles([{name,b64,mtime}]);
+ *  a file opened or shared to the app (Bluetooth notification, My Files) goes to window.onFilesPicked.
  */
 public class MainActivity extends EngineActivity {
     private static final int REQ_PICK = 7;
@@ -79,6 +86,33 @@ public class MainActivity extends EngineActivity {
         }
 
         @JavascriptInterface
+        public boolean autoAllowed() {
+            return android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager();
+        }
+
+        @JavascriptInterface
+        public boolean autoSupported() { return android.os.Build.VERSION.SDK_INT >= 30; }
+
+        @JavascriptInterface
+        public void askAuto() {
+            if (android.os.Build.VERSION.SDK_INT < 30) return;
+            ui.post(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception e) {
+                    try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                    catch (Exception ignored) { js("window.onAutoFiles&&onAutoFiles([])"); }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scanDownloads(final String since) {
+            pool.execute(() -> scan(since));
+        }
+
+        @JavascriptInterface
         public void testDigest() {
             DigestReceiver.showToday(MainActivity.this, true);
         }
@@ -90,6 +124,78 @@ public class MainActivity extends EngineActivity {
             boolean ok = res != null && res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             js("window.onNotifyResult&&onNotifyResult(" + ok + ")");
         }
+    }
+
+    private static final String[] SUBDIRS = {"", "Bluetooth", "Quick Share", "Nearby Share"};
+
+    private void scan(String since) {
+        long min = 0;
+        try { min = (long) Double.parseDouble(since); } catch (Exception ignored) { }
+        JSONArray arr = new JSONArray();
+        if (android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
+            File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            File root = Environment.getExternalStorageDirectory();
+            java.util.List<File> dirs = new java.util.ArrayList<>();
+            for (String d : SUBDIRS) dirs.add(d.isEmpty() ? dl : new File(dl, d));
+            dirs.add(new File(root, "Bluetooth"));
+            File tsv = null, pj = null;
+            for (File d : dirs) {
+                File[] list = d.listFiles();
+                if (list == null) continue;
+                for (File f : list) {
+                    if (!f.isFile() || f.length() > MAX_FILE || f.lastModified() <= min) continue;
+                    String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+                    if (n.startsWith("pms_jobs") && n.endsWith(".tsv")) {
+                        if (tsv == null || f.lastModified() > tsv.lastModified()) tsv = f;
+                    } else if (n.startsWith("planner") && n.endsWith(".json")) {
+                        if (pj == null || f.lastModified() > pj.lastModified()) pj = f;
+                    }
+                }
+            }
+            for (File f : new File[]{tsv, pj}) {
+                if (f == null) continue;
+                try (InputStream in = new FileInputStream(f)) {
+                    byte[] b = readStream(in);
+                    if (b == null) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", f.getName());
+                    o.put("mtime", f.lastModified());
+                    o.put("b64", Base64.encodeToString(b, Base64.NO_WRAP));
+                    arr.put(o);
+                } catch (Exception ignored) { }
+            }
+        }
+        js("window.onAutoFiles&&onAutoFiles(" + arr.toString() + ")");
+    }
+
+    @Override
+    protected void onPageReady() {
+        handleOpen(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpen(intent);
+    }
+
+    /** A file opened from the Bluetooth notification / My Files, or shared to the app. */
+    private void handleOpen(Intent in) {
+        if (in == null || in.getBooleanExtra("pp_done", false)) return;
+        String a = in.getAction();
+        final java.util.List<Uri> uris = new java.util.ArrayList<>();
+        if (Intent.ACTION_VIEW.equals(a) && in.getData() != null) uris.add(in.getData());
+        else if (Intent.ACTION_SEND.equals(a)) {
+            Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u != null) uris.add(u);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) {
+            java.util.ArrayList<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (l != null) uris.addAll(l);
+        }
+        if (uris.isEmpty()) return;
+        in.putExtra("pp_done", true);
+        deliver(uris);
     }
 
     private void writeDownload(String name, String mime, String b64) {
@@ -130,6 +236,10 @@ public class MainActivity extends EngineActivity {
                 uris.add(data.getData());
             }
         }
+        deliver(uris);
+    }
+
+    private void deliver(final java.util.List<Uri> uris) {
         pool.execute(() -> {
             JSONArray arr = new JSONArray();
             for (Uri u : uris) {
@@ -157,6 +267,14 @@ public class MainActivity extends EngineActivity {
     private byte[] readAll(Uri u) {
         try (InputStream in = getContentResolver().openInputStream(u)) {
             if (in == null) return null;
+            return readStream(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private byte[] readStream(InputStream in) {
+        try {
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             byte[] buf = new byte[65536];
             int n;

@@ -122,7 +122,7 @@ window.toast=toast;
 /* ===== state ===== */
 let META=LS.get('meta',null);
 let RAW=LS.get('jobs',[]);
-const DEF={stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{}};
+const DEF={stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{},auto:true,autoMtime:0};
 let ST=Object.assign({},DEF,LS.get('state',{}));
 let JOBS=[],BYID={},TODAY=today(),BATCH=null;
 let tab='week',srch={q:'',f:''};
@@ -304,8 +304,9 @@ function render(){
 }
 function welcome(){
   return '<div class="welcome"><h1>PMS Pocket</h1><p class="sub" style="font-size:15px">PMS due dates, ★ key jobs, overdue list and search — offline.</p>'+
-  '<div class="box"><div class="lab">HOW TO LOAD</div><ol><li>On the ship PC: VMA Lover → Planner → PMS → <b>Read from VMA</b> → COPY.</li><li>Copy two files from the VMA Lover folder <b>Data\\Planner</b> to the phone: <b>pms_jobs.tsv</b> and <b>planner.json</b> (stars).</li><li>Tap the button below and pick both files.</li></ol></div>'+
-  '<button class="btn" data-a="import">Choose files</button><button class="btn sec" data-a="restore">Restore from backup</button>'+
+  '<div class="box"><div class="lab">HOW TO LOAD</div><ol><li>On the ship PC: VMA Lover → Planner → PMS → <b>Read from VMA</b> → COPY.</li><li>Send <b>pms_jobs.tsv</b> (and <b>planner.json</b> for stars) from <b>Data\\Planner</b> to the phone by Bluetooth.</li><li>Open this app — it picks the files up from Download by itself. Or tap the file in the Bluetooth notification.</li></ol></div>'+
+  autoBox()+
+  '<button class="btn sec" data-a="import">Choose files by hand</button><button class="btn sec" data-a="restore">Restore from backup</button>'+
   '<p class="hint">Data stays on this phone only.</p></div>';
 }
 function week(){
@@ -471,7 +472,7 @@ function openMenu(){
   const r=META&&META.read?new Date(META.read):null;
   let h='<div class="wrap"><button class="back" data-a="close">‹ Back</button><h1>Menu</h1>'+
   '<div class="box"><div class="lab">DATA</div><div class="sub">VMA export: '+(r?fd(r,true)+' '+String(r.getHours()).padStart(2,'0')+':'+String(r.getMinutes()).padStart(2,'0'):'—')+' · '+JOBS.length+' jobs · ★ '+ST.stars.length+'</div>'+
-  '<button class="btn" data-a="import">Update from files (tsv + planner.json)</button></div>'+
+  autoBox()+'<button class="btn sec" data-a="import">Choose files by hand</button></div>'+
   '<div class="box set"><div class="lab">MY RANKS</div><div class="chips">'+rankList().map(r=>'<button data-rank="'+esc(r)+'" class="'+(ST.ranks.includes(r)?'on':'')+'">'+esc(r)+'</button>').join('')+'</div>'+
   '<div class="chips"><button data-scope="mine" class="'+(ST.scope!=='all'?'on':'')+'">Show mine + ★</button><button data-scope="all" class="'+(ST.scope==='all'?'on':'')+'">Whole ship</button></div></div>'+
   '<div class="box set"><div class="lab">MORNING SUMMARY</div><label>Send it <input type="checkbox" id="dOn" '+(ST.digestOn?'checked':'')+'></label><label>Time <input type="time" id="dT" value="'+esc(ST.digest)+'"></label><button class="btn sec" data-a="testdigest">Show the summary now</button></div>'+
@@ -513,6 +514,9 @@ document.addEventListener('click',e=>{
   if(a==='close'){closeOv();return}
   if(a==='menu'||a==='data'){openMenu();return}
   if(a==='import'){pickFiles();return}
+  if(a==='autoallow'){if(window.Android&&Android.askAuto)Android.askAuto();return}
+  if(a==='autooff'){ST.auto=false;save();reopenAny();return}
+  if(a==='autoon'){ST.auto=true;save();autoScan(true);reopenAny();return}
   if(a==='restore'){pickFiles();return}
   if(a==='backup'){backup();return}
   if(a==='tovma'){openToVma();return}
@@ -534,7 +538,7 @@ function pickFiles(){
   i.onchange=async()=>{const arr=[];for(const f of i.files){const buf=new Uint8Array(await f.arrayBuffer());let s='';for(let k=0;k<buf.length;k+=32768)s+=String.fromCharCode.apply(null,buf.subarray(k,k+32768));arr.push({name:f.name,b64:btoa(s)})}onFilesPicked(arr)};
   i.click();
 }
-window.onFilesPicked=function(list){
+window.onFilesPicked=function(list,src){
   if(!list||!list.length)return;
   let tsv=null,pj=null,bk=null,bad=[];
   for(const f of list){
@@ -565,8 +569,35 @@ window.onFilesPicked=function(list){
   }
   if(bad.length)msg.push('not recognised: '+bad.join(', '));
   build();pushDigests();closeAllOv();tab='week';render();
-  toast(msg.join(' · ')||'Files not recognised');
+  toast((src?src+': ':'')+(msg.join(' · ')||'Files not recognised'));
 };
+/* ===== auto-update from Download (file sent by Bluetooth) ===== */
+function autoCan(){return !!(window.Android&&Android.scanDownloads&&Android.autoSupported&&Android.autoSupported())}
+function autoOk(){return autoCan()&&Android.autoAllowed()}
+function autoBox(){
+  if(!autoCan())return '';
+  let st,btn;
+  if(!ST.auto){st='Off';btn='<button class="btn sec" data-a="autoon">Turn on</button>'}
+  else if(!autoOk()){st='Needs access — Android will ask for “All files access”. The app reads only pms_jobs.tsv and planner.json in Download.';btn='<button class="btn" data-a="autoallow">Allow</button>'}
+  else{st='On — new files from Download load when you open the app';btn='<button class="btn sec" data-a="autooff">Turn off</button>'}
+  return '<div class="box set"><div class="lab">AUTO-UPDATE FROM DOWNLOAD</div><div class="sub">'+st+'</div>'+btn+'</div>';
+}
+let autoBusy=false,autoLoud=false;
+function autoScan(loud){if(!ST.auto||autoBusy||!autoOk())return;autoBusy=true;autoLoud=!!loud;Android.scanDownloads(String(ST.autoMtime||0))}
+window.onAutoFiles=function(list){
+  autoBusy=false;
+  if(!list||!list.length){if(autoLoud)toast('No new pms_jobs.tsv in Download');return}
+  ST.autoMtime=Math.max(ST.autoMtime||0,...list.map(f=>+f.mtime||0));save();
+  const use=list.filter(f=>{
+    if(!/\.tsv$/i.test(f.name))return true;
+    let t;try{t=parseTsv(b64text(f.b64))}catch(e){return false}
+    if(!t)return false;
+    return !(META&&META.read&&t.meta.read&&t.meta.read<=META.read);  // same or older VMA read: skip
+  });
+  if(!use.length){if(autoLoud)toast('Download has no newer VMA export');return}
+  onFilesPicked(use,'From Download');
+};
+function reopenAny(){const k=ovStack[ovStack.length-1];if(k)reopen(k);else render()}
 function backup(){
   const data=JSON.stringify({app:'PMS Pocket',saved:new Date().toISOString(),state:ST});
   const name='PMS Pocket backup '+iso(TODAY)+'.json';
@@ -618,10 +649,13 @@ function pushDigests(){
 
 /* ===== back / resume ===== */
 window.handleBack=()=>{if(!$('#ov').hidden){closeOv();return true}if(tab!=='week'){tab='week';render();return true}return false};
-window.onResumeApp=()=>{const t=today();if(t.getTime()!==TODAY.getTime()){build();render();pushDigests()}};
+window.onResumeApp=()=>{const t=today();if(t.getTime()!==TODAY.getTime()){build();render();pushDigests()}
+  const k=ovStack[ovStack.length-1];if(!RAW.length)render();else if(k==='menu')reopen('menu');
+  autoScan()};
 
 /* ===== start ===== */
 build();render();
+setTimeout(autoScan,300);
 if(JOBS.length){pushDigests();if(ST.digestOn)setTimeout(askNotify,800)}
 </script>
 </body>

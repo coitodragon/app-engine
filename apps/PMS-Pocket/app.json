@@ -15,7 +15,7 @@
     "allowBackup": "false"
   },
   "data": [
-    "PMS jobs and stars come only from files you pick yourself (pms_jobs.tsv and planner.json from VMA Lover).",
+    "PMS jobs and stars come only from the VMA Lover export files (pms_jobs.tsv, planner.json): files you pick or open with the app, or — if you turn on auto-update — the newest such file in your Download folder.",
     "All data stays in the app's storage on this phone and is never sent anywhere. “Erase everything” deletes it.",
     "A backup of your marks is saved to Download/PMS Pocket only when you tap “Save backup”."
   ],
@@ -23,6 +23,11 @@
     {
       "name": "File picker",
       "why": "open the VMA export and backups that you choose; no separate permission"
+    },
+    {
+      "perm": "android.permission.MANAGE_EXTERNAL_STORAGE",
+      "name": "All files access (optional)",
+      "why": "auto-update: when you open the app it looks only in Download (and its Bluetooth / Quick Share folders) for a new pms_jobs.tsv or planner.json sent from the ship PC. No other files are read. Off until you allow it in Android settings."
     },
     {
       "perm": "android.permission.POST_NOTIFICATIONS",
@@ -47,5 +52,6 @@
   ],
   "appXml": "        <receiver\n            android:name=\".DigestReceiver\"\n            android:exported=\"false\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.BOOT_COMPLETED\" />\n                <action android:name=\"com.coito.pmspocket.DIGEST\" />\n            </intent-filter>\n        </receiver>\n",
   "releaseRepo": "coitodragon/coitodragon-apps",
-  "releaseTag": "pms-pocket"
+  "releaseTag": "pms-pocket",
+  "intentFiltersXml": "            <intent-filter>\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:scheme=\"content\" />\n                <data android:mimeType=\"text/tab-separated-values\" />\n                <data android:mimeType=\"text/plain\" />\n                <data android:mimeType=\"application/json\" />\n                <data android:mimeType=\"application/octet-stream\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"text/tab-separated-values\" />\n                <data android:mimeType=\"text/plain\" />\n                <data android:mimeType=\"application/json\" />\n                <data android:mimeType=\"application/octet-stream\" />\n            </intent-filter>\n"
 }
