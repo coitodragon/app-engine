@@ -480,7 +480,7 @@ function openMenu(){
   let h='<div class="wrap"><button class="back" data-a="close">‹ Back</button><h1>Menu</h1>'+
   '<div class="box"><div class="lab">DATA</div><div class="sub">VMA export: '+(r?fd(r,true)+' '+String(r.getHours()).padStart(2,'0')+':'+String(r.getMinutes()).padStart(2,'0'):'—')+' · '+JOBS.length+' jobs · ★ '+ST.stars.length+'</div>'+
   autoBox()+'<button class="btn sec" data-a="import">Choose files by hand</button></div>'+
-  '<div class="box set"><div class="lab">MY RANKS</div><div class="chips">'+rankList().map(r=>'<button data-rank="'+esc(r)+'" class="'+(ST.ranks.includes(r)?'on':'')+'">'+esc(r)+'</button>').join('')+'</div>'+
+  trelloBox()+'<div class="box set"><div class="lab">MY RANKS</div><div class="chips">'+rankList().map(r=>'<button data-rank="'+esc(r)+'" class="'+(ST.ranks.includes(r)?'on':'')+'">'+esc(r)+'</button>').join('')+'</div>'+
   '<div class="chips"><button data-scope="mine" class="'+(ST.scope!=='all'?'on':'')+'">Show mine + ★</button><button data-scope="all" class="'+(ST.scope==='all'?'on':'')+'">Whole ship</button></div></div>'+
   '<div class="box set"><div class="lab">MORNING SUMMARY</div><label>Send it <input type="checkbox" id="dOn" '+(ST.digestOn?'checked':'')+'></label><label>Time <input type="time" id="dT" value="'+esc(ST.digest)+'"></label><button class="btn sec" data-a="testdigest">Show the summary now</button></div>'+
   '<div class="box"><div class="lab">BACKUP</div><div class="sub">Stars, plan, durations and marks (not the VMA export itself).</div><div class="grid2"><button class="btn sec" data-a="backup">Save backup</button><button class="btn sec" data-a="restore">Restore</button></div></div>'+
@@ -515,6 +515,7 @@ document.addEventListener('click',e=>{
   if(d.hrs){ST.hours[d.id]=+d.hrs;save();BYID[d.id].hrs=+d.hrs;reopen('job:'+d.id);return}
   if(d.done){const j=BYID[d.done];if(j.weekly){if(!confirm('This is a weekly job. In VMA weekly jobs are closed as a batch: if you close one on its own, the rest must be closed one by one. Mark only this one anyway?'))return}ST.done[d.done]={on:iso(TODAY),was:j.lastDone};save();toast('Marked: enter in VMA');reopen('job:'+d.done);return}
   if(d.trello){toTrello(d.trello);return}
+  if(d.trcls){ST.trelloCls=d.trcls;save();reopen('menu');return}
   if(d.trq){trelloMany(d.trq==='batch'?BATCH.ids.map(id=>BYID[id]).filter(mine).map(j=>j.id):(TRSETS[d.trq]||[]));return}
   if(d.a==='trstop'){trStop();return}
   if(d.undone){delete ST.done[d.undone];save();reopen('job:'+d.undone);return}
@@ -635,6 +636,22 @@ function trelloBatch(){
   return {name,text:L.join('\n')};
 }
 let trelloLast=null;
+/* Trello has two share targets: "Add card" (new card) and "Add to card" (comment on an existing card). Use "Add card". */
+const TR_BAD=/existing|to.?card|tocard|comment|attach|на карточку|в карточку|комментар/i, TR_GOOD=/add.?card|create|new.?card|addcard|добавить карточку|создать|новая карточка/i;
+function trelloTargets(){try{return JSON.parse(Android.trelloTargets?Android.trelloTargets():'[]')||[]}catch(e){return []}}
+function trelloCls(){
+  const L=trelloTargets();if(!L.length)return '';
+  if(ST.trelloCls&&L.some(t=>t.cls===ST.trelloCls))return ST.trelloCls;
+  const ok=L.filter(t=>!TR_BAD.test(t.cls+' '+t.label));
+  const best=ok.find(t=>TR_GOOD.test(t.cls+' '+t.label))||ok[0]||L[0];
+  return best.cls;
+}
+function trelloBox(){
+  const L=trelloTargets();if(L.length<2)return '';
+  const cur=trelloCls();
+  return '<div class="box set"><div class="lab">TRELLO</div><div class="sub">Which Trello screen opens. Pick the one that makes a NEW card.</div><div class="chips">'+
+    L.map(t=>'<button data-trcls="'+esc(t.cls)+'" class="'+(t.cls===cur?'on':'')+'">'+esc(t.label||t.cls.split('.').pop())+'</button>').join('')+'</div></div>';
+}
 /* Several jobs → several Trello cards: open "Add card" for each in turn; after you save one and come back, the next opens. */
 const TRSETS={};
 function trBtn(items,key){TRSETS[key]=items.map(j=>j.id);if(!window.Android||!Android.shareTrello)return '';const n=items.filter(j=>!(ST.trello||{})[j.id]).length;
@@ -666,7 +683,7 @@ function trResume(){
 function toTrello(id){
   const c=id==='__batch'?trelloBatch():BYID[id]?trelloCard(BYID[id]):null;if(!c)return;
   trelloLast=id;
-  if(window.Android&&Android.shareTrello){Android.shareTrello(c.name,c.text);return}
+  if(window.Android&&Android.shareTrello){Android.shareTrello(c.name,c.text,trelloCls());return}
   if(navigator.share){navigator.share({title:c.name,text:c.text}).then(()=>onShared(true,false),()=>{});return}
   toast('Trello: '+c.name);
 }

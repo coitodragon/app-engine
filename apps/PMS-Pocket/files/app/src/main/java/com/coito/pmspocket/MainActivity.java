@@ -29,7 +29,7 @@ import java.io.OutputStream;
  *  saveFile -> Download/PMS Pocket/ (backup), result to window.onFileSaved(ok,name);
  *  setDigests(json, hour, minute) -> morning notification texts per day (DigestReceiver shows them);
  *  askNotify / notifyAllowed -> Android 13+ notification permission;
- *  shareTrello(subject, text) -> Trello "Add card" (or the share sheet);
+ *  trelloTargets / shareTrello(subject, text, cls) -> Trello "Add card" (or the share sheet);
  *  autoAllowed / askAuto / scanDownloads(sinceMs) -> newest pms_jobs*.tsv / planner*.json in Download
  *    (incl. Bluetooth / Quick Share subfolders) newer than sinceMs, to window.onAutoFiles([{name,b64,mtime}]);
  *  a file opened or shared to the app (Bluetooth notification, My Files) goes to window.onFilesPicked.
@@ -113,23 +113,44 @@ public class MainActivity extends EngineActivity {
             pool.execute(() -> scan(since));
         }
 
-        /** Opens Trello's "Add card" with the job filled in (Trello saves it offline); no Trello → share sheet. */
+        /** Trello's share targets in this phone ("Add card", "Add to card"...): [{cls,label}]. */
         @JavascriptInterface
-        public void shareTrello(final String subject, final String text) {
+        public String trelloTargets() {
+            JSONArray a = new JSONArray();
+            try {
+                Intent t = new Intent(Intent.ACTION_SEND);
+                t.setType("text/plain");
+                t.setPackage("com.trello");
+                android.content.pm.PackageManager pm = getPackageManager();
+                for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(t, 0)) {
+                    JSONObject o = new JSONObject();
+                    o.put("cls", r.activityInfo.name);
+                    o.put("label", String.valueOf(r.loadLabel(pm)));
+                    a.put(o);
+                }
+            } catch (Exception ignored) { }
+            return a.toString();
+        }
+
+        /** Opens the chosen Trello target (cls) with the job filled in; Trello saves it offline. No Trello -> share sheet. */
+        @JavascriptInterface
+        public void shareTrello(final String subject, final String text, final String cls) {
             ui.post(() -> {
-                Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType("text/plain");
-                i.putExtra(Intent.EXTRA_SUBJECT, subject);
-                i.putExtra(Intent.EXTRA_TEXT, text);
                 Intent t = new Intent(Intent.ACTION_SEND);
                 t.setType("text/plain");
                 t.putExtra(Intent.EXTRA_SUBJECT, subject);
+                t.putExtra(Intent.EXTRA_TITLE, subject);
                 t.putExtra(Intent.EXTRA_TEXT, text);
-                t.setPackage("com.trello");
+                if (cls != null && cls.length() > 0) t.setClassName("com.trello", cls);
+                else t.setPackage("com.trello");
                 try {
                     startActivity(t);
                     js("window.onShared&&onShared(true,true)");
-                } catch (ActivityNotFoundException e) {
+                } catch (Exception e) {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    i.putExtra(Intent.EXTRA_TEXT, text);
                     try {
                         startActivity(Intent.createChooser(i, "Send job to"));
                         js("window.onShared&&onShared(true,false)");
