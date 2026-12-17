@@ -1,0 +1,68 @@
+import re,json
+def strip(s):
+    s=re.sub(r'/\*.*?\*/','',s,flags=re.S)
+    return '\n'.join(l.strip() for l in s.split('\n') if l.strip())
+crypt=strip(open('crypt.js').read())
+stub=strip(open('stub.js').read())
+# the lock code that goes into every bookmark: crypt functions + stub (placeholders filled by the page)
+lock='(function(){'+crypt+'\n'+stub+'\n})();'
+bms=[{'name':'PMS доска','color':'#0C66E4','code':open('../out-board.js').read(),
+      'how':'Откройте VMA и нажмите <b>PMS доска</b> → пароль → доска как в Trello поверх VMA (By week / By day, ранги, срок, поиск). Нажатие на работу открывает её страницу VMA для Done / Submit.'},
+     {'name':'PMS → телефон','color':'#8C2F39','code':open('../out-download.js').read(),
+      'how':'На VMA нажмите <b>PMS → телефон</b> → пароль → <b>pms_jobs.tsv</b> в «Загрузках» → правый клик → Отправить → Bluetooth → телефон.'}]
+J=lambda x:json.dumps(x,ensure_ascii=False).replace('</','<\\/')
+page='''<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>PMS Pocket — закладки с паролем</title>
+<style>
+body{font:16px/1.5 Arial,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#14202E;background:#F4F6F9}
+h1{font-size:26px;margin:0 0 6px}.sub{color:#5B6675;margin:0 0 20px}
+.card{background:#fff;border:1px solid #DDE3EA;border-radius:10px;padding:18px 22px;margin:16px 0}
+.btn{display:inline-block;color:#fff;font-weight:bold;padding:12px 22px;border-radius:8px;text-decoration:none;font-size:18px;cursor:grab}
+input{font-size:16px;padding:9px 10px;border:1px solid #9AA5B1;border-radius:6px;width:260px;margin:4px 0}
+button{font:15px Arial;padding:9px 16px;border-radius:6px;border:1px solid #9AA5B1;background:#fff;cursor:pointer}
+button.go{background:#0C66E4;color:#fff;border:0;font-weight:bold}
+textarea{width:100%;height:60px;font:11px monospace;box-sizing:border-box;margin-top:8px}
+.small{color:#5B6675;font-size:14px}.err{color:#AE2E24}.c{text-align:center;margin:14px 0}
+</style></head><body>
+<h1>&#128274; PMS Pocket — закладки с паролем</h1>
+<p class="sub">Код закладок шифруется вашим паролем прямо на этой странице. Пароль никуда не отправляется и нигде не хранится. Без пароля закладка ничего не делает, а её код не прочитать.</p>
+<div class="card"><b>1. Придумайте пароль</b><br>
+<input id="p1" type="password" placeholder="Пароль" autocomplete="new-password"><br>
+<input id="p2" type="password" placeholder="Ещё раз" autocomplete="new-password"><br>
+<button class="go" id="mk">Сделать закладки</button> <span id="msg" class="small"></span>
+<p class="small">Не короче 6 символов. Забыли пароль — откройте эту страницу снова и сделайте закладки с новым паролем (старые удалите).</p></div>
+<div id="out"></div>
+<div class="card small"><b>Важно.</b> Удалить закладку из Firefox может любой, кто сидит за компьютером (это Firefox не запрещает), но без пароля она бесполезна, а вернуть её можно с этой страницы.
+Эта страница сама может сделать закладки с любым паролем, поэтому <b>не оставляйте её на судовом ПК</b>: сделали закладки — удалите файл (копия лежит у вас на Google Drive). Старые закладки без пароля и файлы «kod knopki.txt» тоже удалите.</div>
+<script>
+var LOCK='''+J(lock)+''';
+var BMS='''+J(bms)+''';
+var IT=20000;
+'''+crypt+'''
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+document.getElementById('mk').onclick=function(){
+  var a=document.getElementById('p1').value,b=document.getElementById('p2').value,m=document.getElementById('msg');
+  if(a.length<6){m.className='err';m.textContent='Пароль короче 6 символов';return}
+  if(a!==b){m.className='err';m.textContent='Пароли не совпадают';return}
+  m.className='small';m.textContent='Шифрую…';
+  setTimeout(function(){
+    var h='';
+    BMS.forEach(function(bm,ix){
+      var salt=crypto.getRandomValues(new Uint8Array(16)),k=ppKey(a,salt,IT);
+      var ct=ppXor(k,new TextEncoder().encode(bm.code));
+      var code=LOCK.replace('__NAME__',JSON.stringify(bm.name)).replace('__SALT__',JSON.stringify(ppB64(salt))).replace('__CHK__',JSON.stringify(ppB64(ppChk(k)))).replace('__CT__',JSON.stringify(ppB64(ct))).replace('__IT__',String(IT));
+      var url='javascript:'+encodeURIComponent(code);
+      h+='<div class="card"><b>'+(ix+2)+'. &#128274; '+esc(bm.name)+'</b><p class="c"><a class="btn" style="background:'+bm.color+'" href="'+esc(url)+'" onclick="alert(\\'Не нажимайте здесь — перетащите кнопку на панель закладок Firefox.\\');return false;">&#128274; '+esc(bm.name)+'</a></p>'+
+        '<p class="small">Перетащите кнопку на панель закладок (не видно — Ctrl+Shift+B). '+bm.how+'</p>'+
+        '<details><summary class="small">Код для ручной вставки</summary><textarea readonly id="t'+ix+'">'+esc(url)+'</textarea><button onclick="var t=document.getElementById(\\'t'+ix+'\\');t.select();document.execCommand(\\'copy\\');this.textContent=\\'Скопировано\\'">Скопировать код</button></details></div>';
+    });
+    document.getElementById('out').innerHTML=h;
+    document.getElementById('p1').value='';document.getElementById('p2').value='';
+    m.textContent='Готово. Перетащите кнопки ниже на панель закладок.';
+  },30);
+};
+</script>
+</body></html>
+'''
+open('PMS Pocket - zakladki s parolem.html','w',encoding='utf-8').write(page)
+print(len(page))
