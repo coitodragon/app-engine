@@ -490,6 +490,73 @@ public class BlueService extends Service {
         throw new Proto.ProtoException("offline");
     }
 
+    /**
+     * Connects to the PC and opens an authenticated session. If the PC can't be found by service UUID and
+     * its channel is unknown or stale (older PC builds don't send it), tries channels 1-30 directly;
+     * only a channel that completes our own authenticated handshake is remembered.
+     */
+    private Proto.Channel session(JSONObject p, byte[] key, BluetoothSocket[] hold) throws IOException {
+        String id = p.optString("id"), addr = p.optString("addr");
+        int known = p.optInt("ch", 0);
+        try {
+            BluetoothSocket s = connect(addr, known);
+            hold[0] = s;
+            Proto.Channel ch = guarded(s, 15000, () -> Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), id, key));
+            store.setCh(id, ch.peerCh);
+            return ch;
+        } catch (Proto.ProtoException e) {
+            // real answers from our PC (or a cancel) stop here; anything else means "not found there" - search
+            if ("cancel".equals(e.code) || "unknown".equals(e.code) || "auth".equals(e.code) || "version".equals(e.code)) throw e;
+            closeQuietly(hold[0]);
+            hold[0] = null;
+        } catch (IOException e) {
+            // connected to something that is not our server (stale channel) - search below
+            closeQuietly(hold[0]);
+            hold[0] = null;
+        }
+        BluetoothDevice d = adapter(this).getRemoteDevice(addr);
+        for (int c = 1; c <= 30; c++) {
+            for (String m : new String[]{"createRfcommSocket", "createInsecureRfcommSocket"}) {
+                if (cancel) throw new Proto.ProtoException("cancel");
+                BluetoothSocket s;
+                try {
+                    s = bySocketChannel(d, m, c);
+                    active = s;
+                    s.connect();
+                } catch (Exception e) {
+                    closeQuietly(active);
+                    continue;
+                }
+                try {
+                    final BluetoothSocket fs = s;
+                    Proto.Channel ch = guarded(s, 4000, () -> Proto.clientSession(fs.getInputStream(), fs.getOutputStream(), store.myId(), myName(), id, key));
+                    hold[0] = s;
+                    store.setCh(id, c);
+                    return ch;
+                } catch (Exception e) {
+                    closeQuietly(s);
+                    break; // something answered on this channel but it isn't BlueDrop: next channel
+                }
+            }
+        }
+        throw new Proto.ProtoException("offline");
+    }
+
+    private interface Opener { Proto.Channel open() throws IOException; }
+
+    /** Runs the handshake, closing the socket if the other side stays silent (a wrong service). */
+    private static Proto.Channel guarded(BluetoothSocket s, long ms, Opener o) throws IOException {
+        final boolean[] done = {false};
+        Thread w = new Thread(() -> {
+            try { Thread.sleep(ms); } catch (InterruptedException e) { return; }
+            synchronized (done) { if (!done[0]) closeQuietly(s); }
+        });
+        w.setDaemon(true);
+        w.start();
+        try { return o.open(); }
+        finally { synchronized (done) { done[0] = true; } w.interrupt(); }
+    }
+
     private static BluetoothSocket bySocketChannel(BluetoothDevice d, String method, int ch) throws Exception {
         java.lang.reflect.Method m = d.getClass().getMethod(method, int.class);
         return (BluetoothSocket) m.invoke(d, ch);
@@ -532,11 +599,11 @@ public class BlueService extends Service {
             setBusy("check", "connect", p.optString("name"), "", 0, 0, 0, 0);
             byte[] key = store.key(p.optString("id"));
             if (key == null) throw new Proto.ProtoException("nokey");
-            s = connect(p.optString("addr"), p.optInt("ch", 0));
-            Proto.Channel ch = Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), p.optString("id"), key);
+            BluetoothSocket[] hold = new BluetoothSocket[1];
+            Proto.Channel ch;
+            try { ch = session(p, key, hold); } finally { s = hold[0]; }
             ch.send("t", "bye");
             store.touchPeer(p.optString("id"), null);
-            store.setCh(p.optString("id"), ch.peerCh);
             r.put("ok", true).put("name", p.optString("name"));
         } catch (Proto.ProtoException e) {
             try { r.put("ok", false).put("code", e.code); } catch (Exception ignored) { }
@@ -605,9 +672,9 @@ public class BlueService extends Service {
             for (Uri u : uris) files.add(new UriSource(u));
             byte[] key = store.key(p.optString("id"));
             if (key == null) throw new Proto.ProtoException("nokey");
-            s = connect(p.optString("addr"), p.optInt("ch", 0));
-            Proto.Channel ch = Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), p.optString("id"), key);
-            store.setCh(p.optString("id"), ch.peerCh);
+            BluetoothSocket[] hold = new BluetoothSocket[1];
+            Proto.Channel ch;
+            try { ch = session(p, key, hold); } finally { s = hold[0]; }
             final long[] t0 = {0};
             final int[] doneFiles = {0};
             Proto.sendFiles(ch, files, (i, of, name, done, size) -> {
