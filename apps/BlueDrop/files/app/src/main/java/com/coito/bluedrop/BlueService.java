@@ -460,8 +460,11 @@ public class BlueService extends Service {
         if (addr == null || !BluetoothAdapter.checkBluetoothAddress(addr)) throw new Proto.ProtoException("noaddr");
         BluetoothDevice d = ad.getRemoteDevice(addr);
         IOException last = null;
-        for (int attempt = 0; attempt < 2; attempt++) {
-            BluetoothSocket s = d.createRfcommSocketToServiceRecord(Proto.SERVICE);
+        // 1-2: secure (needs the usual pairing), 3: insecure (some PC adapters refuse an extra auth request).
+        // Our own pair key protects the data either way.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            BluetoothSocket s = attempt < 2 ? d.createRfcommSocketToServiceRecord(Proto.SERVICE)
+                    : d.createInsecureRfcommSocketToServiceRecord(Proto.SERVICE);
             active = s;
             try {
                 s.connect();

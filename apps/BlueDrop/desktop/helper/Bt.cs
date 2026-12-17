@@ -126,6 +126,8 @@ static unsafe class Win
 
 public sealed class BtTransport : ITransport
 {
+    public string Local { get; private set; } = "";
+    public int Channel { get; private set; }
     IntPtr srv = IntPtr.Zero;
     IntPtr sdpSockaddr = IntPtr.Zero, sdpCsAddr = IntPtr.Zero, sdpGuid = IntPtr.Zero, sdpName = IntPtr.Zero;
     static bool started;
@@ -145,13 +147,14 @@ public sealed class BtTransport : ITransport
         Start();
         var s = Win.socket(Win.AF_BTH, Win.SOCK_STREAM, Win.BTHPROTO_RFCOMM);
         if (s == Win.INVALID) throw new IOException("nobt");
-        int on = 1;
-        Win.setsockopt(s, Win.SOL_RFCOMM, Win.SO_BTH_AUTHENTICATE, ref on, 4); // only paired devices
         var a = new Win.SOCKADDR_BTH { addressFamily = Win.AF_BTH, btAddr = 0, serviceClassId = Guid.Empty, port = Win.BT_PORT_ANY };
         int len = Marshal.SizeOf<Win.SOCKADDR_BTH>();
-        if (Win.bind(s, ref a, len) != 0 || Win.listen(s, 4) != 0) { Win.closesocket(s); throw new IOException("nobt"); }
-        Win.getsockname(s, ref a, ref len);
-        Register(a);
+        if (Win.bind(s, ref a, len) != 0) { Win.closesocket(s); throw new IOException("nobt bind " + Win.WSAGetLastError()); }
+        if (Win.getsockname(s, ref a, ref len) != 0) { Win.closesocket(s); throw new IOException("nobt name " + Win.WSAGetLastError()); }
+        Local = a.btAddr == 0 ? "" : Format(a.btAddr);
+        Channel = (int)a.port;
+        try { Register(a); } catch { Win.closesocket(s); Unregister(); throw; }
+        if (Win.listen(s, 4) != 0) { Win.closesocket(s); Unregister(); throw new IOException("nobt listen " + Win.WSAGetLastError()); }
         srv = s;
     }
 

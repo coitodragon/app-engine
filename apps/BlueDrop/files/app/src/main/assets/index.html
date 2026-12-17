@@ -119,7 +119,7 @@ var ERR = {
   nokey: 'Ключ устройства не читается. Удалите устройство и добавьте заново.',
   btoff: 'Bluetooth выключен.',
   noaddr: 'Не знаю адрес устройства. Добавьте его заново.',
-  offline: DESK ? 'Телефон не отвечает. На телефоне в BlueDrop включено «Принимать при погасшем экране»? Bluetooth включён?' : 'ПК не отвечает. На ПК запущен BlueDrop? Bluetooth включён? Телефон сопряжён с ПК в настройках Bluetooth?',
+  offline: DESK ? 'Телефон не отвечает. На телефоне в BlueDrop включено «Принимать при погасшем экране»? Bluetooth включён?' : 'ПК не отвечает. Проверьте: на ПК открыт BlueDrop и слева «Готов принимать»; адрес выбранного ПК здесь совпадает с «Адрес Bluetooth этого ПК» в BlueDrop на ПК. Если не совпадает — удалите старое сопряжение в настройках Bluetooth телефона и сопрягите ПК заново.',
   nopair: 'На ПК не открыт код. Нажмите на ПК «Добавить телефон» и введите новый код.',
   badcode: 'Неверный код.',
   locked: 'Этот код больше не действует (5 ошибок). Нажмите на ПК «Новый код».',
@@ -315,7 +315,9 @@ function deskMain() {
   }
   h += pairCard();
   h += '<section class="card"><div class="row"><span class="dot ' + (S.listening ? 'on' : 'off') + '" aria-hidden="true"></span><div class="grow"><div class="title" style="font-size:16px">' + (S.listening ? 'Готов принимать' : 'Bluetooth недоступен') + '</div>' +
-    '<div class="sub">Файлы с телефона: ' + esc(S.folder || 'Загрузки\\BlueDrop') + '</div></div></div>' +
+    '<div class="sub">Файлы с телефона: ' + esc(S.folder || 'Загрузки\\BlueDrop') + '</div>' +
+    (S.adapter ? '<div class="sub">Адрес Bluetooth этого ПК: <b class="mono">' + esc(S.adapter) + '</b>' + (S.channel ? ' · канал ' + S.channel : '') + '</div><div class="small">На телефоне выбирайте ПК с этим же адресом.</div>' : '') +
+    (!S.listening && S.btError ? '<div class="small">Причина: ' + esc(S.btError) + '</div>' : '') + '</div></div>' +
     '<button class="btn sec" style="margin-top:10px" onclick="call(\'openFolder\')">' + I.folder + ' Открыть папку</button>' +
     '<button class="btn ghost" onclick="go(\'set\')">Защита и настройки</button></section>';
   h += '</div><div class="col">';

@@ -19,6 +19,7 @@ static class Program
     static readonly object outLock = new();
     static StreamWriter stdout = null!;
     static volatile bool listening, hasBt = true;
+    static volatile string btError = "";
     static volatile JsonObject? busy;
     static volatile bool cancel;
     static volatile Stream? active;
@@ -117,7 +118,8 @@ static class Program
             ["state"] = new JsonObject
             {
                 ["hasBt"] = hasBt, ["listening"] = listening, ["devices"] = devs, ["target"] = store.Target,
-                ["recent"] = rec, ["pair"] = pw.Json(), ["busy"] = busy?.DeepClone(), ["folder"] = downloads, ["myId"] = store.MyId
+                ["recent"] = rec, ["pair"] = pw.Json(), ["btError"] = btError,
+                ["adapter"] = (bt as BtTransport)?.Local ?? "", ["channel"] = (bt as BtTransport)?.Channel ?? 0, ["busy"] = busy?.DeepClone(), ["folder"] = downloads, ["myId"] = store.MyId
             }
         });
     }
@@ -146,6 +148,7 @@ static class Program
             {
                 bt.Listen();
                 hasBt = true;
+                btError = "";
                 listening = true;
                 Emit("state");
                 while (true)
@@ -155,8 +158,9 @@ static class Program
                     lock (jobLock) Handle(s, addr);
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                btError = ex.Message;
                 bool was = listening;
                 listening = false;
                 hasBt = false;
