@@ -1,7 +1,7 @@
 /* PMS board over VMA: Trello-like columns, filter by ranks / days / text; a card opens the VMA job page (you submit it there). */
 (async function(){
 var old=document.getElementById('ppb');if(old){old.remove();return;}
-var KEY='ppBoard1',S={ranks:['C/O','2/O','ACO'],days:30,q:'',queue:false,opened:{}};
+var KEY='ppBoard1',S={ranks:['C/O','2/O','ACO'],days:30,q:'',queue:false,opened:{},view:'week',wk:0};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv)for(var k in sv)S[k]=sv[k];}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 var R=document.createElement('div');R.id='ppb';
@@ -17,6 +17,7 @@ var css='#ppb{position:fixed;inset:0;z-index:2147483646;background:#0F1B2D;color
 '#ppb .sep{width:1px;height:22px;background:#33445C}'+
 '#ppb .bd{flex:1;display:flex;gap:12px;overflow-x:auto;padding:12px 14px;align-items:flex-start}'+
 '#ppb .col{background:#F1F2F4;border-radius:12px;min-width:290px;width:290px;max-height:100%;display:flex;flex-direction:column}'+
+'#ppb .col.dy{min-width:250px;width:250px}'+
 '#ppb .col h3{margin:0;padding:10px 12px 6px;font-size:14px;font-weight:bold;color:#172B4D;display:flex;justify-content:space-between}'+
 '#ppb .col h3 span{font-weight:normal;color:#626F86}'+
 '#ppb .cs{overflow-y:auto;padding:4px 8px 10px}'+
@@ -54,6 +55,8 @@ var h='<b class="t">PMS board</b>';
 rankList().forEach(function(r){h+='<button class="ch'+(S.ranks.indexOf(r)>=0?' on':'')+'" data-rank="'+esc(r)+'">'+esc(r)+'</button>';});
 h+='<span class="sep"></span>';
 [7,14,30,60,90].forEach(function(d){h+='<button class="ch'+(S.days===d?' on':'')+'" data-days="'+d+'">'+d+' d</button>';});
+h+='<span class="sep"></span><button class="ch'+(S.view==='week'?' on':'')+'" data-view="week">By week</button><button class="ch'+(S.view==='day'?' on':'')+'" data-view="day">By day</button>';
+if(S.view==='day'){var nw=Math.ceil(S.days/7);h+='<span class="sep"></span>';for(var w=0;w<nw;w++){h+='<button class="ch'+(S.wk===w?' on':'')+'" data-wk="'+w+'">'+(w===0?'This week':w===1?'Next week':'Week '+(w+1))+'</button>';}h+='<button class="ch'+(S.wk===-1?' on':'')+'" data-wk="-1">All '+S.days+' d</button>';}
 h+='<span class="sep"></span><button class="ch'+(S.queue?' on':'')+'" data-a="queue">IN QUEUE</button>';
 h+='<input class="q" placeholder="Search: pump, ballast, 1861606…" value="'+esc(S.q)+'">';
 h+='<button class="bt" data-a="reload" title="Read VMA again after you submitted jobs">↻ Refresh</button><button class="bt" data-a="tsv" title="pms_jobs.tsv for PMS Pocket">⬇ For phone</button>';
@@ -78,22 +81,30 @@ function draw(){
 header();
 var L=ROWS.filter(function(j){return mine(j)&&match(j)&&(S.queue||!j.queue);});
 var W=L.filter(function(j){return j.weekly&&j.left!=null;}),O=L.filter(function(j){return !j.weekly;});
-var cols=[{t:'Overdue',items:[]}];
+var cols=[];
+if(S.view==='day'){
+var nw=Math.ceil(S.days/7);if(S.wk>=nw)S.wk=0;
+var a0=S.wk>=0?S.wk*7:0,a1=S.wk>=0?Math.min(S.days-1,S.wk*7+6):S.days-1;
+if(a0===0)cols.push({t:'Overdue',items:[]});
+for(var dd=a0;dd<=a1;dd++){var dt=new Date(T0.getTime()+dd*DAY);cols.push({t:(dd===0?'Today':dd===1?'Tomorrow':WD[dt.getDay()])+' '+fd(dt),a:dd,b:dd,items:[],day:1});}
+}else{
+cols.push({t:'Overdue',items:[]});
 var n=Math.ceil(S.days/7);
-for(var w=0;w<n;w++){var a=w*7,b2=Math.min(S.days,w*7+6);var d1=new Date(T0.getTime()+a*DAY),d2=new Date(T0.getTime()+b2*DAY);
-cols.push({t:(w===0?'This week':w===1?'Next week':'Week '+(w+1))+' · '+fd(d1)+'–'+fd(d2),a:a,b:b2,items:[]});}
+for(var w=0;w<n;w++){var a=w*7,b2=Math.min(S.days-1,w*7+6);var d1=new Date(T0.getTime()+a*DAY),d2=new Date(T0.getTime()+b2*DAY);
+cols.push({t:(w===0?'This week':w===1?'Next week':'Week '+(w+1))+' · '+fd(d1)+'–'+fd(d2),a:a,b:b2,items:[],wk:w});}
+}
 var rh={t:'Running hours',items:[]};
 O.forEach(function(j){
 if(j.left==null){if(j.rhStatus==='alarm'||j.rhStatus==='warn')rh.items.push(j);return;}
-if(j.left<0){cols[0].items.push(j);return;}
+if(j.left<0){if(cols[0].t==='Overdue')cols[0].items.push(j);return;}
 for(var i=1;i<cols.length;i++)if(j.left>=cols[i].a&&j.left<=cols[i].b){cols[i].items.push(j);return;}
 });
 if(rh.items.length)cols.push(rh);
 var h='';
 cols.forEach(function(c,ci){
 c.items.sort(function(x,y){return (x.left==null?1e9:x.left)-(y.left==null?1e9:y.left);});
-h+='<div class="col"><h3>'+esc(c.t)+'<span>'+c.items.length+'</span></h3><div class="cs">';
-if(ci===0||ci===1){var wk=W.filter(function(j){return ci===0?j.left<0:(j.left>=0&&j.left<=6);});
+h+='<div class="col'+(c.day?' dy':'')+'"><h3'+(c.wk!=null?' data-zoom="'+c.wk+'" title="Show this week by day" style="cursor:pointer"':'')+'>'+esc(c.t)+(c.wk!=null?' ›':'')+'<span>'+c.items.length+'</span></h3><div class="cs">';
+if(true){var wk=W.filter(function(j){return c.t==='Overdue'?j.left<0:(c.a!=null&&j.left>=c.a&&j.left<=c.b);});
 if(wk.length){var wd=wk[0].due;h+='<a class="cd" style="background:#172B4D;color:#fff" href="'+esc(location.origin+'/vma/ism/batchweekly?vslid='+VSL)+'" target="_blank"><span class="lb" style="background:#F8E6A0;color:#7F5F01">due '+fd(wd)+'</span><div class="n">Weekly · '+wk.length+' jobs</div><div class="m" style="color:#C9D3DE">Close as ONE batch: Batch Reporting of Weekly Jobs</div></a>';}}
 c.items.slice(0,300).forEach(function(j){h+=card(j);});
 if(c.items.length>300)h+='<div class="m" style="color:#626F86">+'+(c.items.length-300)+' more — use search</div>';
@@ -109,6 +120,7 @@ var rl=rankList();S.ranks=S.ranks.filter(function(r){return rl.indexOf(r)>=0;});
 catch(e){HD.innerHTML='<b class="t">PMS board</b><span class="msg" style="padding:0;font-size:14px;color:#FFB3AB">'+esc(e.message||e)+'</span><button class="x" data-a="close">Close ✕</button>';}
 }
 R.addEventListener('click',function(e){
+var z=e.target.closest('h3[data-zoom]');if(z){S.view='day';S.wk=+z.getAttribute('data-zoom');save();draw();BD.scrollLeft=0;return;}
 var b=e.target.closest('button,a.cd');if(!b)return;
 if(b.tagName==='A'){var id=b.getAttribute('data-id');if(id){S.opened[id]=fd(new Date());save();b.classList.add('op');}return;}
 var d=b.dataset;
@@ -118,6 +130,8 @@ if(d.a==='tsv'){ppDownload(ROWS,VSL);return;}
 if(d.a==='queue'){S.queue=!S.queue;save();draw();return;}
 if(d.rank){var i=S.ranks.indexOf(d.rank);if(i<0)S.ranks.push(d.rank);else S.ranks.splice(i,1);save();draw();return;}
 if(d.days){S.days=+d.days;save();draw();return;}
+if(d.view){S.view=d.view;save();draw();return;}
+if(d.wk!=null){S.wk=+d.wk;save();draw();return;}
 });
 document.addEventListener('keydown',function k(e){if(e.key==='Escape'&&document.getElementById('ppb')){R.remove();document.removeEventListener('keydown',k);}});
 load();
