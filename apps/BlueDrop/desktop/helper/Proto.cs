@@ -18,6 +18,8 @@ public sealed class ProtoException : IOException
 public static class Proto
 {
     public static readonly Guid Service = new("f6c85c48-9a01-44b9-b579-eb4f8834fbf6");
+    /// <summary>RFCOMM channel our server listens on; sent to the phone as a hint for when SDP lookup fails.</summary>
+    public static volatile int MyChannel;
     public const int Version = 1;
     public const int MaxFrame = 256 * 1024;
     public const int Chunk = 48 * 1024;
@@ -272,7 +274,7 @@ public static class Proto
             var pubS = ec.ExportSubjectPublicKeyInfo();
             var z = Ecdh(ec, pubC);
             var ns = Random(16);
-            WriteJson(s, new JsonObject { ["t"] = "pair", ["id"] = myId, ["name"] = myName, ["ns"] = B64(ns), ["pub"] = B64(pubS) });
+            WriteJson(s, new JsonObject { ["t"] = "pair", ["id"] = myId, ["name"] = myName, ["ns"] = B64(ns), ["pub"] = B64(pubS), ["ch"] = MyChannel });
             var salt = Cat(nc, ns);
             var kc = Hkdf(z, salt, "BlueDrop confirm v1", 32);
             var c = ReadJson(s);
@@ -295,7 +297,7 @@ public static class Proto
         var ns2 = Random(16);
         WriteJson(s, new JsonObject
         {
-            ["t"] = "chal", ["id"] = myId, ["name"] = myName, ["ns"] = B64(ns2),
+            ["t"] = "chal", ["id"] = myId, ["name"] = myName, ["ns"] = B64(ns2), ["ch"] = MyChannel,
             ["mac"] = B64(Hmac(k, Pack("S1", nc, ns2, U(cid), U(myId))))
         });
         var a = ReadJson(s);
@@ -310,7 +312,7 @@ public static class Proto
     public static Channel ClientSession(Stream s, string myId, string myName, string peerId, byte[] key)
     {
         var nc = Random(16);
-        WriteJson(s, new JsonObject { ["t"] = "hello", ["v"] = Version, ["mode"] = "session", ["id"] = myId, ["name"] = myName, ["nc"] = B64(nc) });
+        WriteJson(s, new JsonObject { ["t"] = "hello", ["v"] = Version, ["mode"] = "session", ["id"] = myId, ["name"] = myName, ["nc"] = B64(nc), ["ch"] = MyChannel });
         var r = ReadJson(s);
         if (Str(r, "t") != "chal") throw new ProtoException("proto");
         if (Str(r, "id") != peerId) throw new ProtoException("auth");

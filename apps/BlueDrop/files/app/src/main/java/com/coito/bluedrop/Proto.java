@@ -197,6 +197,8 @@ public final class Proto {
     public static final class Paired {
         public String peerId, peerName, fp;
         public byte[] key;
+        /** PC's RFCOMM channel (hint for when SDP lookup fails), 0 = unknown. */
+        public int ch;
     }
 
     public static Paired clientPair(InputStream in, OutputStream out, String myId, String myName, String code) throws IOException {
@@ -230,6 +232,7 @@ public final class Proto {
         Paired p = new Paired();
         p.peerId = sid;
         p.peerName = r.optString("name", "PC");
+        p.ch = r.optInt("ch", 0);
         p.key = hkdf(z, salt, "BlueDrop pair v1", 32);
         p.fp = fingerprint(p.key);
         return p;
@@ -249,6 +252,8 @@ public final class Proto {
         private final byte[] kOut, kIn;
         private long nOut, nIn;
         public final String peerId, peerName;
+        /** Peer's RFCOMM channel from its handshake (PC only), 0 = unknown. */
+        public int peerCh;
 
         Channel(InputStream in, OutputStream out, byte[] kOut, byte[] kIn, String peerId, String peerName) {
             this.in = in instanceof DataInputStream ? in : new DataInputStream(in);
@@ -351,6 +356,7 @@ public final class Proto {
         catch (org.json.JSONException e) { throw new ProtoException("json"); }
         writeJson(out, a);
         Channel ch = keys(in, out, key, nc, ns, true, peerId, r.optString("name", ""));
+        ch.peerCh = r.optInt("ch", 0);
         ch.recvCtl("ready");
         return ch;
     }
@@ -378,6 +384,7 @@ public final class Proto {
             throw new ProtoException("auth");
         }
         Channel ch = keys(in, out, key, nc, ns, false, cid, h.optString("name", ""));
+        ch.peerCh = h.optInt("ch", 0);
         ch.send("t", "ready");
         return ch;
     }

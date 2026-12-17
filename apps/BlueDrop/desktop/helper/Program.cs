@@ -147,6 +147,7 @@ static class Program
             try
             {
                 bt.Listen();
+                Proto.MyChannel = (bt as BtTransport)?.Channel ?? 0;
                 hasBt = true;
                 btError = "";
                 listening = true;

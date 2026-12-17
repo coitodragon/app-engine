@@ -360,6 +360,7 @@ public class BlueService extends Service {
             String addr = "";
             try { addr = s.getRemoteDevice().getAddress(); } catch (SecurityException ignored) { }
             store.touchPeer(ch.peerId, addr);
+            store.setCh(ch.peerId, ch.peerCh);
             JSONObject p = store.peer(ch.peerId);
             peerName = p != null ? p.optString("name") : ch.peerName;
             final String pn = peerName;
@@ -454,29 +455,44 @@ public class BlueService extends Service {
 
     /* ---------------- client: phone -> PC ---------------- */
 
-    private BluetoothSocket connect(String addr) throws IOException {
+    private BluetoothSocket connect(String addr, int ch) throws IOException {
         BluetoothAdapter ad = adapter(this);
         if (ad == null || !ad.isEnabled()) throw new Proto.ProtoException("btoff");
         if (addr == null || !BluetoothAdapter.checkBluetoothAddress(addr)) throw new Proto.ProtoException("noaddr");
+        try { ad.cancelDiscovery(); } catch (Exception ignored) { } // a running scan breaks RFCOMM connects
         BluetoothDevice d = ad.getRemoteDevice(addr);
-        IOException last = null;
-        // 1-2: secure (needs the usual pairing), 3: insecure (some PC adapters refuse an extra auth request).
+        // 0: by service UUID (SDP lookup on the PC), secure.
+        // 1-2: straight to the channel the PC told us (skips SDP, which some Windows PCs don't answer), secure / insecure.
+        // 3: by UUID, insecure (some PC adapters refuse an extra auth request).
         // Our own pair key protects the data either way.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            BluetoothSocket s = attempt < 2 ? d.createRfcommSocketToServiceRecord(Proto.SERVICE)
-                    : d.createInsecureRfcommSocketToServiceRecord(Proto.SERVICE);
+        int[] order = ch > 0 ? new int[]{0, 1, 2, 3} : new int[]{0, 3, 0};
+        for (int k = 0; k < order.length; k++) {
+            BluetoothSocket s;
+            try {
+                switch (order[k]) {
+                    case 1: s = bySocketChannel(d, "createRfcommSocket", ch); break;
+                    case 2: s = bySocketChannel(d, "createInsecureRfcommSocket", ch); break;
+                    case 3: s = d.createInsecureRfcommSocketToServiceRecord(Proto.SERVICE); break;
+                    default: s = d.createRfcommSocketToServiceRecord(Proto.SERVICE);
+                }
+            } catch (Exception e) { continue; }
+            if (s == null) continue;
             active = s;
             try {
                 s.connect();
                 return s;
             } catch (IOException e) {
-                last = e;
                 closeQuietly(s);
                 if (cancel) throw new Proto.ProtoException("cancel");
-                try { Thread.sleep(1200); } catch (InterruptedException ie) { break; }
+                try { Thread.sleep(800); } catch (InterruptedException ie) { break; }
             }
         }
         throw new Proto.ProtoException("offline");
+    }
+
+    private static BluetoothSocket bySocketChannel(BluetoothDevice d, String method, int ch) throws Exception {
+        java.lang.reflect.Method m = d.getClass().getMethod(method, int.class);
+        return (BluetoothSocket) m.invoke(d, ch);
     }
 
     private void doPair(String addr, String code) {
@@ -486,9 +502,10 @@ public class BlueService extends Service {
         acquireWake();
         try {
             setBusy("pair", "connect", "ПК", "", 0, 0, 0, 0);
-            s = connect(addr);
+            s = connect(addr, 0);
             Proto.Paired p = Proto.clientPair(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), code);
             store.savePeer(p.peerId, p.peerName, addr, p.fp, p.key);
+            store.setCh(p.peerId, p.ch);
             r.put("t", "pair").put("ok", true).put("name", p.peerName).put("fp", p.fp);
         } catch (Proto.ProtoException e) {
             try { r.put("t", "pair").put("ok", false).put("code", e.code).put("left", e.left); } catch (Exception ignored) { }
@@ -515,10 +532,11 @@ public class BlueService extends Service {
             setBusy("check", "connect", p.optString("name"), "", 0, 0, 0, 0);
             byte[] key = store.key(p.optString("id"));
             if (key == null) throw new Proto.ProtoException("nokey");
-            s = connect(p.optString("addr"));
+            s = connect(p.optString("addr"), p.optInt("ch", 0));
             Proto.Channel ch = Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), p.optString("id"), key);
             ch.send("t", "bye");
             store.touchPeer(p.optString("id"), null);
+            store.setCh(p.optString("id"), ch.peerCh);
             r.put("ok", true).put("name", p.optString("name"));
         } catch (Proto.ProtoException e) {
             try { r.put("ok", false).put("code", e.code); } catch (Exception ignored) { }
@@ -587,8 +605,9 @@ public class BlueService extends Service {
             for (Uri u : uris) files.add(new UriSource(u));
             byte[] key = store.key(p.optString("id"));
             if (key == null) throw new Proto.ProtoException("nokey");
-            s = connect(p.optString("addr"));
+            s = connect(p.optString("addr"), p.optInt("ch", 0));
             Proto.Channel ch = Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), p.optString("id"), key);
+            store.setCh(p.optString("id"), ch.peerCh);
             final long[] t0 = {0};
             final int[] doneFiles = {0};
             Proto.sendFiles(ch, files, (i, of, name, done, size) -> {

@@ -106,6 +106,19 @@ final class Store {
         sp.edit().putString("peers", a.toString()).apply();
     }
 
+    /** Remembers the PC's RFCOMM channel (only after an authenticated session). */
+    synchronized void setCh(String id, int ch) {
+        if (ch <= 0 || ch > 30) return;
+        JSONArray a = peers();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject p = a.optJSONObject(i);
+            if (p != null && p.optString("id").equals(id)) {
+                try { p.put("ch", ch); } catch (Exception ignored) { }
+            }
+        }
+        sp.edit().putString("peers", a.toString()).apply();
+    }
+
     synchronized void forget(String id) {
         JSONArray a = peers(), r = new JSONArray();
         for (int i = 0; i < a.length(); i++) {
