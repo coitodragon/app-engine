@@ -21,7 +21,8 @@ SANTOS = grid([(6.5, 10, 1), (11, 13, 1), (15.5, 19, 1)])
 ACO1 = grid([(1.5, 3, 1), (4, 6.5, 1), (7.5, 12, 1), (13, 18, 1)])
 SCHED = grid([(8, 12, 1), (13, 17, 1)])
 CREW = [('2/O', 'Hanif Test', HANIF), ('MSM - CAT', 'Santos Test', SANTOS), ('ACO', 'Kuznetsov Test', ACO1),
-        ('OS', 'Empty Day', None), ('BSN', 'Filled Other', grid([(8, 12, 1), (13, 17, 1), (20, 22, 1)])), ('AB', 'Lost Save', SCHED)]
+        ('OS', 'Empty Day', None), ('BSN', 'Filled Other', grid([(8, 12, 1), (13, 17, 1), (20, 22, 1)])), ('AB', 'Lost Save', SCHED),
+        ('ACO', 'Real 17.12', grid([(5.5, 12, 1), (13, 20, 1)]))]   # saved in live VMA 17.12 23:45: VMA check "no violations"
 IDS = [str(30001 + i) for i in range(len(CREW))]
 DB = {}            # (id, day) -> [hours, comment]
 for pid, (r, n, h) in zip(IDS, CREW):
@@ -91,6 +92,7 @@ with sync_playwright() as pw:
     rows = pg.locator('#wrz tbody tr')
     fl = [rows.nth(i).locator('.fl').all_inner_texts() for i in range(len(CREW))]
     ok(fl[0] == [] and fl[1] == [], 'Hanif and Santos: no remarks (as VMA) %s' % fl[:2])
+    ok(fl[6] == [], 'ACO 17.12 (rest 20:00→05:30 over midnight): no "6 h" remark, as VMA %s' % fl[6])
     ok(len(fl[2]) == 1 and 'не в 2 периода' in fl[2][0] and 'отдых < 10' not in fl[2][0], 'ACO test 1: "two periods", rest ≥ 10 %s' % fl[2])
     def cells(i): return pg.evaluate("i=>[...document.querySelectorAll('#wrz tbody tr')[i].querySelectorAll('.g i')].map(x=>getComputedStyle(x).backgroundColor)", i)
     # 1) only the empty day, from schedule

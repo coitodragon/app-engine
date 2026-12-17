@@ -131,6 +131,8 @@ function vmaRules(prev,h){
   var seq=prev.concat(h),first={};
   for(var k=1;k<=48;k++){
     var w=seq.slice(k,k+48),runs=[],gaps=[],cur=0,work=0,seenRest=false,rest=0;
+    /* a rest that began before the window counts whole (VMA: ACO 17.12, rest 18:00→05:30 over midnight, no "6 h" remark) */
+    if(w[0]===0)for(var j=k-1;j>=0&&seq[j]===0;j--)cur++;
     for(var i=0;i<48;i++){
       if(w[i]===0){rest++;if(work&&seenRest)gaps.push(work);work=0;cur++;seenRest=true;}
       else{if(cur)runs.push(cur);cur=0;work++;}
