@@ -149,7 +149,7 @@ static class Program
                 bt.Listen();
                 Proto.MyChannel = (bt as BtTransport)?.Channel ?? 0;
                 hasBt = true;
-                btError = "";
+                btError = (bt as BtTransport)?.SdpError ?? "";
                 listening = true;
                 Emit("state");
                 while (true)

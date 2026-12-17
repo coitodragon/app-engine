@@ -128,6 +128,7 @@ public sealed class BtTransport : ITransport
 {
     public string Local { get; private set; } = "";
     public int Channel { get; private set; }
+    public string SdpError { get; private set; } = "";
     IntPtr srv = IntPtr.Zero;
     IntPtr sdpSockaddr = IntPtr.Zero, sdpCsAddr = IntPtr.Zero, sdpGuid = IntPtr.Zero, sdpName = IntPtr.Zero;
     static bool started;
@@ -153,7 +154,10 @@ public sealed class BtTransport : ITransport
         if (Win.getsockname(s, ref a, ref len) != 0) { Win.closesocket(s); throw new IOException("nobt name " + Win.WSAGetLastError()); }
         Local = a.btAddr == 0 ? "" : Format(a.btAddr);
         Channel = (int)a.port;
-        try { Register(a); } catch { Win.closesocket(s); Unregister(); throw; }
+        // Without the SDP record the phone can't look us up by UUID, but it still finds us by channel
+        // (it remembers the channel or tries channels 1-30), so keep listening either way.
+        SdpError = "";
+        try { Register(a); } catch (Exception e) { Unregister(); SdpError = e.Message; }
         if (Win.listen(s, 4) != 0) { Win.closesocket(s); Unregister(); throw new IOException("nobt listen " + Win.WSAGetLastError()); }
         srv = s;
     }
