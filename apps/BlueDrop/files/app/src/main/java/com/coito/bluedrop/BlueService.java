@@ -490,30 +490,33 @@ public class BlueService extends Service {
         throw new Proto.ProtoException("offline");
     }
 
+    /** Our own handshake on a connected socket (session or pairing). */
+    private interface Shake<T> { T run(BluetoothSocket s) throws IOException; }
+
+    /** Codes that are real answers from our PC (or a cancel): stop, don't search other channels. */
+    private static boolean final_(String code) {
+        return "cancel".equals(code) || "unknown".equals(code) || "auth".equals(code) || "version".equals(code)
+                || "badcode".equals(code) || "locked".equals(code) || "nopair".equals(code);
+    }
+
     /**
-     * Connects to the PC and opens an authenticated session. If the PC can't be found by service UUID and
-     * its channel is unknown or stale (older PC builds don't send it), tries channels 1-30 directly;
-     * only a channel that completes our own authenticated handshake is remembered.
+     * Connects to the PC and runs the handshake. If the PC can't be found by service UUID (Windows doesn't
+     * always publish it) and its known channel doesn't work, tries channels 1-30 directly; only a channel
+     * where our own handshake succeeds is used. found[0] = the channel that worked by direct search, else 0.
      */
-    private Proto.Channel session(JSONObject p, byte[] key, BluetoothSocket[] hold) throws IOException {
-        String id = p.optString("id"), addr = p.optString("addr");
-        int known = p.optInt("ch", 0);
+    private <T> T reach(String addr, int known, Shake<T> shake, BluetoothSocket[] hold, int[] found) throws IOException {
+        found[0] = 0;
         try {
             BluetoothSocket s = connect(addr, known);
             hold[0] = s;
-            Proto.Channel ch = guarded(s, 15000, () -> Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), id, key));
-            store.setCh(id, ch.peerCh);
-            return ch;
+            return guarded(s, 15000, () -> shake.run(s));
         } catch (Proto.ProtoException e) {
-            // real answers from our PC (or a cancel) stop here; anything else means "not found there" - search
-            if ("cancel".equals(e.code) || "unknown".equals(e.code) || "auth".equals(e.code) || "version".equals(e.code)) throw e;
-            closeQuietly(hold[0]);
-            hold[0] = null;
+            if (final_(e.code)) throw e;
         } catch (IOException e) {
             // connected to something that is not our server (stale channel) - search below
-            closeQuietly(hold[0]);
-            hold[0] = null;
         }
+        closeQuietly(hold[0]);
+        hold[0] = null;
         BluetoothDevice d = adapter(this).getRemoteDevice(addr);
         for (int c = 1; c <= 30; c++) {
             for (String m : new String[]{"createRfcommSocket", "createInsecureRfcommSocket"}) {
@@ -529,10 +532,14 @@ public class BlueService extends Service {
                 }
                 try {
                     final BluetoothSocket fs = s;
-                    Proto.Channel ch = guarded(s, 4000, () -> Proto.clientSession(fs.getInputStream(), fs.getOutputStream(), store.myId(), myName(), id, key));
+                    T r = guarded(s, 4000, () -> shake.run(fs));
                     hold[0] = s;
-                    store.setCh(id, c);
-                    return ch;
+                    found[0] = c;
+                    return r;
+                } catch (Proto.ProtoException e) {
+                    closeQuietly(s);
+                    if (final_(e.code)) throw e; // our PC answered (e.g. wrong code)
+                    break;
                 } catch (Exception e) {
                     closeQuietly(s);
                     break; // something answered on this channel but it isn't BlueDrop: next channel
@@ -542,10 +549,20 @@ public class BlueService extends Service {
         throw new Proto.ProtoException("offline");
     }
 
-    private interface Opener { Proto.Channel open() throws IOException; }
+    /** Connects to a trusted PC and opens an authenticated session. */
+    private Proto.Channel session(JSONObject p, byte[] key, BluetoothSocket[] hold) throws IOException {
+        String id = p.optString("id");
+        int[] found = {0};
+        Proto.Channel ch = reach(p.optString("addr"), p.optInt("ch", 0),
+                s -> Proto.clientSession(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), id, key), hold, found);
+        store.setCh(id, found[0] > 0 ? found[0] : ch.peerCh);
+        return ch;
+    }
+
+    private interface Opener<T> { T open() throws IOException; }
 
     /** Runs the handshake, closing the socket if the other side stays silent (a wrong service). */
-    private static Proto.Channel guarded(BluetoothSocket s, long ms, Opener o) throws IOException {
+    private static <T> T guarded(BluetoothSocket s, long ms, Opener<T> o) throws IOException {
         final boolean[] done = {false};
         Thread w = new Thread(() -> {
             try { Thread.sleep(ms); } catch (InterruptedException e) { return; }
@@ -569,10 +586,14 @@ public class BlueService extends Service {
         acquireWake();
         try {
             setBusy("pair", "connect", "ПК", "", 0, 0, 0, 0);
-            s = connect(addr, 0);
-            Proto.Paired p = Proto.clientPair(s.getInputStream(), s.getOutputStream(), store.myId(), myName(), code);
+            BluetoothSocket[] hold = new BluetoothSocket[1];
+            int[] found = {0};
+            Proto.Paired p;
+            try {
+                p = reach(addr, 0, x -> Proto.clientPair(x.getInputStream(), x.getOutputStream(), store.myId(), myName(), code), hold, found);
+            } finally { s = hold[0]; }
             store.savePeer(p.peerId, p.peerName, addr, p.fp, p.key);
-            store.setCh(p.peerId, p.ch);
+            store.setCh(p.peerId, found[0] > 0 ? found[0] : p.ch);
             r.put("t", "pair").put("ok", true).put("name", p.peerName).put("fp", p.fp);
         } catch (Proto.ProtoException e) {
             try { r.put("t", "pair").put("ok", false).put("code", e.code).put("left", e.left); } catch (Exception ignored) { }
