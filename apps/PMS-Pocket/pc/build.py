@@ -1,9 +1,12 @@
 import re,urllib.parse
-src=open('parse.js').read()+'\n'+open('main.js').read()
-src=re.sub(r'/\*.*?\*/','',src,flags=re.S)
-lines=[l.strip() for l in src.split('\n') if l.strip()]
-code='(function(){'+'\n'.join(lines)+'\n})();'
-open('bookmarklet.js','w').write(code)
-bm='javascript:'+urllib.parse.quote(code,safe="()'*!~-_.,;:=+/?&@$[]{}")
-open('bookmarklet.url','w').write(bm)
-print(len(bm))
+def make(parts,out):
+    src='\n'.join(open(p).read() for p in parts)
+    src=re.sub(r'/\*.*?\*/','',src,flags=re.S)
+    lines=[l.strip() for l in src.split('\n') if l.strip()]
+    code='(function(){'+'\n'.join(lines)+'\n})();'
+    open(out+'.js','w').write(code)
+    bm='javascript:'+urllib.parse.quote(code,safe="()'*!~-_.,;:=+/?&@$[]{}")
+    open(out+'.url','w').write(bm)
+    print(out,len(bm))
+make(['parse.js','fetch.js','main.js'],'out-download')
+make(['parse.js','fetch.js','board.js'],'out-board')

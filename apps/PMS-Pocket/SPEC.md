@@ -32,5 +32,5 @@
 Ссылка для установки: https://github.com/coitodragon/coitodragon-apps/releases/download/pms-pocket/PMSPocket.apk
 
 ## Дальше
-- (сделано 17.12) Кнопка Firefox «PMS → телефон» — `pc/` (README там).
+- (сделано 17.12) Кнопки Firefox «PMS → телефон» и «PMS доска» (доска как Trello поверх VMA, клик → страница работы для Submit) — `pc/` (README там).
 Авторазложение с предпросмотром, дни рейса (море/якорь/терминал), черновик переноса, моточасы (нужна страница VMA), запчасти (Spare Cases / Inventory).
