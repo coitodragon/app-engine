@@ -621,6 +621,7 @@ window.onDeleted = function (ok) {
 window.onResumeApp = function () {
   if (shooting) return;   /* back from the camera: the photo is still being saved, onPhotoResult redraws */
   scan(); render();
+  checkImport();
 };
 
 /* ---------- review & crop after the shot: Retake · Crop · OK ---------- */
@@ -840,7 +841,7 @@ window.onBackupDone = function (ok, name, size, n) {
 };
 function importBackupAsk() {
   modal('<h2>Import backup</h2><p>Choose a <b>Maintenance-backup … .zip</b> made on another phone.</p>' +
-    '<p style="color:var(--mute);font-size:14px">Photos and jobs are added to this phone. Photos that are already here are skipped. Nothing is deleted.</p>' +
+    '<p style="color:var(--mute);font-size:14px">Photos and jobs are added to this phone. Photos that are already here are skipped. Nothing is deleted.<br>Tip: you can also just open the .zip in WhatsApp / Telegram / Files and choose <b>Maintenance Camera</b>.</p>' +
     '<div class="btns"><button class="btn pri" data-a="backup-pick" onclick="closeModal();if(HAS&&Android.importBackup)Android.importBackup();else toast(\'Works only in the Android app\')">Choose file</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
 }
 function mergeBackup(b) {
@@ -863,16 +864,37 @@ function mergeBackup(b) {
   save();
   return n;
 }
-window.onBackupImported = function (ok, added, skipped, stateStr, msg) {
-  let jobs = 0;
+/* import: the phone copies the .zip first and keeps the result, so it survives the screen being rebuilt */
+function importModal(text) {
+  const el = $('impmsg');
+  if (el) { el.textContent = text; return; }
+  modal('<h2>Importing backup…</h2><p id="impmsg" style="font-size:17px">' + esc(text) + '</p><p style="color:var(--mute);font-size:14px">Keep the app open. Photos already on this phone are skipped.</p>');
+}
+window.onImportStart = function () { importModal('Reading the file…'); };
+window.onImportProgress2 = function (k, n) { importModal(k + ' / ' + n + ' photos'); };
+window.onImportDone = function () { checkImport(); };
+function checkImport() {
+  if (!HAS || !Android.importStatus) return;
+  let st = null;
+  try { const s = Android.importStatus(); st = s ? JSON.parse(s) : null; } catch (e) { st = null; }
+  if (!st) return;
+  if (st.running) { importModal(st.n ? st.k + ' / ' + st.n + ' photos' : 'Reading the file…'); return; }
+  let state = null;
+  try { const s = Android.importState(); state = s ? JSON.parse(s) : null; } catch (e) { state = null; }
+  try { Android.importClear(); } catch (e) {}
   scan();
-  if (stateStr) { try { jobs = mergeBackup(JSON.parse(stateStr)); } catch (e) {} }
+  let jobs = 0;
+  try { if (state) jobs = mergeBackup(state); } catch (e) {}
   render();
-  if (!ok && !added) return toast(msg ? 'Import failed: ' + msg : 'Nothing imported');
-  modal('<h2>Imported ✓</h2><p><b>' + added + '</b> photo' + (added === 1 ? '' : 's') + ' added' + (skipped ? ', ' + skipped + ' already on this phone' : '') +
-    (jobs ? ', ' + jobs + ' new job' + (jobs === 1 ? '' : 's') : '') + '.</p>' + (msg ? '<p style="color:var(--mute);font-size:14px">' + esc(msg) + '</p>' : '') +
+  if (!st.ok && !st.added) {
+    modal('<h2>Import failed</h2><p>' + esc(st.msg || 'Unknown error') + '</p><p style="color:var(--mute);font-size:14px">Make sure you chose the <b>Maintenance-backup … .zip</b> from the other phone.</p><div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
+    return;
+  }
+  modal('<h2>Imported ✓</h2><p><b>' + st.added + '</b> photo' + (st.added === 1 ? '' : 's') + ' added' +
+    (st.skipped ? ', ' + st.skipped + ' already on this phone' : '') + (jobs ? ', ' + jobs + ' new job' + (jobs === 1 ? '' : 's') : '') + '.</p>' +
+    (st.failed ? '<p style="color:var(--Before)">' + st.failed + ' photo' + (st.failed === 1 ? '' : 's') + ' could not be saved' + (st.msg ? ': ' + esc(st.msg) : '') + '.</p>' : '') +
     '<div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
-};
+}
 
 function showAreas() {
   modal('<h2>Areas</h2>' + S.areas.map((a, i) => {
@@ -1098,6 +1120,7 @@ window.handleBack = function () {
 
 scan(); render();
 if (!S.helpSeen) showHelp();
+checkImport();
 </script>
 </body>
 </html>

@@ -42,6 +42,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipFile;
+import java.util.Enumeration;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.util.zip.ZipOutputStream;
 import java.io.BufferedInputStream;
 import java.util.HashSet;
@@ -217,6 +222,27 @@ public class MainActivity extends EngineActivity {
         if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{perm}, REQ_PERM);
         }
+        if (saved == null) handleIncoming(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleIncoming(intent);
+    }
+
+    /** A backup .zip opened or shared from WhatsApp, Telegram, Files… */
+    void handleIncoming(Intent it) {
+        if (it == null) return;
+        String a = it.getAction();
+        Uri u = null;
+        try {
+            if (Intent.ACTION_VIEW.equals(a)) u = it.getData();
+            else if (Intent.ACTION_SEND.equals(a)) u = it.getParcelableExtra(Intent.EXTRA_STREAM);
+        } catch (Exception ignored) { }
+        if (u == null) return;
+        setIntent(new Intent());
+        receiveBackup(u);
     }
 
     static String jsq(String m) {
@@ -320,8 +346,7 @@ public class MainActivity extends EngineActivity {
             else js("window.onPhotoSaved&&onPhotoSaved(false,'" + (id == null ? "" : id) + "')");
         } else if (req == REQ_BACKUP) {
             final Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
-            if (src == null) js("window.onBackupImported&&onBackupImported(false,0,0,null,'')");
-            else pool.execute(() -> doImportBackup(src));
+            if (src != null) receiveBackup(src);
         } else if (req == REQ_DELETE_MANY) {
             js("window.onDeletedMany&&onDeletedMany(" + (res == RESULT_OK) + ")");
         } else if (req == REQ_DELETE) {
@@ -502,76 +527,153 @@ public class MainActivity extends EngineActivity {
             i.setType("*/*");
             startActivityForResult(i, REQ_BACKUP);
         } catch (Exception e) {
-            js("window.onBackupImported&&onBackupImported(false,0,0,null,'No file app found')");
+            js("window.toast&&toast('No file app found')");
         }
     }
 
+    /* Import runs in steps that survive the screen being rebuilt: the .zip is copied into the app first,
+       progress and the result are kept in prefs, and the page asks for them (importStatus) when it opens. */
+    static volatile boolean importing;
+    static volatile int impK, impN;
+
+    File impZip() { return new File(getCacheDir(), "import.zip"); }
+    File impState() { return new File(getCacheDir(), "import-state.json"); }
+
+    void receiveBackup(final Uri src) {
+        if (importing) { js("window.toast&&toast('An import is already running')"); return; }
+        importing = true; impK = 0; impN = 0;
+        prefs.edit().putString("imp", "{\"running\":true}").commit();
+        js("window.onImportStart&&onImportStart()");
+        pool.execute(() -> {
+            try (InputStream in = getContentResolver().openInputStream(src); OutputStream out = new FileOutputStream(impZip())) {
+                if (in == null) throw new IllegalStateException("empty file");
+                byte[] buf = new byte[65536];
+                int r;
+                while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+            } catch (Throwable t) {
+                finishImport(false, 0, 0, 0, "Cannot read the file (" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + ")");
+                return;
+            }
+            runImport();
+        });
+    }
+
     /** Photos already on this phone (same folder and name) are skipped; nothing is deleted or overwritten. */
-    void doImportBackup(Uri src) {
-        int added = 0, skipped = 0;
-        String state = null;
-        try {
+    void runImport() {
+        int added = 0, skipped = 0, failed = 0;
+        String err = null, firstFail = null;
+        boolean ok = false;
+        try (ZipFile zf = new ZipFile(impZip())) {
+            List<ZipEntry> list = new ArrayList<>();
+            ZipEntry st = null;
+            Enumeration<? extends ZipEntry> en = zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry z = en.nextElement();
+                if (z.isDirectory()) continue;
+                String n = z.getName();
+                if ("backup.json".equals(n)) { st = z; continue; }
+                if (!n.startsWith("photos/") || n.contains("..") || n.contains("\\")) continue;
+                String rest = n.substring(7);
+                int sl = rest.indexOf('/');
+                if (sl <= 0 || rest.indexOf('/', sl + 1) >= 0) continue;
+                String low = rest.toLowerCase(java.util.Locale.ROOT);
+                if (low.endsWith(".jpg") || low.endsWith(".jpeg")) list.add(z);
+            }
+            if (st == null && list.isEmpty()) throw new IllegalStateException("This is not a Maintenance backup .zip");
+            if (st != null) {
+                try (InputStream in = zf.getInputStream(st); OutputStream out = new FileOutputStream(impState())) {
+                    byte[] buf = new byte[65536];
+                    int r;
+                    while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+                }
+            }
+            impN = list.size();
             Set<String> have = new HashSet<>();
             try (Cursor c = getContentResolver().query(EXT, new String[]{MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.DISPLAY_NAME},
                     MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?", new String[]{ROOT + "%"}, null)) {
                 while (c != null && c.moveToNext()) have.add((c.getString(0) + c.getString(1)).toLowerCase(java.util.Locale.ROOT));
-            }
+            } catch (Throwable ignored) { }
             byte[] buf = new byte[65536];
-            try (InputStream in = getContentResolver().openInputStream(src)) {
-                if (in == null) throw new IllegalStateException("Cannot read the file");
-                ZipInputStream z = new ZipInputStream(new BufferedInputStream(in));
-                ZipEntry e;
-                boolean any = false;
-                while ((e = z.getNextEntry()) != null) {
-                    if (e.isDirectory()) continue;
-                    String n = e.getName();
-                    if ("backup.json".equals(n)) {
-                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                        int r;
-                        while ((r = z.read(buf)) > 0) bo.write(buf, 0, r);
-                        state = new String(bo.toByteArray(), StandardCharsets.UTF_8);
-                        any = true;
-                        continue;
-                    }
-                    if (!n.startsWith("photos/") || n.contains("..") || n.contains("\\")) continue;
-                    String rest = n.substring(7);
-                    int sl = rest.indexOf('/');
-                    if (sl <= 0 || rest.indexOf('/', sl + 1) >= 0) continue;
-                    String area = rest.substring(0, sl), file = rest.substring(sl + 1), low = file.toLowerCase(java.util.Locale.ROOT);
-                    if (file.isEmpty() || !(low.endsWith(".jpg") || low.endsWith(".jpeg"))) continue;
-                    any = true;
-                    String rel = ROOT + area + "/";
-                    if (have.contains((rel + file).toLowerCase(java.util.Locale.ROOT))) { skipped++; continue; }
+            for (int k = 0; k < list.size(); k++) {
+                ZipEntry z = list.get(k);
+                String rest = z.getName().substring(7);
+                int sl = rest.indexOf('/');
+                String area = rest.substring(0, sl), file = rest.substring(sl + 1), rel = ROOT + area + "/";
+                String key = (rel + file).toLowerCase(java.util.Locale.ROOT);
+                if (have.contains(key)) skipped++;
+                else {
                     Uri dst = null;
                     try {
                         ContentValues v = new ContentValues();
                         v.put(MediaStore.Images.Media.DISPLAY_NAME, file);
                         v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
                         v.put(MediaStore.Images.Media.RELATIVE_PATH, rel);
-                        v.put(MediaStore.Images.Media.DATE_TAKEN, e.getTime() > 0 ? e.getTime() : System.currentTimeMillis());
+                        v.put(MediaStore.Images.Media.DATE_TAKEN, z.getTime() > 0 ? z.getTime() : System.currentTimeMillis());
                         v.put(MediaStore.Images.Media.IS_PENDING, 1);
                         dst = getContentResolver().insert(EXT, v);
-                        if (dst == null) throw new IllegalStateException("insert failed");
-                        try (OutputStream os = getContentResolver().openOutputStream(dst)) {
+                        if (dst == null) throw new IllegalStateException("Android refused to create the photo");
+                        try (InputStream in = zf.getInputStream(z); OutputStream os = getContentResolver().openOutputStream(dst)) {
                             if (os == null) throw new IllegalStateException("cannot write");
                             int r;
-                            while ((r = z.read(buf)) > 0) os.write(buf, 0, r);
+                            while ((r = in.read(buf)) > 0) os.write(buf, 0, r);
                         }
-                        ContentValues ok = new ContentValues();
-                        ok.put(MediaStore.Images.Media.IS_PENDING, 0);
-                        getContentResolver().update(dst, ok, null, null);
-                        have.add((rel + file).toLowerCase(java.util.Locale.ROOT));
+                        ContentValues done = new ContentValues();
+                        done.put(MediaStore.Images.Media.IS_PENDING, 0);
+                        getContentResolver().update(dst, done, null, null);
+                        have.add(key);
                         added++;
-                        if (added % 5 == 0) js("window.onBackupProgress&&onBackupProgress(" + added + ",0)");
                     } catch (Throwable t) {
                         if (dst != null) deleteQuiet(dst);
+                        failed++;
+                        if (firstFail == null) firstFail = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
                     }
                 }
-                if (!any) throw new IllegalStateException("This is not a Maintenance backup");
+                impK = k + 1;
+                if (k % 3 == 2 || k == list.size() - 1) js("window.onImportProgress2&&onImportProgress2(" + impK + "," + impN + ")");
             }
-            js("window.onBackupImported&&onBackupImported(true," + added + "," + skipped + "," + (state == null ? "null" : JSONObject.quote(state)) + ",'')");
+            ok = true;
         } catch (Throwable t) {
-            js("window.onBackupImported&&onBackupImported(" + (added > 0) + "," + added + "," + skipped + "," + (state == null ? "null" : JSONObject.quote(state)) + ",'" + jsq(t.getMessage()) + "')");
+            err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        }
+        finishImport(ok, added, skipped, failed, err != null ? err : (failed > 0 ? firstFail : ""));
+    }
+
+    void finishImport(boolean ok, int added, int skipped, int failed, String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("done", true); o.put("ok", ok); o.put("added", added); o.put("skipped", skipped); o.put("failed", failed);
+            o.put("msg", msg == null ? "" : msg);
+            prefs.edit().putString("imp", o.toString()).commit();
+        } catch (Throwable ignored) { }
+        try { impZip().delete(); } catch (Throwable ignored) { }
+        importing = false;
+        js("window.onImportDone&&onImportDone()");
+    }
+
+    String importStatusJson() {
+        String s = prefs.getString("imp", null);
+        if (s == null) return "";
+        if (s.contains("\"running\"")) {
+            if (!importing) {   // the app was closed while importing: carry on from the copied file
+                if (impZip().exists() && impZip().length() > 0) { importing = true; pool.execute(this::runImport); }
+                else { finishImport(false, 0, 0, 0, "The import was interrupted, please choose the file again"); return prefs.getString("imp", ""); }
+            }
+            return "{\"running\":true,\"k\":" + impK + ",\"n\":" + impN + "}";
+        }
+        return s;
+    }
+
+    String importStateJson() {
+        File f = impState();
+        if (!f.exists()) return "";
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+            return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            return "";
         }
     }
 
@@ -1205,6 +1307,18 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void importBackup() { ui.post(() -> startImportBackup()); }
+
+        @JavascriptInterface
+        public String importStatus() { return importStatusJson(); }
+
+        @JavascriptInterface
+        public String importState() { return importStateJson(); }
+
+        @JavascriptInterface
+        public void importClear() {
+            prefs.edit().remove("imp").apply();
+            try { impState().delete(); } catch (Throwable ignored) { }
+        }
 
         @JavascriptInterface
         public void savePhotoData(final String id, final String b64) { pool.execute(() -> saveEdited(id, b64, true)); }
