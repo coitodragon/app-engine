@@ -8,7 +8,7 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 
 const WWW = path.join(__dirname, 'www');
-const REPO = 'coitodragon/BlueDrop';
+const REPO = 'coitodragon/Bluedrop';
 protocol.registerSchemesAsPrivileged([
   { scheme: 'bluedrop', privileges: { standard: true, secure: true, supportFetchAPI: true } }
 ]);

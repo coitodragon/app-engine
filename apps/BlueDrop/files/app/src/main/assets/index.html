@@ -254,7 +254,7 @@ function phoneSetup() {
     '<li class="' + (permOk ? 'done' : '') + '">Разрешение Bluetooth' + (permOk ? '' : '<button class="btn" style="margin-top:8px" onclick="askPerms()">Разрешить</button>') + '</li>' +
     '<li class="' + (btOk ? 'done' : '') + '">Bluetooth включён' + (permOk && !btOk ? '<button class="btn" style="margin-top:8px" onclick="call(\'btOn\')">Включить</button>' : '') + '</li>' +
     '<li>Установите BlueDrop на ПК и сопрягите телефон с ПК в настройках Bluetooth (обычное сопряжение Windows).<button class="btn sec" style="margin-top:8px" onclick="call(\'btSettings\')">' + I.bt + ' Настройки Bluetooth</button>' +
-    '<div class="small" style="margin-top:6px">ПК для Windows: <button class="lnk" style="padding:0;min-height:0" onclick="call(\'openUrl\',\'https://github.com/coitodragon/BlueDrop/releases/latest\')">github.com/coitodragon/BlueDrop</button></div></li>' +
+    '<div class="small" style="margin-top:6px">ПК для Windows: <button class="lnk" style="padding:0;min-height:0" onclick="call(\'openUrl\',\'https://github.com/coitodragon/Bluedrop/releases/latest\')">github.com/coitodragon/Bluedrop</button></div></li>' +
     '<li>Выберите ПК и введите код с его экрана</li></ol></section>';
   if (!permOk || !btOk) return h;
   if (pairStep === 1) {

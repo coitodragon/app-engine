@@ -1,7 +1,7 @@
 # BlueDrop — SPEC
 
 Файлы по Bluetooth между своим телефоном (Android, Samsung) и своим ПК (Windows), в обе стороны, без интернета.
-Репозиторий релизов: `coitodragon/BlueDrop`. Пакет `com.coito.bluedrop`, ключ `bluedrop`, цвет `#1F4FD1`.
+Репозиторий релизов: `coitodragon/Bluedrop`. Пакет `com.coito.bluedrop`, ключ `bluedrop`, цвет `#1F4FD1`.
 
 ## Что делает
 - Телефон → ПК: «Отправить на ПК», «Фото и видео», «Поделиться → BlueDrop» из любого приложения.
