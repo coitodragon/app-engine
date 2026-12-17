@@ -122,6 +122,7 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-a=check]'); pg.wait_for_function("/Проверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     ok(LOG['save'] == 0 and LOG['check'] == 4, 'check sent for 4, nothing saved yet (checks %d)' % LOG['check'])
     wbtn = pg.locator('#wrz [data-a=write]')
+    pg.screenshot(path=os.path.join(HERE, 'workrest-dlg.png'))
     ok('(3)' in wbtn.inner_text(), 'ready 3 of 4 (violation needs comment) — ' + wbtn.inner_text())
     pg.fill('#wrz [data-cm="%s"]' % IDS[5], 'Cargo operations, rest compensated')
     ok('(3)' in wbtn.inner_text(), 'comment alone is not enough')
