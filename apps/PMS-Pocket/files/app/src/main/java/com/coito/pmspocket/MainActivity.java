@@ -29,6 +29,7 @@ import java.io.OutputStream;
  *  saveFile -> Download/PMS Pocket/ (backup), result to window.onFileSaved(ok,name);
  *  setDigests(json, hour, minute) -> morning notification texts per day (DigestReceiver shows them);
  *  askNotify / notifyAllowed -> Android 13+ notification permission;
+ *  shareTrello(subject, text) -> Trello "Add card" (or the share sheet);
  *  autoAllowed / askAuto / scanDownloads(sinceMs) -> newest pms_jobs*.tsv / planner*.json in Download
  *    (incl. Bluetooth / Quick Share subfolders) newer than sinceMs, to window.onAutoFiles([{name,b64,mtime}]);
  *  a file opened or shared to the app (Bluetooth notification, My Files) goes to window.onFilesPicked.
@@ -110,6 +111,33 @@ public class MainActivity extends EngineActivity {
         @JavascriptInterface
         public void scanDownloads(final String since) {
             pool.execute(() -> scan(since));
+        }
+
+        /** Opens Trello's "Add card" with the job filled in (Trello saves it offline); no Trello → share sheet. */
+        @JavascriptInterface
+        public void shareTrello(final String subject, final String text) {
+            ui.post(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_SUBJECT, subject);
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                Intent t = new Intent(Intent.ACTION_SEND);
+                t.setType("text/plain");
+                t.putExtra(Intent.EXTRA_SUBJECT, subject);
+                t.putExtra(Intent.EXTRA_TEXT, text);
+                t.setPackage("com.trello");
+                try {
+                    startActivity(t);
+                    js("window.onShared&&onShared(true,true)");
+                } catch (ActivityNotFoundException e) {
+                    try {
+                        startActivity(Intent.createChooser(i, "Send job to"));
+                        js("window.onShared&&onShared(true,false)");
+                    } catch (Exception e2) {
+                        js("window.onShared&&onShared(false,false)");
+                    }
+                }
+            });
         }
 
         @JavascriptInterface

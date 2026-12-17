@@ -122,7 +122,7 @@ window.toast=toast;
 /* ===== state ===== */
 let META=LS.get('meta',null);
 let RAW=LS.get('jobs',[]);
-const DEF={stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{},auto:true,autoMtime:0};
+const DEF={stars:[],resched:{},planned:{},done:{},ranks:['C/O','ACO'],scope:'mine',digest:'07:30',digestOn:true,hours:{},auto:true,autoMtime:0,trello:{}};
 let ST=Object.assign({},DEF,LS.get('state',{}));
 let JOBS=[],BYID={},TODAY=today(),BATCH=null;
 let tab='week',srch={q:'',f:''};
@@ -453,6 +453,8 @@ function openJob(id){
   if(ST.done[id])h+='<button class="btn sec" data-undone="'+esc(id)+'">Remove “done” mark</button>';
   else if(j.inBatch)h+='<button class="btn green" data-batch="1">Weekly batch: mark the whole batch</button>';
   else h+='<button class="btn green" data-done="'+esc(id)+'">Done — enter in VMA</button>';
+  const tr=(ST.trello||{})[id];
+  h+='<button class="btn sec" data-trello="'+esc(id)+'">'+(tr?'Send to Trello again':'→ Trello')+'</button>'+(tr?'<p class="hint">Sent to Trello '+esc(fd(fromIso(tr),true))+'.</p>':'');
   h+='<p class="hint">The mark does not change VMA: it is your “enter in VMA” list. It clears itself when a new export shows the new date.</p></div>';
   openOv(h,'job:'+id);
 }
@@ -462,7 +464,8 @@ function openBatch(){
   const out=JOBS.filter(j=>j.weekly&&!j.inBatch&&j.ld);
   let h='<div class="wrap"><button class="back" data-a="close">‹ Back</button><h1 style="font-size:22px">Weekly batch</h1><div class="sub">'+BATCH.ids.length+' jobs · done '+fd(BATCH.ld,true)+' · due '+fd(BATCH.due,true)+'</div>'+
   '<div class="note">In VMA weekly jobs are closed as one batch. If you close one on its own, the rest can no longer be closed as a batch — only one by one.</div>'+
-  (done?'<button class="btn sec" data-a="batchundo">Remove batch mark</button>':'<button class="btn green" data-a="batchdone">Batch done — close it in VMA as a batch</button>');
+  (done?'<button class="btn sec" data-a="batchundo">Remove batch mark</button>':'<button class="btn green" data-a="batchdone">Batch done — close it in VMA as a batch</button>')+
+  '<button class="btn sec" data-trello="__batch">→ Trello (one card for the batch)</button>';
   if(out.length)h+='<h2 style="color:var(--bad)">Out of the batch · '+out.length+'</h2><p class="hint">These weekly jobs have a different date — close them one by one.</p>'+listBlock(out,20,'bout');
   const mineIds=BATCH.ids.map(id=>BYID[id]).filter(mine);
   h+='<h2>In the batch (my ranks) · '+mineIds.length+'</h2>'+listBlock(mineIds,30,'bin')+'</div>';
@@ -507,6 +510,7 @@ document.addEventListener('click',e=>{
   if(d.plan!==undefined){if(d.plan)ST.planned[d.id]=d.plan;else delete ST.planned[d.id];save();toast(d.plan?'Planned for '+fd(fromIso(d.plan)):'Removed from plan');reopen('job:'+d.id);pushDigests();return}
   if(d.hrs){ST.hours[d.id]=+d.hrs;save();BYID[d.id].hrs=+d.hrs;reopen('job:'+d.id);return}
   if(d.done){const j=BYID[d.done];if(j.weekly){if(!confirm('This is a weekly job. In VMA weekly jobs are closed as a batch: if you close one on its own, the rest must be closed one by one. Mark only this one anyway?'))return}ST.done[d.done]={on:iso(TODAY),was:j.lastDone};save();toast('Marked: enter in VMA');reopen('job:'+d.done);return}
+  if(d.trello){toTrello(d.trello);return}
   if(d.undone){delete ST.done[d.undone];save();reopen('job:'+d.undone);return}
   if(d.rank){const i=ST.ranks.indexOf(d.rank);if(i<0)ST.ranks.push(d.rank);else ST.ranks.splice(i,1);save();reopen('menu');pushDigests();return}
   if(d.scope){ST.scope=d.scope;save();reopen('menu');pushDigests();return}
@@ -598,6 +602,46 @@ window.onAutoFiles=function(list){
   onFilesPicked(use,'From Download');
 };
 function reopenAny(){const k=ovStack[ovStack.length-1];if(k)reopen(k);else render()}
+/* ===== Trello: one tap → Trello "Add card" filled in; Trello keeps it offline ===== */
+function trelloCard(j){
+  const due=j.effDue||j.due;
+  const name=j.title+(due?' — due '+fd(due,true):'');
+  const L=[];
+  L.push([j.title.indexOf(j.machine)===0?'':j.machine,j.job].filter(Boolean).join(' · '));
+  if(due)L.push('Due '+fd(due,true)+(j.warnFrom?' (window from '+fd(j.warnFrom,true)+')':'')+(j.left!=null?(j.left<0?' — OVERDUE '+dd(-j.left):' — in '+dd(j.left)):''));
+  else if(j.rhJob)L.push('Running hours: '+(j.rh||'—')+' · status '+(j.rhStatus||'—'));
+  if(j.location)L.push('Area: '+j.location);
+  if(j.flg)L.push('Importance: '+j.flg.split('').map(x=>({C:'Critical',N:'Navigational',K:'Class'}[x]||x)).join(', '));
+  if(j.star)L.push('★ Key PMS');
+  if(j.permits.length)L.push('Permits: '+j.permits.map(c=>PERMITS[c].f+' '+PERMITS[c].n).join(', '));
+  if(j.ranks)L.push('Ranks: '+j.ranks);
+  L.push('≈ '+j.hrs+' h · '+j.period+' ('+j.periodicity+' d)');
+  if(j.note)L.push('Note: '+j.note);
+  if(j.desc)L.push('','What to do: '+j.desc.replace(/^>+\s*/,''));
+  L.push('','VMA PMS id '+j.id);
+  return {name,text:L.join('\n')};
+}
+function batchCard(){
+  const ids=BATCH.ids.map(id=>BYID[id]).filter(mine);
+  const name='Weekly batch · '+BATCH.ids.length+' jobs — due '+fd(BATCH.due,true);
+  const L=['Close in VMA as ONE batch (closing one alone breaks the batch).','Done '+fd(BATCH.ld,true)+' · due '+fd(BATCH.due,true),'','My ranks ('+ids.length+'):'];
+  ids.forEach(j=>L.push('- '+j.title));
+  return {name,text:L.join('\n')};
+}
+let trelloLast=null;
+function toTrello(id){
+  const c=id==='__batch'?batchCard():BYID[id]?trelloCard(BYID[id]):null;if(!c)return;
+  trelloLast=id;
+  if(window.Android&&Android.shareTrello){Android.shareTrello(c.name,c.text);return}
+  if(navigator.share){navigator.share({title:c.name,text:c.text}).then(()=>onShared(true,false),()=>{});return}
+  toast('Trello: '+c.name);
+}
+window.onShared=function(ok,trello){
+  if(!ok){toast('Could not open Trello or the share menu');return}
+  if(trelloLast){ST.trello=ST.trello||{};ST.trello[trelloLast]=iso(TODAY);save()}
+  if(!trello)toast('Trello app not found — pick an app to send to');
+  const k=ovStack[ovStack.length-1];if(k)reopen(k);
+};
 function backup(){
   const data=JSON.stringify({app:'PMS Pocket',saved:new Date().toISOString(),state:ST});
   const name='PMS Pocket backup '+iso(TODAY)+'.json';
