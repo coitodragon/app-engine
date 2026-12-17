@@ -359,6 +359,7 @@ function board(){
     h+='<div class="col"><h3>'+esc(c.t)+'<span>'+c.items.length+(c.items.length?' · ≈'+(Math.round(hrs*2)/2)+' h':'')+'</span></h3>';
     const pc={};c.items.forEach(j=>j.permits.forEach(p=>pc[p]=(pc[p]||0)+1));const pk=P_ORDER.filter(p=>pc[p]);
     if(pk.length)h+='<span class="pbs">'+pk.map(p=>'<i class="pb" style="background:'+PERMITS[p].bg+';color:'+PERMITS[p].fg+'">'+pc[p]+'× P'+p+'</i>').join('')+'</span>';
+    if(c.items.length)h+=trBtn(c.items,'d:'+c.k);
     if(c.batch)h+='<button class="card" data-batch="1" style="background:var(--ink);color:#fff"><span class="t">Weekly · '+BATCH.ids.length+' as one batch</span><span class="m" style="color:#C9D3DE">close only as a batch</span></button>';
     c.items.slice(0,40).forEach(j=>{h+=boardCard(j)});
     if(c.items.length>40)h+='<span class="m" style="font-size:12px;color:var(--mut)">+ '+(c.items.length-40)+' more — see Search</span>';
@@ -518,6 +519,7 @@ document.addEventListener('click',e=>{
   if(d.trcls){ST.trelloCls=d.trcls;save();reopen('menu');return}
   if(d.trq){trelloMany(d.trq==='batch'?BATCH.ids.map(id=>BYID[id]).filter(mine).map(j=>j.id):(TRSETS[d.trq]||[]));return}
   if(d.a==='trstop'){trStop();return}
+  if(d.trgo){const ids=d.trgo==='all'?TRPEND:TRPEND.filter(id=>!(ST.trello||{})[id]);closeOv();trStart(ids);return}
   if(d.undone){delete ST.done[d.undone];save();reopen('job:'+d.undone);return}
   if(d.rank){const i=ST.ranks.indexOf(d.rank);if(i<0)ST.ranks.push(d.rank);else ST.ranks.splice(i,1);save();reopen('menu');pushDigests();return}
   if(d.scope){ST.scope=d.scope;save();reopen('menu');pushDigests();return}
@@ -655,11 +657,23 @@ function trelloBox(){
 /* Several jobs → several Trello cards: open "Add card" for each in turn; after you save one and come back, the next opens. */
 const TRSETS={};
 function trBtn(items,key){TRSETS[key]=items.map(j=>j.id);if(!window.Android||!Android.shareTrello)return '';const n=items.filter(j=>!(ST.trello||{})[j.id]).length;
-  return '<button class="trq" data-trq="'+key+'">→ Trello · '+(n?n+' new card'+(n>1?'s':''):'all sent')+'</button>'}
+  return '<button class="trq" data-trq="'+esc(key)+'">→ Trello · '+(n?n+' new card'+(n>1?'s':''):'send again · '+items.length)+'</button>'}
 let TQ=null;
+let TRPEND=[];
 function trelloMany(ids){
-  ids=ids.filter(id=>!(ST.trello||{})[id]);
-  if(!ids.length){toast('All of these are already in Trello');return}
+  ids=ids.filter(id=>BYID[id]);if(!ids.length)return;
+  const fresh=ids.filter(id=>!(ST.trello||{})[id]);
+  if(fresh.length===ids.length){trStart(ids);return}
+  TRPEND=ids;
+  const sent=ids.length-fresh.length;
+  let h='<div class="wrap"><button class="back" data-a="close">‹ Back</button><h1 style="font-size:22px">Send to Trello</h1><div class="sub">'+ids.length+' jobs · '+sent+' already sent to Trello</div>';
+  if(fresh.length)h+='<button class="btn" data-trgo="new">Only new · '+fresh.length+' card'+(fresh.length>1?'s':'')+'</button>';
+  h+='<button class="btn sec" data-trgo="all">All again · '+ids.length+' card'+(ids.length>1?'s':'')+'</button>'+
+    '<p class="hint">“All again” makes new cards in Trello also for jobs you sent before (Trello does not replace the old ones).</p></div>';
+  openOv(h,'trsend');
+}
+function trStart(ids){
+  if(!ids.length)return;
   if(ids.length>10&&!confirm('Make '+ids.length+' Trello cards one by one?\nTrello opens for each: tap Save (Trello remembers the board and list), the next one opens by itself. You can stop any time.'))return;
   TQ={ids,i:0,stop:false};trNext();
 }
