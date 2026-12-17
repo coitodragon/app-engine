@@ -22,7 +22,7 @@ ACO1 = grid([(1.5, 3, 1), (4, 6.5, 1), (7.5, 12, 1), (13, 18, 1)])
 SCHED = grid([(8, 12, 1), (13, 17, 1)])
 CREW = [('2/O', 'Hanif Test', HANIF), ('MSM - CAT', 'Santos Test', SANTOS), ('ACO', 'Kuznetsov Test', ACO1),
         ('OS', 'Empty Day', None), ('BSN', 'Filled Other', grid([(8, 12, 1), (13, 17, 1), (20, 22, 1)])), ('AB', 'Lost Save', SCHED),
-        ('ACO', 'Real 17.12', grid([(5.5, 12, 1), (13, 20, 1)]))]   # saved in live VMA 17.12 23:45: VMA check "no violations"
+        ('ACO', 'Real 17.12', grid([(5.5, 12, 1), (13, 20, 1)])), ('3/E', 'Engine Test', SCHED)]   # saved in live VMA 17.12 23:45: VMA check "no violations"
 IDS = [str(30001 + i) for i in range(len(CREW))]
 DB = {}            # (id, day) -> [hours, comment]
 for pid, (r, n, h) in zip(IDS, CREW):
@@ -94,6 +94,14 @@ with sync_playwright() as pw:
     ok(fl[0] == [] and fl[1] == [], 'Hanif and Santos: no remarks (as VMA) %s' % fl[:2])
     ok(fl[6] == [], 'ACO 17.12 (rest 20:00→05:30 over midnight): no "6 h" remark, as VMA %s' % fl[6])
     ok(len(fl[2]) == 1 and 'не в 2 периода' in fl[2][0] and 'отдых < 10' not in fl[2][0], 'ACO test 1: "two periods", rest ≥ 10 %s' % fl[2])
+    # departments and rank chips (crew: 2/O, MSM - CAT, ACO, OS, BSN, AB, ACO; + engine man below)
+    vis = lambda: pg.locator('#wrz tbody tr').count()
+    n0 = vis(); pg.locator('#wrz [data-dept=gal]').uncheck(); ok(vis() == n0 - 1, 'galley off → MSM hidden (%d → %d)' % (n0, vis()))
+    pg.locator('#wrz [data-dept=eng]').uncheck(); ok(vis() == n0 - 2, 'engine off → 3/E hidden')
+    pg.click('#wrz [data-s=all]'); ok('отмечено %d' % (n0 - 2) in pg.locator('#wrz [data-n]').inner_text(), '«Все» marks only shown')
+    pg.locator('#wrz [data-dept=eng]').check(); pg.locator('#wrz [data-dept=gal]').check(); ok(vis() == n0, 'all departments back')
+    pg.click('#wrz [data-s=none]'); pg.click('#wrz [data-rank="ACO"]'); ok('отмечено 2' in pg.locator('#wrz [data-n]').inner_text(), 'rank chip ACO → 2 marked')
+    pg.click('#wrz [data-rank="ACO"]'); ok('отмечено 0' in pg.locator('#wrz [data-n]').inner_text(), 'rank chip again → unmarked')
     def cells(i): return pg.evaluate("i=>[...document.querySelectorAll('#wrz tbody tr')[i].querySelectorAll('.g i')].map(x=>getComputedStyle(x).backgroundColor)", i)
     # 1) only the empty day, from schedule
     pg.click('#wrz [data-s=empty]'); pg.click('#wrz [data-a=sched]'); pg.wait_for_function("/Из расписания/.test(document.querySelector('#wrz [data-m]').textContent)")

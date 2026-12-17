@@ -6,9 +6,9 @@
 (async function(){
 var ID='wrz',old=document.getElementById(ID);if(old){old.remove();return;}
 var ROOT='/'+(location.pathname.split('/')[1]||'vma'),BASE=location.origin+ROOT+'/wrktme/',POST=ROOT+'/worktime/handle_work_time.jsp';
-var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false};
+var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false,dept:{deck:1,eng:1,gal:1}};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv)for(var k in sv)S[k]=sv[k];}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({mode:S.mode,filter:S.filter,opa:S.opa}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({mode:S.mode,filter:S.filter,opa:S.opa,dept:S.dept}));}catch(e){}}
 var COL={0:'#FFFFFF',1:'#008000',2:'#808080',4:'#FFFF00',8:'#FFA500'},NAME={0:'Rest',1:'Regular work',2:'Watch keeping',4:'UMS alarm',8:'Drills / SCM'},CODES=[0,1,2,4,8];
 var RU={0:'Отдых',1:'Работа',2:'Вахта',4:'UMS-вызов',8:'Учения'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -229,6 +229,7 @@ R.innerHTML='<style>'+css+'</style>'+
 '<button class="b" data-a="reload">↻ Обновить</button><button class="b" data-a="week">7 дней</button>'+
 '<button class="b" data-a="opa" title="Воды США: работа ≤ 15 ч за 24 ч">OPA 90</button>'+
 '<button class="b x" data-a="close">Закрыть ✕</button></div>'+
+'<div class="tb"><span class="lb">Отделы:</span><span data-dp="1"></span><span class="lb">Ранги:</span><span data-rk="1" style="display:flex;flex-wrap:wrap;gap:6px"></span></div>'+
 '<div class="tb"><span class="lb">1. Кому:</span><button class="b" data-s="all">Все</button><button class="b" data-s="watch">Вахтенные</button><button class="b" data-s="day">Дейворкеры</button><button class="b" data-s="empty">Не заполненные</button><button class="b" data-s="none">Снять</button><span data-n="1" style="color:#4A5868"></span>'+
 '<span class="lb">2. Что:</span><span data-w="1"></span></div>'+
 '<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button>'+
@@ -246,18 +247,24 @@ function render(){
   $('[data-a=opa]').className='b'+(S.opa?' on':'');
   var P=DATA?DATA.people:[],st=P.map(stats);
   R.querySelectorAll('.hd .b,.tb .b,.tb select').forEach(function(b){if(b.dataset.a!=='close')b.disabled=BUSY||(!DATA&&!b.dataset.a);});
-  var nSel=P.filter(function(p){return p.sel;}).length,nCh=P.filter(changed).length;
+  var nSel=P.filter(function(p){return p.sel&&shown(p);}).length,nCh=P.filter(changed).length;
   $('[data-n]').textContent='отмечено '+nSel;
   $('[data-a=check]').textContent='Проверить и записать ('+nCh+')…';$('[data-a=check]').disabled=BUSY||!nCh;
   $('[data-a=undo]').disabled=BUSY||!UNDO.length;
   $('[data-w]').innerHTML=CODES.map(function(c){return '<button class="b'+(TOOL.code===c?' on':'')+'" data-c="'+c+'"><i class="sw" style="background:'+COL[c]+'"></i>'+RU[c]+'</button>';}).join(' ');
+  var all=P;P=P.filter(shown);st=P.map(stats);
+  $('[data-dp]').innerHTML=DEPTS.map(function(d){var n=all.filter(function(p){return dept(p)===d[0];}).length;
+    return '<label style="margin-right:12px;cursor:pointer;white-space:nowrap"><input type="checkbox" class="ck" data-dept="'+d[0]+'"'+(S.dept[d[0]]?' checked':'')+' style="vertical-align:-4px"> '+d[1]+' '+n+'</label>';}).join('');
+  var ranks=[],rn={};P.forEach(function(p){if(!editable(p))return;if(!rn[p.rank]){rn[p.rank]=[];ranks.push(p.rank);}rn[p.rank].push(p);});
+  $('[data-rk]').innerHTML=ranks.map(function(r){var on=rn[r].every(function(p){return p.sel;});
+    return '<button class="b'+(on?' on':'')+'" data-rank="'+esc(r)+'" style="height:28px;padding:0 9px;font-size:13px" title="Отметить / снять всех '+esc(r)+'">'+esc(r)+' '+rn[r].length+'</button>';}).join('')||'<span style="color:#4A5868">—</span>';
   var nEmpty=P.filter(function(p){return p.day&&!p.day.has;}).length,nFlag=st.filter(function(s){return s&&s.flags.length;}).length,nErr=P.filter(function(p){return p.err;}).length;
   var F=[['all','Все '+P.length],['empty','Не заполнены '+nEmpty],['flag','С замечаниями '+nFlag],['changed','Изменено '+nCh]];if(nErr)F.push(['err','Ошибки '+nErr]);
   var fl='<div class="lg" style="padding:10px 0 0"><b>Показать:</b>'+F.map(function(f){return '<button class="b'+(S.filter===f[0]?' on':'')+'" data-flt="'+f[0]+'">'+esc(f[1])+'</button>';}).join(' ')+'</div>';
   if(!DATA){$('[data-b]').innerHTML='';return;}
   var hr='';for(var i=0;i<24;i++)hr+='<span>'+pad(i)+'</span>';
   var rows=P.map(function(p,ix){
-    var s=st[ix];
+    var s=st[ix];if(!shown(p))return '';
     if(S.filter==='empty'&&!(p.day&&!p.day.has))return '';
     if(S.filter==='flag'&&!(s&&s.flags.length))return '';
     if(S.filter==='changed'&&!changed(p))return '';
@@ -316,7 +323,16 @@ async function week(){
 }
 
 /* ---------- filling ---------- */
-function targets(){return DATA?DATA.people.filter(function(p){return p.sel&&editable(p);}):[];}
+/* department by VMA rank: galley (C/S, cook, MSM, CAT…), engine (C/E, x/E, TME, ETO, Gas Eng, ASE/OLR, EWR/WPR, FTR…), the rest — deck */
+function dept(p){
+  var r=String(p.rank||'').toUpperCase();
+  if(/C\/S|COOK|\bCK\b|MSM|\bCAT\b|STW|STEWARD|MESS|GALLEY/.test(r))return 'gal';
+  if(/C\/E|\b\d\/E\b|\bTME\b|\bETO\b|GAS ?ENG|\bENG|\bASE\b|OLR|OILER|\bEWR\b|WPR|WIPER|\bFTR\b|FITTER|ELECTR|E\/C|\bMOTORM/.test(r))return 'eng';
+  return 'deck';
+}
+var DEPTS=[['deck','Палуба'],['eng','Машина'],['gal','Камбуз']];
+function shown(p){return !!S.dept[dept(p)];}
+function targets(){return DATA?DATA.people.filter(function(p){return p.sel&&shown(p)&&editable(p);}):[];}
 function apply(fn,what){
   var T=targets();if(!T.length){say('Сначала отметьте людей (1. Кому)',true);return;}
   pushUndo();var n=0,skip=0;
@@ -454,12 +470,16 @@ async function writeAll(retry){
 
 /* ---------- events ---------- */
 R.addEventListener('click',function(e){
-  var b=e.target.closest('[data-a],[data-flt],[data-s],[data-c]');if(!b||b.disabled)return;
+  var b=e.target.closest('[data-a],[data-flt],[data-s],[data-c],[data-rank]');if(!b||b.disabled)return;
+  if(b.dataset.rank!=null){
+    if(!DATA)return;var L=DATA.people.filter(function(p){return shown(p)&&editable(p)&&p.rank===b.dataset.rank;});
+    var on=L.every(function(p){return p.sel;});L.forEach(function(p){p.sel=!on;});render();return;
+  }
   if(b.dataset.flt){S.filter=b.dataset.flt;save();render();return;}
   if(b.dataset.c!=null&&!b.dataset.a){TOOL.code=+b.dataset.c;render();return;}
   if(b.dataset.s){
     if(!DATA)return;var w=b.dataset.s;
-    DATA.people.forEach(function(p){var s=stats(p);p.sel=editable(p)&&(w==='all'||(w==='watch'&&s.watch)||(w==='day'&&!s.watch)||(w==='empty'&&!p.day.has));});
+    DATA.people.forEach(function(p){var s=stats(p);p.sel=shown(p)&&editable(p)&&(w==='all'||(w==='watch'&&s.watch)||(w==='day'&&!s.watch)||(w==='empty'&&!p.day.has));});
     render();return;
   }
   var a=b.dataset.a;
@@ -488,6 +508,7 @@ R.addEventListener('click',function(e){
 });
 R.addEventListener('change',function(e){
   var t=e.target,P=DATA?DATA.people:[],f=function(id){return P.find(function(p){return p.id===id;});};
+  if(t.dataset.dept){S.dept[t.dataset.dept]=t.checked?1:0;save();P.forEach(function(p){if(!shown(p))p.sel=false;});render();return;}
   if(t.dataset.ck){var p=f(t.dataset.ck);if(p){p.sel=t.checked;render();}}
   else if(t.dataset.cs){var q=f(t.dataset.cs);if(q){q.consent=t.checked;render();}}
   else if(t.dataset.ot){var o=f(t.dataset.ot);if(o){o.otok=t.checked;render();}}
