@@ -41,7 +41,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
+import java.io.BufferedInputStream;
+import java.util.HashSet;
+import java.util.Set;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -51,7 +55,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends EngineActivity {
-    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6, REQ_WRITE_EDIT = 7;
+    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6, REQ_WRITE_EDIT = 7, REQ_BACKUP = 8;
     static final String ROOT = "Pictures/Maintenance/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
@@ -314,6 +318,10 @@ public class MainActivity extends EngineActivity {
             pendingEditId = null; pendingEditB64 = null;
             if (res == RESULT_OK && id != null) pool.execute(() -> saveEdited(id, b64, false));
             else js("window.onPhotoSaved&&onPhotoSaved(false,'" + (id == null ? "" : id) + "')");
+        } else if (req == REQ_BACKUP) {
+            final Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
+            if (src == null) js("window.onBackupImported&&onBackupImported(false,0,0,null,'')");
+            else pool.execute(() -> doImportBackup(src));
         } else if (req == REQ_DELETE_MANY) {
             js("window.onDeletedMany&&onDeletedMany(" + (res == RESULT_OK) + ")");
         } else if (req == REQ_DELETE) {
@@ -422,6 +430,148 @@ public class MainActivity extends EngineActivity {
             js("window.onPhotoSaved&&onPhotoSaved(false,'" + id + "')");
         } catch (Throwable t) {
             js("window.onPhotoSaved&&onPhotoSaved(false,'" + id + "')");
+        }
+    }
+
+    /* ---------- backup: one .zip with the job list and every photo, to move to another phone ---------- */
+    void doExportBackup(String stateJson) {
+        Uri out = null;
+        try {
+            List<String[]> list = new ArrayList<>();   // id, area, name
+            String[] proj = {MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.RELATIVE_PATH};
+            try (Cursor c = getContentResolver().query(EXT, proj, MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?", new String[]{ROOT + "%"}, null)) {
+                while (c != null && c.moveToNext()) {
+                    String rel = c.getString(2), name = c.getString(1);
+                    if (rel == null || name == null || rel.length() <= ROOT.length()) continue;
+                    String area = rel.substring(ROOT.length());
+                    if (area.endsWith("/")) area = area.substring(0, area.length() - 1);
+                    if (area.isEmpty() || area.contains("/")) continue;
+                    list.add(new String[]{String.valueOf(c.getLong(0)), area, name});
+                }
+            }
+            String fname = "Maintenance-backup-" + new java.text.SimpleDateFormat("yyyy-MM-dd HH-mm", java.util.Locale.US).format(new java.util.Date()) + ".zip";
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, fname);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Maintenance/");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (out == null) throw new IllegalStateException("Cannot create file");
+            try (OutputStream os = getContentResolver().openOutputStream(out)) {
+                if (os == null) throw new IllegalStateException("Cannot write file");
+                ZipOutputStream z = new ZipOutputStream(new BufferedOutputStream(os));
+                z.setLevel(1);
+                put(z, "backup.json", u8(stateJson));
+                byte[] buf = new byte[65536];
+                for (int k = 0; k < list.size(); k++) {
+                    String[] p = list.get(k);
+                    try (InputStream in = getContentResolver().openInputStream(ContentUris.withAppendedId(EXT, Long.parseLong(p[0])))) {
+                        if (in == null) continue;
+                        z.putNextEntry(new ZipEntry("photos/" + p[1] + "/" + p[2]));
+                        int r;
+                        while ((r = in.read(buf)) > 0) z.write(buf, 0, r);
+                        z.closeEntry();
+                    } catch (Throwable skip) { }
+                    if (k % 5 == 4 || k == list.size() - 1) js("window.onBackupProgress&&onBackupProgress(" + (k + 1) + "," + list.size() + ")");
+                }
+                z.finish();
+                z.flush();
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(out, done, null, null);
+            String shown = fname;
+            try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
+            } catch (Throwable ignored) { }
+            long size = fileSize(out);
+            lastReport = out;
+            lastReportMime = "application/zip";
+            String kb = size >= 1048576 ? String.format(java.util.Locale.US, "%.1f MB", size / 1048576.0) : (size / 1024) + " KB";
+            js("window.onBackupDone&&onBackupDone(true,'" + jsq(shown) + "','" + kb + "'," + list.size() + ")");
+        } catch (Throwable t) {
+            if (out != null) deleteQuiet(out);
+            js("window.onBackupDone&&onBackupDone(false,'" + jsq(t.getMessage()) + "','',0)");
+        }
+    }
+
+    void startImportBackup() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_BACKUP);
+        } catch (Exception e) {
+            js("window.onBackupImported&&onBackupImported(false,0,0,null,'No file app found')");
+        }
+    }
+
+    /** Photos already on this phone (same folder and name) are skipped; nothing is deleted or overwritten. */
+    void doImportBackup(Uri src) {
+        int added = 0, skipped = 0;
+        String state = null;
+        try {
+            Set<String> have = new HashSet<>();
+            try (Cursor c = getContentResolver().query(EXT, new String[]{MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.DISPLAY_NAME},
+                    MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?", new String[]{ROOT + "%"}, null)) {
+                while (c != null && c.moveToNext()) have.add((c.getString(0) + c.getString(1)).toLowerCase(java.util.Locale.ROOT));
+            }
+            byte[] buf = new byte[65536];
+            try (InputStream in = getContentResolver().openInputStream(src)) {
+                if (in == null) throw new IllegalStateException("Cannot read the file");
+                ZipInputStream z = new ZipInputStream(new BufferedInputStream(in));
+                ZipEntry e;
+                boolean any = false;
+                while ((e = z.getNextEntry()) != null) {
+                    if (e.isDirectory()) continue;
+                    String n = e.getName();
+                    if ("backup.json".equals(n)) {
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        int r;
+                        while ((r = z.read(buf)) > 0) bo.write(buf, 0, r);
+                        state = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+                        any = true;
+                        continue;
+                    }
+                    if (!n.startsWith("photos/") || n.contains("..") || n.contains("\\")) continue;
+                    String rest = n.substring(7);
+                    int sl = rest.indexOf('/');
+                    if (sl <= 0 || rest.indexOf('/', sl + 1) >= 0) continue;
+                    String area = rest.substring(0, sl), file = rest.substring(sl + 1), low = file.toLowerCase(java.util.Locale.ROOT);
+                    if (file.isEmpty() || !(low.endsWith(".jpg") || low.endsWith(".jpeg"))) continue;
+                    any = true;
+                    String rel = ROOT + area + "/";
+                    if (have.contains((rel + file).toLowerCase(java.util.Locale.ROOT))) { skipped++; continue; }
+                    Uri dst = null;
+                    try {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Images.Media.DISPLAY_NAME, file);
+                        v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.Images.Media.RELATIVE_PATH, rel);
+                        v.put(MediaStore.Images.Media.DATE_TAKEN, e.getTime() > 0 ? e.getTime() : System.currentTimeMillis());
+                        v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                        dst = getContentResolver().insert(EXT, v);
+                        if (dst == null) throw new IllegalStateException("insert failed");
+                        try (OutputStream os = getContentResolver().openOutputStream(dst)) {
+                            if (os == null) throw new IllegalStateException("cannot write");
+                            int r;
+                            while ((r = z.read(buf)) > 0) os.write(buf, 0, r);
+                        }
+                        ContentValues ok = new ContentValues();
+                        ok.put(MediaStore.Images.Media.IS_PENDING, 0);
+                        getContentResolver().update(dst, ok, null, null);
+                        have.add((rel + file).toLowerCase(java.util.Locale.ROOT));
+                        added++;
+                        if (added % 5 == 0) js("window.onBackupProgress&&onBackupProgress(" + added + ",0)");
+                    } catch (Throwable t) {
+                        if (dst != null) deleteQuiet(dst);
+                    }
+                }
+                if (!any) throw new IllegalStateException("This is not a Maintenance backup");
+            }
+            js("window.onBackupImported&&onBackupImported(true," + added + "," + skipped + "," + (state == null ? "null" : JSONObject.quote(state)) + ",'')");
+        } catch (Throwable t) {
+            js("window.onBackupImported&&onBackupImported(" + (added > 0) + "," + added + "," + skipped + "," + (state == null ? "null" : JSONObject.quote(state)) + ",'" + jsq(t.getMessage()) + "')");
         }
     }
 
@@ -1049,6 +1199,12 @@ public class MainActivity extends EngineActivity {
     class Bridge extends EngineBridge {
         @JavascriptInterface
         public String photoData(String id) { return photoDataUrl(id); }
+
+        @JavascriptInterface
+        public void exportBackup(final String stateJson) { pool.execute(() -> doExportBackup(stateJson)); }
+
+        @JavascriptInterface
+        public void importBackup() { ui.post(() -> startImportBackup()); }
 
         @JavascriptInterface
         public void savePhotoData(final String id, final String b64) { pool.execute(() -> saveEdited(id, b64, true)); }

@@ -794,7 +794,7 @@ function showHelp() {
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
-    '<li><b>After each photo</b>: <b>↺ Retake</b>, <b>✂ Crop</b> (drag the corners, rotate, 3:4 / 4:3 / 1:1) or <b>✓ OK</b>. Turn this screen off in ⚙. Any saved photo: tap it → ✂ Crop / rotate.</li><li><b>Delete a job</b>: open it → ⋯ → Delete job. You are asked first; its photos are removed too.</li><li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Hold a <b>row number</b> and drag it to move the whole row. Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
+    '<li><b>Another phone</b>: ⚙ → <b>Export backup</b> → send the .zip → on the other phone ⚙ → <b>Import backup</b>. All jobs, rows and photos move.</li><li><b>After each photo</b>: <b>↺ Retake</b>, <b>✂ Crop</b> (drag the corners, rotate, 3:4 / 4:3 / 1:1) or <b>✓ OK</b>. Turn this screen off in ⚙. Any saved photo: tap it → ✂ Crop / rotate.</li><li><b>Delete a job</b>: open it → ⋯ → Delete job. You are asked first; its photos are removed too.</li><li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Hold a <b>row number</b> and drag it to move the whole row. Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
     '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
 }
@@ -825,6 +825,55 @@ function saveArea() {
   if (S.areas.some(a => clean(a).toLowerCase() === clean(n).toLowerCase())) return $('ae').textContent = 'This area already exists';
   S.areas.push(n); save(); closeModal(); view.area = n; renderList();
 }
+/* ---------- backup: move everything to another phone in one .zip ---------- */
+function exportBackup() {
+  if (!HAS || !Android.exportBackup) return toast('Works only in the Android app');
+  closeModal(); toast('Making the backup…');
+  Android.exportBackup(JSON.stringify({ app: 'MaintenanceCamera', v: 1, made: Date.now(), state: S }));
+}
+window.onBackupProgress = function (k, n) { toast(n ? 'Backup… ' + k + ' / ' + n + ' photos' : 'Importing… ' + k + ' photos'); };
+window.onBackupDone = function (ok, name, size, n) {
+  if (!ok) return toast('Backup failed' + (name ? ': ' + name : ''));
+  modal('<h2>Backup ready ✓</h2><p><b>' + n + ' photos</b> and the job list are in one file:<br><small>Download/Maintenance/' + esc(name) + (size ? ' · ' + esc(size) : '') + '</small></p>' +
+    '<p style="color:var(--mute);font-size:14px">Send it to the other phone (WhatsApp, Telegram, Bluetooth, e-mail or cable). There: Maintenance Camera → ⚙ → <b>Import backup</b>.</p>' +
+    '<div class="btns"><button class="btn pri" data-a="backup-send" onclick="Android.shareReport()">Send…</button><button class="btn" onclick="closeModal()">Close</button></div>');
+};
+function importBackupAsk() {
+  modal('<h2>Import backup</h2><p>Choose a <b>Maintenance-backup … .zip</b> made on another phone.</p>' +
+    '<p style="color:var(--mute);font-size:14px">Photos and jobs are added to this phone. Photos that are already here are skipped. Nothing is deleted.</p>' +
+    '<div class="btns"><button class="btn pri" data-a="backup-pick" onclick="closeModal();if(HAS&&Android.importBackup)Android.importBackup();else toast(\'Works only in the Android app\')">Choose file</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+function mergeBackup(b) {
+  const st = b && b.state; if (!st || !Array.isArray(st.items)) return 0;
+  const same = (x, y) => clean(x).toLowerCase() === clean(y).toLowerCase();
+  (st.areas || []).forEach(a => { if (a && !S.areas.some(x => same(x, a))) S.areas.push(a); });
+  let n = 0;
+  st.items.forEach(bi => {
+    if (!bi || !bi.base || !bi.area) return;
+    const area = S.areas.find(x => same(x, bi.area)) || bi.area;
+    const it = S.items.find(i => same(i.area, area) && i.base === bi.base);
+    if (it) {
+      if ((!it.title || it.title === it.base) && bi.title) it.title = bi.title;
+      it.rows = Math.max(it.rows || 1, bi.rows || 1);
+    } else {
+      S.items.push(Object.assign({}, bi, { id: 'i' + (S.next++), area: area, title: bi.title || bi.base }));
+      n++;
+    }
+  });
+  save();
+  return n;
+}
+window.onBackupImported = function (ok, added, skipped, stateStr, msg) {
+  let jobs = 0;
+  scan();
+  if (stateStr) { try { jobs = mergeBackup(JSON.parse(stateStr)); } catch (e) {} }
+  render();
+  if (!ok && !added) return toast(msg ? 'Import failed: ' + msg : 'Nothing imported');
+  modal('<h2>Imported ✓</h2><p><b>' + added + '</b> photo' + (added === 1 ? '' : 's') + ' added' + (skipped ? ', ' + skipped + ' already on this phone' : '') +
+    (jobs ? ', ' + jobs + ' new job' + (jobs === 1 ? '' : 's') : '') + '.</p>' + (msg ? '<p style="color:var(--mute);font-size:14px">' + esc(msg) + '</p>' : '') +
+    '<div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
+};
+
 function showAreas() {
   modal('<h2>Areas</h2>' + S.areas.map((a, i) => {
     const jobs = S.items.filter(it => it.area === a).length;
@@ -832,6 +881,8 @@ function showAreas() {
       '<button onclick="moveArea(' + i + ',-1)">↑</button><button onclick="renameArea(' + i + ')">Rename</button><button onclick="delArea(' + i + ')">✕</button></div>';
   }).join('') + '<div class="btns"><button class="btn" onclick="newArea()">＋ Add area</button>' +
     '<button class="btn" data-a="review-toggle" onclick="S.review=!reviewOn();save();showAreas()">Review & crop after each photo: <b>' + (reviewOn() ? 'ON' : 'OFF') + '</b></button>' +
+    '<button class="btn" data-a="backup-export" onclick="exportBackup()">⬆ Export backup (all jobs + photos)</button>' +
+    '<button class="btn" data-a="backup-import" onclick="importBackupAsk()">⬇ Import backup from another phone</button>' +
     '<button class="btn pri" onclick="closeModal()">Close</button></div>');
 }
 function moveArea(i, d) { const j = i + d; if (j < 0) return; const t = S.areas[i]; S.areas[i] = S.areas[j]; S.areas[j] = t; save(); showAreas(); renderList(); }
