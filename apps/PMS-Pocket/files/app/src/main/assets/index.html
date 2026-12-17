@@ -97,6 +97,9 @@ svg{flex-shrink:0}
 .warnbox b{display:block;font-size:14px;margin-bottom:4px}
 .welcome{padding:28px 20px}
 .welcome ol{padding-left:20px;font-size:14px;line-height:1.55}
+button.trq{display:inline-block;margin:-2px 0 8px;font:600 13px inherit;padding:6px 10px;border-radius:14px;border:1px solid #0C66E4;background:#E9F2FF;color:#0C66E4}
+#trbar{position:fixed;left:10px;right:10px;bottom:84px;z-index:50;background:#0C66E4;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:14px}
+#trbar span{flex:1}#trbar button{background:#fff;color:#0C66E4;border:0;border-radius:8px;padding:8px 12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -323,16 +326,16 @@ function week(){
   '<div class="sub">'+WD[TODAY.getDay()]+' '+fd(TODAY,true)+' · '+(ST.scope==='all'?'whole ship':esc(ST.ranks.join(', ')||'all ranks'))+' · '+L.length+' jobs</div>'+
   '<div class="stats"><button data-jump="sec-ov"><b style="color:var(--bad)">'+ov.length+'</b><span>overdue</span></button><button data-jump="sec-in7"><b style="color:var(--warn)">'+in7.length+'</b><span>due in 7 days</span></button><button data-jump="sec-es"><b style="color:#6B3FA0">'+es.length+'</b><span>encl. space ≤30 d</span></button></div>';
   if(toVma)h+='<div class="note">Marked done on the phone: '+toVma+' — <button style="background:none;border:0;color:#163BA6;font-weight:700;padding:0" data-a="tovma">enter in VMA</button></div>';
-  if(planned.length)h+='<h2>Planned for today · '+planned.length+'</h2>'+listBlock(planned,10,'pl');
-  h+='<h2 id="sec-ov" style="color:var(--bad)">Overdue · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' queued for office)</small>':'')+'</h2>'+(ov.length?listBlock(ov,5,'ov'):'<div class="empty">Nothing overdue 👍</div>');
+  if(planned.length)h+='<h2>Planned for today · '+planned.length+'</h2>'+trBtn(planned,'pl')+listBlock(planned,10,'pl');
+  h+='<h2 id="sec-ov" style="color:var(--bad)">Overdue · '+ov.length+(qn?' <small style="color:var(--mut);font-weight:400">(+'+qn+' queued for office)</small>':'')+'</h2>'+(ov.length?trBtn(ov,'ov')+listBlock(ov,5,'ov'):'<div class="empty">Nothing overdue 👍</div>');
   if(BATCH&&BATCH.left!=null&&BATCH.left<=7)h+=batchCard();
-  h+='<h2 id="sec-es" style="color:#6B3FA0">Enclosed space entries · next 30 days · '+es.length+'</h2>'+(es.length?'<p class="hint" style="margin-top:-4px;margin-bottom:8px">Plan the permit, ventilation, gas test and standby team ahead.</p>'+listBlock(es,6,'es'):'<div class="empty">None in the next 30 days</div>');
+  h+='<h2 id="sec-es" style="color:#6B3FA0">Enclosed space entries · next 30 days · '+es.length+'</h2>'+(es.length?'<p class="hint" style="margin-top:-4px;margin-bottom:8px">Plan the permit, ventilation, gas test and standby team ahead.</p>'+trBtn(es,'es')+listBlock(es,6,'es'):'<div class="empty">None in the next 30 days</div>');
   const p7=L.filter(j=>j.permits.length&&j.left!=null&&j.left<=14&&open_(j)&&!j.inBatch);
   const pc={};p7.forEach(j=>j.permits.forEach(c=>pc[c]=(pc[c]||0)+1));
   h+='<h2 id="sec-pt">Permits to work · next 14 days · '+p7.length+' jobs</h2>'+(p7.length?'<div class="pchips">'+P_ORDER.filter(c=>pc[c]).map(c=>'<button data-pf="'+c+'" style="background:'+PERMITS[c].bg+';color:'+PERMITS[c].fg+'">'+PERMITS[c].f.replace('F.PERMIT.','P')+' '+esc(PERMITS[c].n)+' · '+pc[c]+'</button>').join('')+'</div><p class="hint">Tap a permit to see its jobs. Plan them at the work planning meeting (F.SAF.2).</p>':'<div class="empty">No permit jobs in the next 14 days</div>');
-  if(st.length)h+='<h2>★ coming up · '+st.length+'</h2>'+listBlock(st,5,'st');
-  h+='<h2 id="sec-in7">Due in the next 7 days · '+in7.length+'</h2>'+(in7.length?listBlock(in7,8,'in7'):'<div class="empty">Nothing</div>');
-  if(rh.length)h+='<h2>Running hours · '+rh.length+'</h2>'+listBlock(rh,5,'rh');
+  if(st.length)h+='<h2>★ coming up · '+st.length+'</h2>'+trBtn(st,'st')+listBlock(st,5,'st');
+  h+='<h2 id="sec-in7">Due in the next 7 days · '+in7.length+'</h2>'+(in7.length?trBtn(in7,'in7')+listBlock(in7,8,'in7'):'<div class="empty">Nothing</div>');
+  if(rh.length)h+='<h2>Running hours · '+rh.length+'</h2>'+trBtn(rh,'rh')+listBlock(rh,5,'rh');
   h+='<div class="note">'+(ST.digestOn?'Morning summary at '+esc(ST.digest)+'.':'Morning summary is off.')+' Settings — menu ☰.</div></div>';
   return h;
 }
@@ -465,7 +468,8 @@ function openBatch(){
   let h='<div class="wrap"><button class="back" data-a="close">‹ Back</button><h1 style="font-size:22px">Weekly batch</h1><div class="sub">'+BATCH.ids.length+' jobs · done '+fd(BATCH.ld,true)+' · due '+fd(BATCH.due,true)+'</div>'+
   '<div class="note">In VMA weekly jobs are closed as one batch. If you close one on its own, the rest can no longer be closed as a batch — only one by one.</div>'+
   (done?'<button class="btn sec" data-a="batchundo">Remove batch mark</button>':'<button class="btn green" data-a="batchdone">Batch done — close it in VMA as a batch</button>')+
-  '<button class="btn sec" data-trello="__batch">→ Trello (one card for the batch)</button>';
+  '<button class="btn sec" data-trq="batch">→ Trello: a card for each job · '+BATCH.ids.map(id=>BYID[id]).filter(mine).length+'</button>'+
+  '<button class="btn sec" data-trello="__batch">→ Trello: one card for the whole batch</button>';
   if(out.length)h+='<h2 style="color:var(--bad)">Out of the batch · '+out.length+'</h2><p class="hint">These weekly jobs have a different date — close them one by one.</p>'+listBlock(out,20,'bout');
   const mineIds=BATCH.ids.map(id=>BYID[id]).filter(mine);
   h+='<h2>In the batch (my ranks) · '+mineIds.length+'</h2>'+listBlock(mineIds,30,'bin')+'</div>';
@@ -511,6 +515,8 @@ document.addEventListener('click',e=>{
   if(d.hrs){ST.hours[d.id]=+d.hrs;save();BYID[d.id].hrs=+d.hrs;reopen('job:'+d.id);return}
   if(d.done){const j=BYID[d.done];if(j.weekly){if(!confirm('This is a weekly job. In VMA weekly jobs are closed as a batch: if you close one on its own, the rest must be closed one by one. Mark only this one anyway?'))return}ST.done[d.done]={on:iso(TODAY),was:j.lastDone};save();toast('Marked: enter in VMA');reopen('job:'+d.done);return}
   if(d.trello){toTrello(d.trello);return}
+  if(d.trq){trelloMany(d.trq==='batch'?BATCH.ids.map(id=>BYID[id]).filter(mine).map(j=>j.id):(TRSETS[d.trq]||[]));return}
+  if(d.a==='trstop'){trStop();return}
   if(d.undone){delete ST.done[d.undone];save();reopen('job:'+d.undone);return}
   if(d.rank){const i=ST.ranks.indexOf(d.rank);if(i<0)ST.ranks.push(d.rank);else ST.ranks.splice(i,1);save();reopen('menu');pushDigests();return}
   if(d.scope){ST.scope=d.scope;save();reopen('menu');pushDigests();return}
@@ -621,7 +627,7 @@ function trelloCard(j){
   L.push('','VMA PMS id '+j.id);
   return {name,text:L.join('\n')};
 }
-function batchCard(){
+function trelloBatch(){
   const ids=BATCH.ids.map(id=>BYID[id]).filter(mine);
   const name='Weekly batch · '+BATCH.ids.length+' jobs — due '+fd(BATCH.due,true);
   const L=['Close in VMA as ONE batch (closing one alone breaks the batch).','Done '+fd(BATCH.ld,true)+' · due '+fd(BATCH.due,true),'','My ranks ('+ids.length+'):'];
@@ -629,17 +635,46 @@ function batchCard(){
   return {name,text:L.join('\n')};
 }
 let trelloLast=null;
+/* Several jobs → several Trello cards: open "Add card" for each in turn; after you save one and come back, the next opens. */
+const TRSETS={};
+function trBtn(items,key){TRSETS[key]=items.map(j=>j.id);if(!window.Android||!Android.shareTrello)return '';const n=items.filter(j=>!(ST.trello||{})[j.id]).length;
+  return '<button class="trq" data-trq="'+key+'">→ Trello · '+(n?n+' new card'+(n>1?'s':''):'all sent')+'</button>'}
+let TQ=null;
+function trelloMany(ids){
+  ids=ids.filter(id=>!(ST.trello||{})[id]);
+  if(!ids.length){toast('All of these are already in Trello');return}
+  if(ids.length>10&&!confirm('Make '+ids.length+' Trello cards one by one?\nTrello opens for each: tap Save (Trello remembers the board and list), the next one opens by itself. You can stop any time.'))return;
+  TQ={ids,i:0,stop:false};trNext();
+}
+function trNext(){
+  if(!TQ)return;
+  if(TQ.stop||TQ.i>=TQ.ids.length){const n=TQ.i;TQ=null;trBar('');closeAllOv();render();toast('Trello: '+n+' card'+(n>1?'s':'')+' done');return}
+  const id=TQ.ids[TQ.i++];toTrello(id);
+}
+function trBar(t){let b=document.getElementById('trbar');if(!t){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='trbar';document.body.appendChild(b)}
+  b.innerHTML='<span>'+t+'</span><button data-a="trstop">Stop</button>'}
+function trStop(){if(TQ)TQ.stop=true;trBar('');if(TQ){const n=TQ.i;TQ=null;closeAllOv();render();toast('Trello: stopped after '+n)}}
+function trResume(){
+  if(!TQ)return false;
+  if(TQ.i>=TQ.ids.length){trNext();return true}
+  const j=BYID[TQ.ids[TQ.i]];
+  trBar('Trello '+(TQ.i+1)+' of '+TQ.ids.length+': '+esc(j?j.title:'')+' — opening…');
+  setTimeout(()=>{if(TQ&&!TQ.stop){trBar('');trNext()}},1500);
+  return true;
+}
 function toTrello(id){
-  const c=id==='__batch'?batchCard():BYID[id]?trelloCard(BYID[id]):null;if(!c)return;
+  const c=id==='__batch'?trelloBatch():BYID[id]?trelloCard(BYID[id]):null;if(!c)return;
   trelloLast=id;
   if(window.Android&&Android.shareTrello){Android.shareTrello(c.name,c.text);return}
   if(navigator.share){navigator.share({title:c.name,text:c.text}).then(()=>onShared(true,false),()=>{});return}
   toast('Trello: '+c.name);
 }
 window.onShared=function(ok,trello){
-  if(!ok){toast('Could not open Trello or the share menu');return}
+  if(!ok){toast('Could not open Trello or the share menu');TQ=null;trBar('');return}
   if(trelloLast){ST.trello=ST.trello||{};ST.trello[trelloLast]=iso(TODAY);save()}
   if(!trello)toast('Trello app not found — pick an app to send to');
+  if(TQ)return;
   const k=ovStack[ovStack.length-1];if(k)reopen(k);
 };
 function backup(){
@@ -695,6 +730,7 @@ function pushDigests(){
 window.handleBack=()=>{if(!$('#ov').hidden){closeOv();return true}if(tab!=='week'){tab='week';render();return true}return false};
 window.onResumeApp=()=>{const t=today();if(t.getTime()!==TODAY.getTime()){build();render();pushDigests()}
   const k=ovStack[ovStack.length-1];if(!RAW.length)render();else if(k==='menu')reopen('menu');
+  if(trResume())return;
   autoScan()};
 
 /* ===== start ===== */
