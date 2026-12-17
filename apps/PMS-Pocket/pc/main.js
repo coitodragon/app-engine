@@ -10,9 +10,19 @@
     var url=location.origin+path;
     var r=await fetch(url,{credentials:'include'});
     if(!r.ok)throw new Error('VMA answered '+r.status);
-    var html=await r.text();
+    var doc=new DOMParser().parseFromString(await r.text(),'text/html');
+    var rows=ppParse(doc);
+    /* If VMA ignored "expand all", ask again with every collapsed period opened (explist=timeN for each). */
+    var exp={};
+    doc.querySelectorAll('a[href*="explist="]').forEach(function(a){var m,re=/explist=(time\d+)/g,h=a.getAttribute('href');while((m=re.exec(h)))exp[m[1]]=1;});
+    var keys=Object.keys(exp);
+    if(keys.length&&doc.querySelector('img[src$="/expand.gif"]')){
+      say('PMS Pocket: opening '+keys.length+' collapsed periods…');
+      var url2=location.origin+path.replace('&expandall=yes','')+keys.map(function(k){return '&explist='+k}).join('');
+      var r2=await fetch(url2,{credentials:'include'});
+      if(r2.ok){var rows2=ppParse(new DOMParser().parseFromString(await r2.text(),'text/html'));if(rows2.length>rows.length)rows=rows2;}
+    }
     say('PMS Pocket: sorting jobs…');
-    var rows=ppParse(new DOMParser().parseFromString(html,'text/html'));
     if(!rows.length)throw new Error('No PMS jobs found. Log in to VMA in this tab and press the button again.');
     var tsv=ppTsv(rows,location.origin+'/vma/ism/ism_pms',vslid,new Date().toISOString());
     var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tsv],{type:'text/tab-separated-values'}));a.download='pms_jobs.tsv';
