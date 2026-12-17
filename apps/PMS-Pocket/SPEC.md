@@ -3,6 +3,7 @@
 Офлайн-планер PMS для старшего помощника (LNG CLEAN PLANET, VMA vslid 622). Источник: выгрузка VMA Lover.
 
 ## Данные
+- **Без VMA Lover (17.12):** закладка Firefox «PMS → телефон» (`pc/`) на открытой VMA скачивает `pms_jobs.tsv` того же формата (штамп `PMS Pocket bookmark 1`). Звёзды тогда только с телефона (planner.json не нужен).
 - Импорт: «Выбрать файлы» → `pms_jobs.tsv` (VMA Lover → Planner → PMS → Read from VMA; `Data\Planner`) и `planner.json` (звёздочки `pms.key`, переносы `pms.rescheduled`). Можно оба сразу, порядок любой.
 - **Автоподхват (17.12):** файл, присланный по Bluetooth, подхватывается сам. При открытии/возврате в приложение `Android.scanDownloads(autoMtime)` ищет в Download, Download/Bluetooth, Download/Quick Share, Download/Nearby Share, /Bluetooth самый новый `pms_jobs*.tsv` и `planner*.json` новее прошлого раза → `onAutoFiles`. TSV с тем же или более старым временем чтения VMA пропускается. Нужен доступ «All files access» (MANAGE_EXTERNAL_STORAGE, Android 11+), кнопка Allow на стартовом экране и в меню, выключатель там же (`ST.auto`). Без доступа — можно нажать на файл в уведомлении Bluetooth / My Files / «Поделиться»: intent VIEW/SEND/SEND_MULTIPLE (tsv, text/plain, json, octet-stream) → `onFilesPicked`.
 - Хранится в localStorage: `pp.jobs` (строки без href/lastReport), `pp.meta` (дата чтения VMA), `pp.state` (★, переносы, план, часы, отметки «сделано», ранги, сводка). Копия состояния — Download/PMS Pocket/*.json.
@@ -29,5 +30,5 @@
 Ссылка для установки: https://github.com/coitodragon/coitodragon-apps/releases/download/pms-pocket/PMSPocket.apk
 
 ## Дальше
-- Закладка Firefox «VMA → pms_jobs.tsv» без VMA Lover: ждём `web\\harvesters\\pms.js` из папки VMA Lover (или сохранённую страницу ISM PMS Reports), чтобы повторить его parse().
+- (сделано 17.12) Кнопка Firefox «PMS → телефон» — `pc/` (README там).
 Авторазложение с предпросмотром, дни рейса (море/якорь/терминал), черновик переноса, моточасы (нужна страница VMA), запчасти (Spare Cases / Inventory).
