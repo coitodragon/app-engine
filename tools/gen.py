@@ -33,6 +33,7 @@ def xml_esc(s):
 
 def project(app_dir):
     cfg = json.loads(read(os.path.join(app_dir, 'app.json')))
+    cfg['_dir'] = app_dir
     pkg = cfg['package']
     jdir = 'app/src/main/java/' + pkg.replace('.', '/') + '/'
     files = {}
@@ -135,6 +136,110 @@ PUBLISH = '''
 '''
 
 
+DESKTOP = """
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Write desktop files (same page as the APK)
+        run: |
+@@DESK_FILES@@
+
+      - name: Build the Bluetooth helper (.NET, self-contained)
+        run: |
+          dotnet publish desktop/helper/{{HELPER_PROJ}} -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o desktop/helper-bin
+          ls -la desktop/helper-bin
+
+      - name: Build .exe
+        working-directory: desktop
+        run: |
+          npm pkg set version="{{VERSION_PREFIX}}${GITHUB_RUN_NUMBER}"
+          npm install --no-audit --no-fund
+          npx electron-builder --win --publish never
+          ls -la dist
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: {{EXE}}-Windows
+          path: |
+            desktop/dist/{{EXE}}-Setup.exe
+            desktop/dist/{{EXE}}-Portable.exe
+
+  release:
+    needs: [build, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Release build-N (all files at once, permanent links releases/latest/download/...)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.run_number }}
+        run: |
+          cd out && ls -la
+          for f in {{APK}} {{APK}}.sha256 {{AAB}} {{EXE}}-Setup.exe {{EXE}}-Portable.exe; do [ -s "$f" ] || { echo "::error::Missing file $f"; exit 1; }; done
+          for f in {{EXE}}-Setup.exe {{EXE}}-Portable.exe; do sha256sum "$f" > "$f.sha256"; done
+          printf '%s\\n\\n%s\\n%s\\n' "{{NAME}} build $N." "Android: {{APK}}" "Windows: {{EXE}}-Setup.exe (installer) or {{EXE}}-Portable.exe. SmartScreen: More info -> Run anyway." > notes.md
+          gh release create "build-$N" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \\
+            --title "{{NAME}} build $N" --notes-file notes.md --latest \\
+            {{APK}} {{APK}}.sha256 {{AAB}} {{EXE}}-Setup.exe {{EXE}}-Setup.exe.sha256 {{EXE}}-Portable.exe {{EXE}}-Portable.exe.sha256
+          echo "::notice title=Links::https://github.com/$GITHUB_REPOSITORY/releases/latest"
+"""
+
+BINARY_EXT = ('.ico', '.png', '.jpg', '.gif', '.woff2')
+
+
+def desktop_files(app_dir, files):
+    """apps/<app>/desktop/** (text as heredoc, pictures as base64) + www/ = the APK page."""
+    import base64
+    ddir = os.path.join(app_dir, 'desktop')
+    out = {}
+    for base, dnames, names in os.walk(ddir):
+        dnames[:] = [d for d in dnames if d not in ('bin', 'obj', 'node_modules', 'dist', 'helper-bin', 'www')]
+        for n in sorted(names):
+            p = os.path.join(base, n)
+            rel = 'desktop/' + os.path.relpath(p, ddir).replace(os.sep, '/')
+            if n.lower().endswith(BINARY_EXT):
+                out[rel] = ('b64', base64.encodebytes(open(p, 'rb').read()).decode())
+            else:
+                out[rel] = ('text', read(p))
+    for p, body in files.items():
+        if p.startswith('app/src/main/assets/'):
+            out['desktop/www/' + p[len('app/src/main/assets/'):]] = ('text', body)
+    lines = [IND + 'mkdir -p ' + ' '.join(sorted({os.path.dirname(p) for p in out}))]
+    for p in sorted(out):
+        kind, body = out[p]
+        tag = heredoc_tag(p)
+        if not body.endswith('\n'):
+            body += '\n'
+        if re.search(r'^\s*' + tag + r'\s*$', body, re.M):
+            raise SystemExit('heredoc tag inside ' + p)
+        if kind == 'b64':
+            lines.append(IND + "base64 -d > %s <<'%s'" % (p, tag))
+        else:
+            lines.append(IND + "cat > %s <<'%s'" % (p, tag))
+        lines.extend((IND + l) if l.strip() else '' for l in body[:-1].split('\n'))
+        lines.append(IND + tag)
+    return '\n'.join(lines)
+
+
 def heredoc_tag(path):
     return 'EOF_' + re.sub(r'[^A-Z0-9]', '_', path.upper())
 
@@ -169,6 +274,17 @@ def build_yml(cfg, files):
             step += IND + 'mkdir -p "$(dirname %s)" && cp "_repo/%s" "%s" && ls -l "%s"\n' % (x['to'], x['from'], x['to'], x['to'])
         step += IND + 'rm -rf _repo\n'
     y = y.replace('{{REPO_ASSETS}}', step)
+    # Windows version (Electron + .NET helper): one workflow, the release job publishes APK + .exe together
+    if cfg.get('desktop'):
+        k = y.find('      - uses: softprops/action-gh-release')
+        if k < 0:
+            raise SystemExit('build.yml template: release step not found')
+        d = cfg['desktop']
+        y = y[:k].rstrip('\n') + '\n' + fill(DESKTOP.replace('@@DESK_FILES@@', '@@DF@@'), {
+            'NAME': cfg['workflowName'], 'APK': apk, 'AAB': apk[:-4] + '.aab', 'EXE': d['exe'],
+            'VERSION_PREFIX': cfg['versionPrefix'], 'HELPER_PROJ': d.get('helperProject', 'BlueDropHelper.csproj'),
+        }).replace('@@DF@@', desktop_files(cfg['_dir'], files))
+        y = y.replace("permissions:\n  contents: write\n", "permissions:\n  contents: read\n", 1)
     if cfg.get('releaseTag'):
         rr, rt = release_target(cfg)
         y = y.rstrip('\n') + '\n' + fill(PUBLISH, {'REL_REPO': rr, 'REL_TAG': rt, 'NAME': cfg['workflowName']})

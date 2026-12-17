@@ -1,0 +1,1 @@
+package android.webkit; public class MimeTypeMap { public static MimeTypeMap getSingleton(){return null;} public String getMimeTypeFromExtension(String e){return null;} public String getExtensionFromMimeType(String m){return null;} }

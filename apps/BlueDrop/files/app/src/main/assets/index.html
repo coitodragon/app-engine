@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BlueDrop</title>
+<style>
+:root{--blue:#1F4FD1;--blue2:#163C9F;--ink:#111827;--mute:#4B5563;--line:#E5E7EB;--bg:#F3F5FB;--card:#fff;--ok:#0F7A3D;--warn:#9A5B00;--bad:#B42318;--soft:#E8EEFC}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+header.top{background:var(--blue);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header.top h1{font-size:20px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
+header.top button{background:transparent;border:0;color:#fff;min-width:44px;min-height:44px;border-radius:10px;display:grid;place-items:center}
+header.top button:focus-visible{outline:2px solid #fff}
+main{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(17,24,39,.06)}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mute);font-weight:600;text-transform:none}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:600;font-size:17px;padding:10px 16px}
+.btn:active{background:var(--blue2)}
+.btn.sec{background:var(--soft);color:var(--blue2)}
+.btn.ghost{background:transparent;color:var(--blue2);border:1.5px solid #C7D3F5}
+.btn.danger{background:#FDECEA;color:var(--bad)}
+.btn[disabled]{opacity:.5}
+.btn+.btn{margin-top:10px}
+.big{min-height:64px;font-size:18px}
+.lnk{background:none;border:0;color:var(--blue2);font-weight:600;padding:10px 4px;min-height:44px}
+.status{display:flex;gap:12px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:#9CA3AF;flex:none}
+.dot.on{background:#16A34A}.dot.wait{background:#F59E0B}.dot.off{background:#DC2626}
+.title{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--mute);font-size:14px}
+.fp{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;color:var(--ink)}
+.shield{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-weight:600;font-size:14px}
+.switch{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;background:none;border:0;padding:4px 0;text-align:left;color:inherit}
+.switch .title{white-space:normal}
+.switch .t{width:52px;height:32px;border-radius:16px;background:#CBD5E1;position:relative;flex:none;transition:background .15s}
+.switch .t::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.switch[aria-checked=true] .t{background:var(--blue)}
+.switch[aria-checked=true] .t::after{left:23px}
+.bar{height:10px;background:#E5E7EB;border-radius:5px;overflow:hidden;margin:10px 0 6px}
+.bar>i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s}
+.bar.ind>i{width:35%;animation:ind 1.2s infinite ease-in-out}
+@keyframes ind{0%{margin-left:-35%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.bar.ind>i{animation:none;width:100%;opacity:.4}}
+ul.files{list-style:none;margin:0;padding:0}
+ul.files li{border-top:1px solid var(--line)}
+ul.files li:first-child{border-top:0}
+ul.files button{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;padding:10px 2px;text-align:left;color:inherit;min-height:56px}
+.ico{width:40px;height:40px;border-radius:10px;background:var(--soft);color:var(--blue2);display:grid;place-items:center;flex:none}
+.ico.in{background:#E7F6EC;color:var(--ok)}
+.empty{color:var(--mute);text-align:center;padding:14px 0}
+.note{background:#FFF7E6;color:#5B3A00;border-radius:12px;padding:12px;font-size:15px;margin-bottom:12px}
+.err{background:#FDECEA;color:#7A1A12;border-radius:12px;padding:12px;font-size:15px;margin:10px 0}
+.okbox{background:#E7F6EC;color:#0B4F28;border-radius:12px;padding:12px;font-size:15px;margin:10px 0}
+.code{font:700 34px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:10px;text-align:center;width:100%;padding:14px 0 14px 10px;border:2px solid #C7D3F5;border-radius:14px;background:#fff;color:var(--ink)}
+.code:focus{outline:none;border-color:var(--blue)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:4px 0 12px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--blue2);font-weight:700;display:grid;place-items:center;font-size:14px}
+.steps li.done::before{content:"✓";background:#E7F6EC;color:var(--ok)}
+.pick{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.pick button{display:flex;align-items:center;gap:12px;min-height:56px;border-radius:12px;border:1.5px solid var(--line);background:#fff;padding:8px 12px;text-align:left;color:inherit}
+.pick button[aria-pressed=true]{border-color:var(--blue);background:var(--soft)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:12px 16px;border-radius:12px;max-width:92%;z-index:50;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.hide{display:none!important}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.small{font-size:13px;color:var(--mute)}
+/* ---------- Windows ---------- */
+body.desk main{max-width:1180px;display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start;padding:18px}
+body.desk .col{min-width:0}
+.drop{border:2.5px dashed #9DB2EE;border-radius:18px;background:#F7F9FF;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;color:var(--blue2);width:100%}
+.drop.over{background:var(--soft);border-color:var(--blue)}
+.drop b{font-size:19px}
+.bigcode{font:700 52px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:12px;text-align:center;color:var(--ink);margin:6px 0}
+@media (max-width:820px){body.desk main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button id="bBack" class="hide" aria-label="Назад" onclick="back()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="hTitle">BlueDrop</h1>
+  <button id="bSet" aria-label="Защита и настройки" onclick="go('set')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></button>
+  <button id="bAbout" aria-label="О приложении" onclick="Engine.about()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+</header>
+<main id="app"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ============ platform ============ */
+var DESK = !!(window.BlueDropDesktop && location.protocol === 'bluedrop:');
+var A = window.Android || null;
+if (DESK) document.body.classList.add('desk');
+
+var S = {};            // last state from the phone service / PC helper
+var view = 'main';     // main | setup | set
+var pairStep = 1, pairAddr = '', pairName = '', pairBusy = false, pairErr = '', pairDone = null, pairCode = '';
+var checkMsg = null;
+var lastBusy = null;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('show'); }, 3200); }
+function call(m) { if (!A || typeof A[m] !== 'function') return undefined; try { return A[m].apply(A, [].slice.call(arguments, 1)); } catch (e) { return undefined; } }
+function readState() { var s = call('state'); try { S = s ? JSON.parse(s) : {}; } catch (e) { S = {}; } return S; }
+function size(n) { n = +n || 0; if (n < 1024) return n + ' Б'; if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' КБ'; return (n / 1048576).toFixed(1) + ' МБ'; }
+function when(t) { var d = new Date(+t), now = new Date(); var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); if (d.toDateString() === now.toDateString()) return 'сегодня ' + hm; return d.getDate() + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + ' ' + hm; }
+var other = DESK ? 'телефон' : 'ПК';
+
+var ERR = {
+  perm: 'Нет разрешения на Bluetooth.',
+  fgs: 'Android не дал запустить работу в фоне. Откройте BlueDrop и попробуйте ещё раз.',
+  nopeer: DESK ? 'Сначала добавьте телефон.' : 'Сначала добавьте ПК.',
+  nokey: 'Ключ устройства не читается. Удалите устройство и добавьте заново.',
+  btoff: 'Bluetooth выключен.',
+  noaddr: 'Не знаю адрес устройства. Добавьте его заново.',
+  offline: DESK ? 'Телефон не отвечает. На телефоне в BlueDrop включено «Принимать при погасшем экране»? Bluetooth включён?' : 'ПК не отвечает. На ПК запущен BlueDrop? Bluetooth включён? Телефон сопряжён с ПК в настройках Bluetooth?',
+  nopair: 'На ПК не открыт код. Нажмите на ПК «Добавить телефон» и введите новый код.',
+  badcode: 'Неверный код.',
+  locked: 'Этот код больше не действует (5 ошибок). Нажмите на ПК «Новый код».',
+  unknown: DESK ? 'Телефон вас не знает (устройство удалено на телефоне). Добавьте заново.' : 'ПК вас не знает (устройство удалено на ПК). Добавьте заново.',
+  auth: 'Ключи не совпали. Удалите устройство и добавьте заново.',
+  cancel: 'Передача остановлена.',
+  closed: 'Связь прервалась. Попробуйте ещё раз.',
+  io: 'Связь прервалась. Попробуйте ещё раз.',
+  toobig: 'Файл слишком большой.',
+  disk: 'Не удалось записать файл: нет места?',
+  version: 'Версии BlueDrop не совпадают. Обновите на обоих устройствах.',
+  open: 'Не удалось открыть файл.',
+  picker: 'Не удалось открыть выбор файлов.',
+  nobt: 'На этом компьютере нет Bluetooth (или он выключен).',
+  helper: 'Служба Bluetooth не запустилась. Перезапустите BlueDrop.'
+};
+function errText(code, left) {
+  var t = ERR[code] || ('Ошибка передачи (' + code + ').');
+  if (code === 'badcode' && left > 0) t += ' Осталось попыток: ' + left + '.';
+  return t;
+}
+
+/* ============ icons ============ */
+var I = {
+  up: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
+  down: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>',
+  folder: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg>',
+  photo: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>',
+  pc: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>',
+  phone: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M11 18.5h2"/></svg>',
+  lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  bt: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>'
+};
+
+/* ============ navigation ============ */
+function go(v) {
+  view = v;
+  if (v === 'setup') { pairStep = 1; pairErr = ''; pairDone = null; pairCode = ''; pairBusy = false; }
+  render();
+  window.scrollTo(0, 0);
+}
+function back() {
+  if (view === 'setup' && pairStep === 2 && !pairBusy) { pairStep = 1; pairErr = ''; render(); return true; }
+  if (view !== 'main') { view = 'main'; render(); return true; }
+  return false;
+}
+window.handleBack = back;
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && DESK && !(window.Engine && Engine.back && Engine.back())) back(); });
+
+/* ============ render ============ */
+function render() {
+  readState();
+  var devs = S.devices || [];
+  if (!DESK && view === 'main' && !devs.length) view = 'setup';
+  $('bBack').classList.toggle('hide', view === 'main' || (view === 'setup' && !devs.length && !DESK));
+  $('hTitle').textContent = view === 'set' ? 'Защита и настройки' : view === 'setup' ? (DESK ? 'Добавить телефон' : 'Подключить ПК') : 'BlueDrop';
+  $('bSet').classList.toggle('hide', view !== 'main');
+  var h = DESK ? (view === 'set' ? deskSettings() : deskMain()) : view === 'setup' ? phoneSetup() : view === 'set' ? phoneSettings() : phoneMain();
+  $('app').innerHTML = h;
+  afterRender();
+}
+
+function busyCard(b) {
+  if (!b) return '';
+  var ind = b.stage === 'connect' || !(b.size > 0);
+  var pct = b.size > 0 ? Math.floor(b.done * 100 / b.size) : 0;
+  var what = b.dir === 'in' ? 'Приём с «' + esc(b.peer) + '»' : b.dir === 'out' ? 'Отправка на «' + esc(b.peer) + '»' : b.dir === 'pair' ? 'Подключение…' : 'Проверка связи с «' + esc(b.peer) + '»';
+  var line = ind ? 'Подключение…' : esc(b.name) + (b.of > 1 ? ' · ' + b.n + ' из ' + b.of : '') + ' · ' + size(b.done) + ' из ' + size(b.size);
+  return '<section class="card" aria-live="polite"><div class="row"><div class="ico">' + (b.dir === 'in' ? I.down : I.up) + '</div><div class="grow"><div class="title">' + what + '</div><div class="sub" id="busyLine">' + line + '</div></div></div>' +
+    '<div class="bar' + (ind ? ' ind' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i id="busyBar" style="width:' + (ind ? '' : pct + '%') + '"></i></div>' +
+    (b.dir === 'in' || b.dir === 'out' ? '<button class="btn danger" onclick="call(\'cancel\')">Остановить</button>' : '') + '</section>';
+}
+
+function recentList(max) {
+  var r = (S.recent || []).slice(0, max || 8);
+  if (!r.length) return '<div class="empty">Пока пусто</div>';
+  return '<ul class="files">' + r.map(function (x, i) {
+    return '<li><button onclick="call(\'openRecent\',' + i + ')" aria-label="' + (x.dir === 'in' ? 'Получен ' : 'Отправлен ') + esc(x.name) + '">' +
+      '<span class="ico ' + (x.dir === 'in' ? 'in' : '') + '">' + (x.dir === 'in' ? I.down : I.up) + '</span>' +
+      '<span class="grow"><span class="title" style="display:block;font-size:16px;font-weight:600">' + esc(x.name) + '</span>' +
+      '<span class="sub">' + (x.dir === 'in' ? 'от ' : 'на ') + esc(x.peer) + ' · ' + size(x.size) + ' · ' + when(x.time) + '</span></span></button></li>';
+  }).join('') + '</ul>';
+}
+
+function target() {
+  var d = S.devices || [];
+  for (var i = 0; i < d.length; i++) if (d[i].id === S.target) return d[i];
+  return d[0] || null;
+}
+
+/* ---------- phone: main ---------- */
+function phoneMain() {
+  var t = target(), h = '';
+  if (!S.perm) h += '<div class="note">Нужно разрешение «Устройства поблизости», иначе BlueDrop не видит Bluetooth.<button class="btn" style="margin-top:10px" onclick="askPerms()">Разрешить</button></div>';
+  else if (!S.bt) h += '<div class="note">Bluetooth выключен.<button class="btn" style="margin-top:10px" onclick="call(\'btOn\')">Включить Bluetooth</button></div>';
+  var online = S.listening, st = !S.receive ? 'off' : online ? 'on' : 'wait';
+  h += '<section class="card"><div class="status"><span class="dot ' + st + '" aria-hidden="true"></span><div class="grow">' +
+    '<div class="title">' + (t ? esc(t.name) : 'ПК не выбран') + '</div>' +
+    '<div class="shield">' + I.lock + ' Подключено · защищено ключом</div>' +
+    '<div class="sub">Ключ: <span class="fp">' + esc(t ? t.fp : '') + '</span></div></div></div>' +
+    (checkMsg ? '<div class="' + (checkMsg.ok ? 'okbox' : 'err') + '">' + esc(checkMsg.text) + '</div>' : '') +
+    '<button class="lnk" onclick="check()">Проверить связь</button>' +
+    ((S.devices || []).length > 1 ? ' <button class="lnk" onclick="go(\'set\')">Другой ПК</button>' : '') + '</section>';
+  h += busyCard(S.busy);
+  h += '<section class="card"><button class="btn big" onclick="send(0)" ' + (S.busy ? 'disabled' : '') + '>' + I.up + ' Отправить на ПК</button>' +
+    '<button class="btn sec" onclick="send(1)" ' + (S.busy ? 'disabled' : '') + '>' + I.photo + ' Фото и видео</button>' +
+    '<button class="btn sec" onclick="call(\'openFolder\')">' + I.folder + ' Полученные файлы</button>' +
+    '<div class="small" style="margin-top:8px">С ПК файлы приходят в ' + esc(S.folder || 'Download/BlueDrop') + '. Можно отправлять и через «Поделиться → BlueDrop» в любом приложении.</div></section>';
+  h += '<section class="card"><button class="switch" role="switch" aria-checked="' + !!S.receive + '" onclick="setReceive(' + !S.receive + ')"><span class="grow"><span class="title" style="display:block;font-size:16px">Принимать при погасшем экране</span>' +
+    '<span class="sub">' + (S.receive ? (online ? 'Включено: ПК может прислать файл в любой момент' : 'Ждёт Bluetooth…') : 'Выключено: ПК не сможет прислать файл') + '</span></span><span class="t" aria-hidden="true"></span></button>' +
+    (S.receive && !S.battery ? '<div class="note" style="margin:8px 0 0">Чтобы Android не усыплял приём: <button class="lnk" onclick="call(\'battery\')">Разрешить работу без ограничений</button>' + samsungHint() + '</div>' : '') + '</section>';
+  h += '<section class="card"><div class="row"><h2 class="grow" style="margin:0">Последние файлы</h2>' + ((S.recent || []).length ? '<button class="lnk" onclick="clearRecent()">Очистить</button>' : '') + '</div>' + recentList(10) + '</section>';
+  return h;
+}
+
+function samsungHint() {
+  var b = call('brand') || '';
+  return b.indexOf('samsung') >= 0 ? '<div class="small" style="margin-top:6px">Samsung: Настройки → Обслуживание устройства → Батарея → Ограничения в фоне → «Приложения без спящего режима» → добавьте BlueDrop.</div>' : '';
+}
+
+/* ---------- phone: setup (add a PC) ---------- */
+function phoneSetup() {
+  var h = '';
+  if (pairDone) {
+    return '<section class="card"><div class="okbox"><b>Готово! «' + esc(pairDone.name) + '» подключён.</b></div>' +
+      '<p>Сверьте ключ с экраном ПК — он должен совпасть:</p><p class="fp" style="font-size:22px;text-align:center;margin:8px 0 16px">' + esc(pairDone.fp) + '</p>' +
+      '<button class="btn" onclick="call(\'setOnboarded\');go(\'main\')">Совпадает, дальше</button>' +
+      '<button class="btn ghost" onclick="forgetFresh()">Не совпадает — удалить</button></section>';
+  }
+  var permOk = S.perm, btOk = S.bt;
+  h += '<section class="card"><h2>Подключить свой ПК (один раз)</h2><ol class="steps">' +
+    '<li class="' + (permOk ? 'done' : '') + '">Разрешение Bluetooth' + (permOk ? '' : '<button class="btn" style="margin-top:8px" onclick="askPerms()">Разрешить</button>') + '</li>' +
+    '<li class="' + (btOk ? 'done' : '') + '">Bluetooth включён' + (permOk && !btOk ? '<button class="btn" style="margin-top:8px" onclick="call(\'btOn\')">Включить</button>' : '') + '</li>' +
+    '<li>Установите BlueDrop на ПК и сопрягите телефон с ПК в настройках Bluetooth (обычное сопряжение Windows).<button class="btn sec" style="margin-top:8px" onclick="call(\'btSettings\')">' + I.bt + ' Настройки Bluetooth</button>' +
+    '<div class="small" style="margin-top:6px">ПК для Windows: <button class="lnk" style="padding:0;min-height:0" onclick="call(\'openUrl\',\'https://github.com/coitodragon/BlueDrop/releases/latest\')">github.com/coitodragon/BlueDrop</button></div></li>' +
+    '<li>Выберите ПК и введите код с его экрана</li></ol></section>';
+  if (!permOk || !btOk) return h;
+  if (pairStep === 1) {
+    var list = [];
+    try { list = JSON.parse(call('bonded') || '[]'); } catch (e) { list = []; }
+    h += '<section class="card"><h2>Выберите ПК</h2>';
+    if (!list.length) h += '<div class="empty">Нет сопряжённых устройств. Сначала сопрягите ПК в настройках Bluetooth.</div><button class="btn sec" onclick="render()">Обновить список</button>';
+    else h += '<div class="pick">' + list.map(function (d) {
+      return '<button aria-pressed="' + (pairAddr === d.addr) + '" data-addr="' + esc(d.addr) + '" data-name="' + esc(d.name) + '" onclick="choosePc(this)"><span class="ico">' + (d.pc ? I.pc : I.bt) + '</span><span class="grow"><span class="title" style="display:block;font-size:16px">' + esc(d.name) + '</span><span class="sub mono">' + esc(d.addr) + '</span></span></button>';
+    }).join('') + '</div>';
+    h += '</section>';
+  } else {
+    h += '<section class="card"><h2>Код с экрана «' + esc(pairName) + '»</h2>' +
+      '<p class="sub" style="margin-top:0">На ПК в BlueDrop нажмите «Добавить телефон» — появится 6 цифр. Код действует 2 минуты.</p>' +
+      '<label for="code" class="small">Код из 6 цифр</label><input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" value="' + esc(pairCode) + '" oninput="codeInput(this)" ' + (pairBusy ? 'disabled' : '') + '>' +
+      (pairErr ? '<div class="err" role="alert">' + esc(pairErr) + '</div>' : '') +
+      (pairBusy ? '<div class="bar ind" style="margin-top:14px"><i></i></div><div class="sub">Подключение к ПК…</div>' :
+        '<button class="btn" style="margin-top:14px" id="bPair" onclick="doPair()" ' + (pairCode.length === 6 ? '' : 'disabled') + '>Подключить</button>') +
+      '<button class="lnk" onclick="pairStep=1;pairErr=\'\';render()">Выбрать другой ПК</button></section>';
+  }
+  return h;
+}
+
+/* ---------- phone: settings ---------- */
+function phoneSettings() {
+  var d = S.devices || [], h = '';
+  h += '<section class="card"><h2>Доверенные устройства</h2>';
+  if (!d.length) h += '<div class="empty">Нет</div>';
+  h += d.map(function (x) {
+    var cur = x.id === (target() || {}).id;
+    return '<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="ico">' + I.pc + '</span><div class="grow"><div class="title" style="font-size:16px">' + esc(x.name) + (cur ? ' · основной' : '') + '</div><div class="sub">Ключ <span class="fp">' + esc(x.fp) + '</span></div>' +
+      '<div class="sub">Добавлен ' + when(x.added) + '</div>' +
+      (cur ? '' : '<button class="lnk" data-id="' + esc(x.id) + '" onclick="setTarget(this.dataset.id)">Сделать основным</button>') +
+      '<button class="lnk" style="color:var(--bad)" data-id="' + esc(x.id) + '" data-name="' + esc(x.name) + '" onclick="forget(this.dataset.id,this.dataset.name)">Удалить</button></div></div>';
+  }).join('');
+  h += '<button class="btn sec" style="margin-top:8px" onclick="go(\'setup\')">Добавить устройство</button>' +
+    '<div class="small" style="margin-top:8px">Только доверенные: подключиться может лишь устройство, добавленное кодом. Чужие подключения закрываются сразу, до передачи данных.</div></section>';
+  h += '<section class="card"><h2>Работа в фоне</h2>' +
+    '<button class="switch" role="switch" aria-checked="' + !!S.receive + '" onclick="setReceive(' + !S.receive + ')"><span class="grow"><span class="title" style="display:block;font-size:16px">Принимать при погасшем экране</span><span class="sub">Постоянное уведомление показывает, что приём работает</span></span><span class="t" aria-hidden="true"></span></button>' +
+    '<div class="row" style="min-height:56px"><div class="grow"><div class="title" style="font-size:16px">Без спящего режима</div><div class="sub">' + (S.battery ? 'Разрешено ✓' : 'Android может усыпить приём') + '</div></div>' + (S.battery ? '' : '<button class="lnk" onclick="call(\'battery\')">Разрешить</button>') + '</div>' + samsungHint() +
+    '<div class="row" style="min-height:56px"><div class="grow"><div class="title" style="font-size:16px">Уведомления</div><div class="sub">' + (S.notif ? 'Включены ✓' : 'Выключены: не будет видно прогресса и кнопки «Остановить»') + '</div></div>' + (S.notif ? '' : '<button class="lnk" onclick="askPerms()">Включить</button>') + '</div>' +
+    '</section>';
+  h += '<section class="card"><h2>Файлы</h2><div class="sub">Полученные файлы: <b>' + esc(S.folder || 'Download/BlueDrop') + '</b>. Файлы приходят сразу, без вопроса — только от доверенных устройств.</div>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="call(\'openFolder\')">' + I.folder + ' Открыть</button></section>';
+  h += '<section class="card"><h2>Как это защищено</h2><div class="sub">Первое подключение: обмен ключами (ECDH P-256), который подтверждает 6-значный код с экрана ПК. Дальше у пары свой ключ; каждый файл шифруется AES-256-GCM. Ключ хранится в защищённом хранилище Android. Плюс обычное шифрование сопряжения Bluetooth.</div></section>';
+  return h;
+}
+
+/* ---------- Windows ---------- */
+function deskMain() {
+  var d = S.devices || [], t = target(), h = '<div class="col">';
+  if (S.hasBt === false || S.helperDown) h += '<div class="err">' + esc(S.helperDown ? errText('helper') : errText('nobt')) + '</div>';
+  if (t) {
+    h += '<section class="card"><div class="status"><span class="ico">' + I.phone + '</span><div class="grow"><div class="title">' + esc(t.name) + '</div>' +
+      '<div class="shield">' + I.lock + ' Защищено ключом</div><div class="sub">Ключ: <span class="fp">' + esc(t.fp) + '</span></div></div></div>' +
+      (checkMsg ? '<div class="' + (checkMsg.ok ? 'okbox' : 'err') + '">' + esc(checkMsg.text) + '</div>' : '') +
+      '<button class="lnk" onclick="check()">Проверить связь</button></section>';
+  }
+  h += pairCard();
+  h += '<section class="card"><div class="row"><span class="dot ' + (S.listening ? 'on' : 'off') + '" aria-hidden="true"></span><div class="grow"><div class="title" style="font-size:16px">' + (S.listening ? 'Готов принимать' : 'Bluetooth недоступен') + '</div>' +
+    '<div class="sub">Файлы с телефона: ' + esc(S.folder || 'Загрузки\\BlueDrop') + '</div></div></div>' +
+    '<button class="btn sec" style="margin-top:10px" onclick="call(\'openFolder\')">' + I.folder + ' Открыть папку</button>' +
+    '<button class="btn ghost" onclick="go(\'set\')">Защита и настройки</button></section>';
+  h += '</div><div class="col">';
+  h += busyCard(S.busy);
+  h += '<section class="card"><button class="drop" id="drop" ' + (t && !S.busy ? '' : 'disabled') + ' onclick="deskPick()">' + I.up.replace('width="24" height="24"', 'width="40" height="40"') +
+    '<b>' + (t ? 'Перетащите файлы сюда' : 'Сначала добавьте телефон') + '</b><span class="sub">' + (t ? 'или нажмите, чтобы выбрать · уйдут на «' + esc(t.name) + '»' : 'кнопка «Добавить телефон» слева') + '</span></button></section>';
+  h += '<section class="card"><div class="row"><h2 class="grow" style="margin:0">История</h2>' + ((S.recent || []).length ? '<button class="lnk" onclick="clearRecent()">Очистить</button>' : '') + '</div>' + recentList(30) + '</section>';
+  return h + '</div>';
+}
+
+function pairCard() {
+  var p = S.pair;
+  if (!p || !p.code) {
+    return '<section class="card"><button class="btn' + ((S.devices || []).length ? ' sec' : '') + '" onclick="call(\'pairStart\')">' + I.phone + ' Добавить телефон</button>' +
+      ((S.devices || []).length ? '' : '<ol class="steps" style="margin-top:14px"><li>Сопрягите телефон с этим ПК: Параметры Windows → Bluetooth и устройства → Добавить устройство.</li><li>Установите BlueDrop на телефон (BlueDrop.apk).</li><li>Нажмите «Добавить телефон» и введите код на телефоне.</li></ol>') + '</section>';
+  }
+  var left = Math.max(0, Math.round((p.until - Date.now()) / 1000));
+  return '<section class="card" aria-live="polite"><h2>Код для нового телефона</h2><div class="bigcode" aria-label="Код ' + esc(p.code.split('').join(' ')) + '">' + esc(p.code) + '</div>' +
+    '<div class="sub" style="text-align:center" id="pairLeft">Действует ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' · попыток: ' + p.left + '</div>' +
+    '<div class="small" style="text-align:center;margin:6px 0 10px">На телефоне: BlueDrop → выберите этот ПК → введите код</div>' +
+    '<button class="btn ghost" onclick="call(\'pairStop\')">Отмена</button></section>';
+}
+
+function deskSettings() {
+  var d = S.devices || [], h = '<div class="col">';
+  h += '<section class="card"><h2>Доверенные телефоны</h2>' + (d.length ? '' : '<div class="empty">Нет</div>') + d.map(function (x) {
+    var cur = x.id === (target() || {}).id;
+    return '<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><span class="ico">' + I.phone + '</span><div class="grow"><div class="title" style="font-size:16px">' + esc(x.name) + (cur ? ' · основной' : '') + '</div><div class="sub">Ключ <span class="fp">' + esc(x.fp) + '</span></div><div class="sub mono">' + esc(x.addr) + '</div>' +
+      (cur ? '' : '<button class="lnk" data-id="' + esc(x.id) + '" onclick="setTarget(this.dataset.id)">Сделать основным</button>') +
+      '<button class="lnk" style="color:var(--bad)" data-id="' + esc(x.id) + '" data-name="' + esc(x.name) + '" onclick="forget(this.dataset.id,this.dataset.name)">Удалить</button></div></div>';
+  }).join('') + '<div class="small" style="margin-top:8px">Подключиться может только телефон, добавленный кодом. Код живёт 2 минуты и сгорает после 5 ошибок.</div></section>';
+  h += pairCard() + '</div><div class="col"><section class="card"><h2>Работа</h2>' +
+    sw('noSleep', 'Работать при выключенном мониторе', 'Не давать ПК уснуть, пока BlueDrop открыт (монитор может гаснуть). Во время передачи сон запрещён всегда.') +
+    sw('autostart', 'Запускать вместе с Windows', 'BlueDrop стартует свёрнутым в трей.') +
+    '<div class="small" style="margin-top:6px">Закрытие окна сворачивает BlueDrop в трей (значок у часов): приём продолжает работать. Выйти — правой кнопкой по значку → «Выход».</div></section>' +
+    '<section class="card"><h2>Файлы</h2><div class="sub">Полученные файлы: <b>' + esc(S.folder || '') + '</b>. Приходят без вопроса — только от доверенных телефонов.</div><button class="btn sec" style="margin-top:10px" onclick="call(\'openFolder\')">' + I.folder + ' Открыть папку</button></section>' +
+    '<section class="card"><h2>Как это защищено</h2><div class="sub">Первое подключение: обмен ключами (ECDH P-256), подтверждённый кодом. Дальше у пары свой ключ, файлы шифруются AES-256-GCM. Ключи на ПК защищены Windows (DPAPI).</div></section></div>';
+  return h;
+}
+function sw(key, title, sub) {
+  return '<button class="switch" role="switch" aria-checked="' + !!S[key] + '" onclick="call(\'set\',\'' + key + '\',' + !S[key] + ');setTimeout(render,50)"><span class="grow"><span class="title" style="display:block;font-size:16px">' + title + '</span><span class="sub">' + sub + '</span></span><span class="t" aria-hidden="true"></span></button>';
+}
+
+/* ============ actions ============ */
+function afterRender() {
+  var c = $('code');
+  if (c && !pairBusy && document.activeElement !== c) setTimeout(function () { try { c.focus(); } catch (e) { } }, 50);
+  var dz = $('drop');
+  if (dz) {
+    dz.ondragover = function (e) { e.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = function () { dz.classList.remove('over'); };
+    dz.ondrop = function (e) {
+      e.preventDefault(); dz.classList.remove('over');
+      if (!target() || S.busy) return;
+      var paths = [], fl = e.dataTransfer.files;
+      for (var i = 0; i < fl.length; i++) { var p = window.BlueDropDesktop ? BlueDropDesktop.pathFor(fl[i]) : ''; if (p) paths.push(p); }
+      if (!paths.length) { toast('Папки не отправляются — перетащите сами файлы.'); return; }
+      call('sendPaths', JSON.stringify(paths), S.target || '');
+    };
+  }
+}
+function askPerms() { call('askPerms'); }
+function choosePc(b) { pairAddr = b.dataset.addr; pairName = b.dataset.name; pairStep = 2; pairErr = ''; pairCode = ''; render(); }
+function codeInput(el) {
+  var v = el.value.replace(/\D/g, '').slice(0, 6);
+  if (v !== el.value) el.value = v;
+  pairCode = v;
+  var b = $('bPair'); if (b) b.disabled = v.length !== 6;
+  if (v.length === 6) doPair();
+}
+function doPair() {
+  if (pairBusy || pairCode.length !== 6) return;
+  pairBusy = true; pairErr = ''; render();
+  call('pair', pairAddr, pairCode);
+}
+function forgetFresh() { var t = target(); if (t) call('forget', t.id); pairDone = null; go('setup'); }
+function send(photos) { checkMsg = null; call(photos ? 'pickPhotos' : 'pick', S.target || ''); }
+function deskPick() { if (!target() || S.busy) return; call('pickFiles', S.target || ''); }
+function check() { checkMsg = { ok: true, text: 'Проверяю…' }; render(); call('check', S.target || ''); }
+function setReceive(on) { call('setReceive', !!on); setTimeout(render, 60); }
+function setTarget(id) { call('setTarget', id); checkMsg = null; render(); }
+function forget(id, name) {
+  if (!confirm('Удалить «' + name + '» из доверенных? Чтобы снова передавать файлы, его придётся добавить кодом.')) return;
+  call('forget', id); render();
+}
+function clearRecent() { if (confirm('Очистить список? Сами файлы останутся.')) { call('clearRecent'); render(); } }
+
+/* ============ events from the service / helper ============ */
+window.onBD = function (e) {
+  if (!e) return;
+  if (e.t === 'progress' && e.busy) {
+    var b = e.busy, line = $('busyLine'), bar = $('busyBar');
+    var stageChanged = !lastBusy || lastBusy.stage !== b.stage || lastBusy.dir !== b.dir || lastBusy.n !== b.n;
+    lastBusy = b;
+    if (!stageChanged && line && bar && b.size > 0) {
+      var pct = Math.floor(b.done * 100 / b.size);
+      bar.style.width = pct + '%';
+      bar.parentNode.setAttribute('aria-valuenow', pct);
+      line.textContent = b.name + (b.of > 1 ? ' · ' + b.n + ' из ' + b.of : '') + ' · ' + size(b.done) + ' из ' + size(b.size);
+      return;
+    }
+    render(); return;
+  }
+  lastBusy = null;
+  if (e.t === 'pair') {
+    pairBusy = false;
+    if (e.ok) { pairDone = { name: e.name, fp: e.fp }; pairErr = ''; if (DESK) toast('Телефон «' + e.name + '» добавлен'); }
+    else { pairErr = errText(e.code, e.left); pairCode = ''; if (e.code === 'locked' || e.code === 'nopair') pairCode = ''; }
+    render(); return;
+  }
+  if (e.t === 'check') {
+    checkMsg = e.ok ? { ok: true, text: 'Связь есть ✓' } : { ok: false, text: errText(e.code) };
+    render(); return;
+  }
+  if (e.t === 'done') {
+    if (e.err) toast(errText(e.err));
+    else if (e.count) toast(e.dir === 'in' ? 'Получено файлов: ' + e.count : 'Отправлено файлов: ' + e.count + ' ✓');
+    render(); return;
+  }
+  if (e.t === 'error') { toast(errText(e.code)); if (pairBusy) { pairBusy = false; } render(); return; }
+  render();
+};
+
+window.onResumeApp = function () { render(); };
+
+if (DESK) { document.addEventListener('dragover', function (e) { e.preventDefault(); }); document.addEventListener('drop', function (e) { e.preventDefault(); }); }
+if (window.BDEvents && BDEvents.on) BDEvents.on(function (e) { window.onBD(e); });
+setInterval(function () { if (DESK && S.pair && S.pair.code) { var el = $('pairLeft'); if (el) { var l = Math.max(0, Math.round((S.pair.until - Date.now()) / 1000)); if (!l) { render(); return; } el.textContent = 'Действует ' + Math.floor(l / 60) + ':' + ('0' + l % 60).slice(-2) + ' · попыток: ' + S.pair.left; } } }, 1000);
+
+if (!A) {
+  document.getElementById('app').innerHTML = '<section class="card"><h2>BlueDrop</h2><p>Эта страница работает только внутри приложения BlueDrop (Android или Windows).</p></section>';
+} else {
+  render();
+}
+</script>
+</body>
+</html>

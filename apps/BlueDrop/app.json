@@ -1,0 +1,90 @@
+{
+  "name": "BlueDrop",
+  "workflowName": "BlueDrop",
+  "rootProject": "BlueDrop",
+  "package": "com.coito.bluedrop",
+  "apk": "BlueDrop.apk",
+  "keyAlias": "bluedrop",
+  "expectedCert": "bff787cc0a75cafb9f1270579ffd614f644786b958b5873a4b6f646a29cd6926",
+  "versionPrefix": "1.0.",
+  "barColor": "#1F4FD1",
+  "lang": "ru",
+  "author": "coitodragon",
+  "tagline": "Файлы между телефоном и своим ПК по Bluetooth: без интернета и проводов, при погасшем экране, только для своих устройств.",
+  "appAttrs": {
+    "allowBackup": "false"
+  },
+  "data": [
+    "Полученные файлы сохраняются в Download/BlueDrop на этом телефоне.",
+    "Список доверенных компьютеров, их ключи и история последних файлов хранятся в памяти приложения. Ключи зашифрованы ключом Android Keystore и не покидают телефон.",
+    "Файлы идут напрямую по Bluetooth между вашими устройствами и шифруются (AES-256-GCM). Никаких серверов и облаков.",
+    "Подключиться может только устройство, которое вы добавили кодом с экрана ПК."
+  ],
+  "permissions": [
+    {
+      "name": "Устройства поблизости (Bluetooth)",
+      "perm": "android.permission.BLUETOOTH_CONNECT",
+      "why": "подключаться к своему ПК и принимать от него файлы; поиск чужих устройств не используется"
+    },
+    {
+      "name": "Уведомления",
+      "perm": "android.permission.POST_NOTIFICATIONS",
+      "why": "показать прогресс передачи, кнопку «Остановить» и что файл получен"
+    },
+    {
+      "name": "Работа в фоне (подключённое устройство)",
+      "perm": "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+      "why": "принимать файлы при погасшем экране; пока приём включён, видно постоянное уведомление"
+    },
+    {
+      "name": "Не давать телефону уснуть во время передачи",
+      "perm": "android.permission.WAKE_LOCK",
+      "why": "только пока идёт передача файла"
+    },
+    {
+      "name": "Запуск после перезагрузки",
+      "perm": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "why": "снова включить приём, если он был включён"
+    },
+    {
+      "name": "Без ограничений батареи",
+      "perm": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+      "why": "попросить Android не усыплять приём (вы подтверждаете сами)"
+    },
+    {
+      "name": "Выбор файлов",
+      "why": "отправить на ПК то, что вы выбрали; отдельного разрешения нет"
+    },
+    {
+      "name": "Интернет",
+      "why": "проверить и скачать обновление с GitHub",
+      "github": true
+    },
+    {
+      "name": "Установка приложений",
+      "why": "установить скачанное обновление через установщик Android, только после вашего подтверждения",
+      "github": true
+    }
+  ],
+  "extraPermissions": [
+    {
+      "perm": "android.permission.FOREGROUND_SERVICE"
+    },
+    {
+      "perm": "android.permission.BLUETOOTH",
+      "maxSdk": 30
+    },
+    {
+      "perm": "android.permission.BLUETOOTH_ADMIN",
+      "maxSdk": 30
+    }
+  ],
+  "queriesXml": "    <uses-feature android:name=\"android.hardware.bluetooth\" android:required=\"true\" />",
+  "intentFiltersXml": "            <intent-filter>\n                <action android:name=\"android.intent.action.SEND\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.SEND_MULTIPLE\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <data android:mimeType=\"*/*\" />\n            </intent-filter>",
+  "appXml": "        <service\n            android:name=\".BlueService\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"connectedDevice\" />\n        <receiver\n            android:name=\".BootReceiver\"\n            android:exported=\"false\">\n            <intent-filter>\n                <action android:name=\"android.intent.action.BOOT_COMPLETED\" />\n                <action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\" />\n            </intent-filter>\n        </receiver>\n",
+  "desktop": {
+    "exe": "BlueDrop",
+    "productName": "BlueDrop",
+    "appId": "com.coito.bluedrop"
+  }
+}

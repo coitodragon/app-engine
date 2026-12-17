@@ -1,0 +1,43 @@
+{
+  "name": "bluedrop",
+  "productName": "BlueDrop",
+  "version": "1.0.0",
+  "description": "Файлы между телефоном и ПК по Bluetooth",
+  "author": "coitodragon",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.coito.bluedrop",
+    "productName": "BlueDrop",
+    "copyright": "© 2026 coitodragon",
+    "files": ["main.js", "preload.js", "icon.png", "www/**/*"],
+    "extraResources": [{ "from": "helper-bin", "to": "helper", "filter": ["BlueDropHelper.exe"] }],
+    "asar": true,
+    "directories": { "output": "dist" },
+    "publish": null,
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "BlueDrop",
+      "artifactName": "BlueDrop-Setup.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "language": "1049"
+    },
+    "portable": { "artifactName": "BlueDrop-Portable.${ext}" }
+  }
+}

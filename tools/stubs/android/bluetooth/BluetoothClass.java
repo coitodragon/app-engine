@@ -1,0 +1,1 @@
+package android.bluetooth; public final class BluetoothClass { public int getMajorDeviceClass(){return 0;} public static class Device { public static class Major { public static final int COMPUTER=0x100, PHONE=0x200; } } }
