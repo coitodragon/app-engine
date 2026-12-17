@@ -10,3 +10,4 @@ def make(parts,out):
     print(out,len(bm))
 make(['parse.js','fetch.js','main.js'],'out-download')
 make(['parse.js','fetch.js','board.js'],'out-board')
+make(['workrest.js'],'out-workrest')

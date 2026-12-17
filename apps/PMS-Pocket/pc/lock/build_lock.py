@@ -6,13 +6,15 @@ crypt=strip(open('crypt.js').read())
 stub=strip(open('stub.js').read())
 # the lock code that goes into every bookmark: crypt functions + stub (placeholders filled by the page)
 lock='(function(){'+crypt+'\n'+stub+'\n})();'
-bms=[{'name':'PMS доска','color':'#0C66E4','code':open('../out-board.js').read(),
+bms=[{'name':'Work/Rest','color':'#00007F','code':open('../out-workrest.js').read(),
+      'how':'Откройте VMA и нажмите <b>Work/Rest</b> → пароль → часы работы и отдыха всего экипажа за день (‹ › — другой день, «7 дней» — отдых за неделю). Пока только просмотр: в VMA ничего не записывается. Нажатие на имя открывает день человека в VMA.'},
+     {'name':'PMS доска','color':'#0C66E4','code':open('../out-board.js').read(),
       'how':'Откройте VMA и нажмите <b>PMS доска</b> → пароль → доска как в Trello поверх VMA (By week / By day, ранги, срок, поиск). Нажатие на работу открывает её страницу VMA для Done / Submit.'},
      {'name':'PMS → телефон','color':'#8C2F39','code':open('../out-download.js').read(),
       'how':'На VMA нажмите <b>PMS → телефон</b> → пароль → <b>pms_jobs.tsv</b> в «Загрузках» → правый клик → Отправить → Bluetooth → телефон.'}]
 J=lambda x:json.dumps(x,ensure_ascii=False).replace('</','<\\/')
 page='''<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>PMS Pocket — закладки с паролем</title>
+<html lang="ru"><head><meta charset="utf-8"><title>VMA — закладки с паролем</title>
 <style>
 body{font:16px/1.5 Arial,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#14202E;background:#F4F6F9}
 h1{font-size:26px;margin:0 0 6px}.sub{color:#5B6675;margin:0 0 20px}
@@ -24,7 +26,7 @@ button.go{background:#0C66E4;color:#fff;border:0;font-weight:bold}
 textarea{width:100%;height:60px;font:11px monospace;box-sizing:border-box;margin-top:8px}
 .small{color:#5B6675;font-size:14px}.err{color:#AE2E24}.c{text-align:center;margin:14px 0}
 </style></head><body>
-<h1>&#128274; PMS Pocket — закладки с паролем</h1>
+<h1>&#128274; Закладки VMA с паролем</h1>
 <p class="sub">Код закладок шифруется вашим паролем прямо на этой странице. Пароль никуда не отправляется и нигде не хранится. Без пароля закладка ничего не делает, а её код не прочитать.</p>
 <div class="card"><b>1. Придумайте пароль</b><br>
 <input id="p1" type="password" placeholder="Пароль" autocomplete="new-password"><br>
@@ -64,5 +66,5 @@ document.getElementById('mk').onclick=function(){
 </script>
 </body></html>
 '''
-open('PMS Pocket - zakladki s parolem.html','w',encoding='utf-8').write(page)
+open('VMA - zakladki s parolem.html','w',encoding='utf-8').write(page)
 print(len(page))
