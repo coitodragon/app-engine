@@ -338,7 +338,7 @@ public class MainActivity extends EngineActivity {
             final String json = pendingRename;
             pendingRename = null;
             if (res == RESULT_OK && json != null) pool.execute(() -> doRename(json, false));
-            else js("window.onRenamed&&onRenamed(false)");
+            else js("window.onRenamed&&onRenamed(false,'permission not given')");
         } else if (req == REQ_WRITE_EDIT) {
             final String id = pendingEditId, b64 = pendingEditB64;
             pendingEditId = null; pendingEditB64 = null;
@@ -366,6 +366,19 @@ public class MainActivity extends EngineActivity {
         if (getContentResolver().update(u, v, null, null) < 1) throw new IllegalStateException("rename failed");
     }
 
+    /** Final name; if a hidden file (half-saved, trashed) already holds it, use "name (1).jpg", "(2)"… — the app reads those as the same box. */
+    void setFreeName(Uri u, String name) {
+        Throwable last = null;
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+        for (int d = 0; d < 10; d++) {
+            try { setName(u, d == 0 ? name : stem + " (" + d + ")" + ext); return; }
+            catch (SecurityException se) { throw se; }
+            catch (Throwable t) { last = t; }
+        }
+        throw new IllegalStateException("name taken: " + name + (last == null ? "" : " / " + last.getMessage()));
+    }
+
     /** json = [{id, name}]: final names. Two steps (temporary names first), so swaps never collide. */
     void doRename(String json, boolean mayAsk) {
         List<Uri> uris = new ArrayList<>();
@@ -385,25 +398,42 @@ public class MainActivity extends EngineActivity {
                 }
                 if (was == null) throw new IllegalStateException("photo not found");
                 old.add(was);
-                if (owner != null && !owner.equals(getPackageName())) foreign = true;
+                if (owner == null || !owner.equals(getPackageName())) foreign = true;   // no owner = copied in / rescanned: not ours to rename without asking
             }
             if (foreign && mayAsk && Build.VERSION.SDK_INT >= 30) {
                 pendingRename = json;
                 final IntentSender is = MediaStore.createWriteRequest(getContentResolver(), uris).getIntentSender();
                 ui.post(() -> {
                     try { startIntentSenderForResult(is, REQ_WRITE, null, 0, 0, 0); }
-                    catch (Exception x) { pendingRename = null; js("window.onRenamed&&onRenamed(false)"); }
+                    catch (Exception x) { pendingRename = null; js("window.onRenamed&&onRenamed(false,'cannot ask for permission')"); }
                 });
                 return;
             }
             String tag = Long.toString(System.currentTimeMillis(), 36);
-            for (int k = 0; k < uris.size(); k++) { setName(uris.get(k), "mv-" + tag + "-" + k + ".jpg"); done1++; }
-            for (int k = 0; k < uris.size(); k++) { setName(uris.get(k), names.get(k)); done2++; }
+            for (int k = 0; k < uris.size(); k++) {
+                try { setName(uris.get(k), "mv-" + tag + "-" + k + ".jpg"); }
+                catch (SecurityException se) {
+                    // Android says the file is not ours: ask once for all of them (Android 11+)
+                    if (k == 0 && mayAsk && Build.VERSION.SDK_INT >= 30) {
+                        pendingRename = json;
+                        final IntentSender is = MediaStore.createWriteRequest(getContentResolver(), uris).getIntentSender();
+                        ui.post(() -> {
+                            try { startIntentSenderForResult(is, REQ_WRITE, null, 0, 0, 0); }
+                            catch (Exception x) { pendingRename = null; js("window.onRenamed&&onRenamed(false,'cannot ask for permission')"); }
+                        });
+                        return;
+                    }
+                    throw se;
+                }
+                done1++;
+            }
+            for (int k = 0; k < uris.size(); k++) { setFreeName(uris.get(k), names.get(k)); done2++; }
             js("window.onRenamed&&onRenamed(true)");
         } catch (Throwable t) {
             // put back what was already renamed, so no photo is left with a temporary name
             for (int k = done2; k < done1; k++) { try { setName(uris.get(k), old.get(k)); } catch (Throwable ignored) { } }
-            js("window.onRenamed&&onRenamed(false)");
+            String m = t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage());
+            js("window.onRenamed&&onRenamed(false,'" + jsq(m.length() > 120 ? m.substring(0, 120) : m) + "')");
         }
     }
 

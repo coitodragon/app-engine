@@ -305,7 +305,7 @@ function card(it) {
     const ws = photosOf(it, WIDE); if (!ws.length) return '';
     return '<button class="tile has wide" onclick="openItem(\'' + it.id + '\')">' + img(ws[ws.length - 1].id) + '<span class="tag Result">RESULT</span>' + (ws.length > 1 ? '<span class="cnt">' + ws.length + '</span>' : '') + '</button>';
   })();
-  const rc = rowCount(it);
+  const rc = shownRows(it).length;
   return '<div class="card"><div class="ct" onclick="openItem(\'' + it.id + '\')"><div class="t">' +
     (view.area === 'All' || view.q ? '<div class="al">' + esc(it.area) + '</div>' : '') + esc(it.title) + '</div>' +
     (st.done ? '<span class="done">Done ✓</span>' : (rc > 1 ? '<span class="rows">' + rc + ' rows ›</span>' : '')) + '</div><div class="tiles">' + tiles + '</div></div>';
@@ -314,11 +314,15 @@ function card(it) {
 /* ---------- job screen: rows of Before / Work / After ---------- */
 function openItem(id) { view.item = id; render(); window.scrollTo(0, 0); }
 function rowEmpty(it, n) { return !ALL.some(s => slot(it, s, n)); }
-function emptyRows(it) { const rc = rowCount(it), out = []; if (rc < 2) return out; for (let n = 1; n <= rc; n++) if (rowEmpty(it, n)) out.push(n); return out.length === rc ? out.slice(1) : out; }
-function rnCell(it, n, rc) {
-  const b = '<button class="rn" data-rn="' + n + '" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>';
+/* it.skip = empty rows hidden because the phone refused to rename files; a photo put there shows the row again */
+function rowShown(it, n) { return !(it.skip && it.skip.indexOf(n) >= 0) || !rowEmpty(it, n); }
+function shownRows(it) { const rc = rowCount(it), out = []; for (let n = 1; n <= rc; n++) if (rowShown(it, n)) out.push(n); return out.length ? out : [1]; }
+function emptyRows(it) { const sh = shownRows(it), out = sh.filter(n => rowEmpty(it, n)); if (sh.length < 2) return []; return out.length === sh.length ? out.slice(1) : out; }
+function rnCell(it, n, rc, lab) {
+  lab = lab || n;
+  const b = '<button class="rn" data-rn="' + n + '" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + lab + ' menu">' + lab + '<span>⋮</span></button>';
   if (emptyRows(it).indexOf(n) < 0) return b;
-  return '<div class="rncol">' + b + '<button class="rx" data-a="row-x" onclick="deleteRow(\'' + it.id + '\',' + n + ',false)" aria-label="Delete empty row ' + n + '">✕</button></div>';
+  return '<div class="rncol">' + b + '<button class="rx" data-a="row-x" onclick="deleteRow(\'' + it.id + '\',' + n + ',false)" aria-label="Delete empty row ' + lab + '">✕</button></div>';
 }
 function closeItem() { view.item = null; render(); }
 function renderItem() {
@@ -328,15 +332,17 @@ function renderItem() {
   let h = '<div class="ibar"><button class="ib" onclick="closeItem()" aria-label="Back">←</button><div><div class="al">' + esc(it.area) +
     '</div><div class="tt">' + esc(it.title) + '</div></div><button class="ib" onclick="jobMenu()" aria-label="Job menu">⋯</button></div>';
   h += '<div class="colh"><span></span>' + STAGES.map(s => '<span class="pill ' + s + '">' + (s === 'Work' ? 'WORK' : s.toUpperCase()) + '</span>').join('') + '</div>';
-  for (let n = 1; n <= rc; n++) {
+  const shown = shownRows(it);
+  shown.forEach((n, ix) => {
+    const lab = ix + 1;
     let wideH = '';
     if (isWide(it, n)) {
       const p = slot(it, WIDE, n), ds = ' data-slot="' + WIDE + '|' + n + '"';
       const cell = p ? '<button class="th wc"' + ds + ' data-pid="' + p.id + '" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '<span class="wl">RESULT</span></button>'
         : '<div class="add wc"' + ds + '><span class="wl">RESULT</span><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Take the wide result photo, row ' + n + '"><span class="cam">📷</span>One wide photo<br><small style="color:var(--mute)">hold the phone sideways</small></button>' +
           '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Wide photo row ' + n + ' from gallery">🖼</button></div>';
-      wideH = '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc) + '' + cell + '</div>';
-      if (!STAGES.some(s => slot(it, s, n))) { h += wideH; continue; }   /* both kinds in one row (rare): show both */
+      wideH = '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc, lab) + cell + '</div>';
+      if (!STAGES.some(s => slot(it, s, n))) { h += wideH; return; }   /* both kinds in one row (rare): show both */
     }
     const cells = STAGES.map(s => {
       const p = slot(it, s, n);
@@ -345,8 +351,8 @@ function renderItem() {
                : '<div class="add"' + ds + '><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="Take ' + s + ' photo, row ' + n + '"><span class="cam">📷</span>' + s + '</button>' +
                  '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="' + s + ' row ' + n + ' from gallery">🖼</button></div>';
     }).join('');
-    h += '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc) + '' + cells + '</div>' + wideH;
-  }
+    h += '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc, lab) + cells + '</div>' + wideH;
+  });
   h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button><button class="addrow wide" data-a="add-wide" onclick="addWideRow(\'' + it.id + '\')">▭ Add one wide photo (result)</button></div>';
   const er = emptyRows(it);
   if (er.length) h += '<button class="addrow cleanrow" data-a="clean-rows" onclick="removeEmptyRows(\'' + it.id + '\')">🧹 Remove empty rows (' + er.length + ')</button>';
@@ -368,7 +374,7 @@ function pickGallery(itemId, stage, replaceId) {
   const nm = n => it.base + ' - ' + stage + ' ' + String(n).padStart(2, '0') + '.jpg';
   if (replaceId) { const p = photos.find(x => x.id === replaceId); if (!p) return; names.push(nm(p.n)); }
   else {
-    for (let n = 1; n <= rc; n++) if (!slot(it, stage, n) && isWide(it, n) === (stage === WIDE) && (stage === WIDE || !slot(it, WIDE, n))) names.push(nm(n));
+    for (let n = 1; n <= rc; n++) if (rowShown(it, n) && !slot(it, stage, n) && isWide(it, n) === (stage === WIDE) && (stage === WIDE || !slot(it, WIDE, n))) names.push(nm(n));
     for (let n = rc + 1; names.length < 60; n++) names.push(nm(n));
   }
   closeModal();
@@ -407,17 +413,23 @@ function remap(it, pairs) {
   return list;
 }
 function runRename(it, list, msg, rows, wide) {
-  if (!list.length) { if (rows) it.rows = rows; if (wide) it.wide = wide; save(); render(); if (msg) toast(msg); return; }
+  const skip = skipNext, hide = hideNext; skipNext = null; hideNext = null;
+  if (!list.length) { if (rows) it.rows = rows; if (wide) it.wide = wide; if (skip) it.skip = skip; save(); render(); if (msg) toast(msg); return; }
   if (!HAS || !Android.renamePhotos) { toast('Works only in the Android app'); return; }
-  op = { it: it, msg: msg, rows: rows, wide: wide };
+  op = { it: it, msg: msg, rows: rows, wide: wide, skip: skip, hide: hide };
   Android.renamePhotos(JSON.stringify(list));
 }
-window.onRenamed = function (ok) {
+window.onRenamed = function (ok, why) {
   const o = op; op = null;
   if (ok && o && o.rows) { o.it.rows = o.rows; save(); }
   if (ok && o && o.wide) { o.it.wide = o.wide; save(); }
+  if (ok && o && o.skip) { o.it.skip = o.skip; save(); }
+  if (!ok && o && o.hide && o.hide.length) {   /* phone refused to rename: just hide the empty rows */
+    o.it.skip = [...new Set((o.it.skip || []).concat(o.hide))].sort((a, b) => a - b); save();
+    scan(); render(); toast('Empty row' + (o.hide.length > 1 ? 's' : '') + ' removed ✓'); return;
+  }
   scan(); render();
-  toast(ok ? (o && o.msg) || 'Done ✓' : 'Could not move the photos');
+  toast(ok ? (o && o.msg) || 'Done ✓' : 'Could not move the photos' + (why ? ' (' + why + ')' : ''));
 };
 function movePhoto(itemId, pid, stage, n) {
   const it = itemById(itemId), p = photos.find(x => x.id === pid);
@@ -429,17 +441,19 @@ function movePhoto(itemId, pid, stage, n) {
 }
 function rowSheet(itemId, n) {
   if (noClick) return;
-  const it = itemById(itemId), rc = rowCount(it), cnt = photosOf(it).filter(p => p.n === n).length, wide = isWide(it, n);
-  modal('<h2>Row ' + n + '</h2><div class="btns">' +
-    (n > 1 ? '<button class="btn" data-a="row-up" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n - 1) + ')">↑ Move up</button>' : '') +
-    (n < rc ? '<button class="btn" data-a="row-down" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + (n + 1) + ')">↓ Move down</button>' : '') +
+  const it = itemById(itemId), cnt = photosOf(it).filter(p => p.n === n).length, wide = isWide(it, n);
+  const sh = shownRows(it), ix = sh.indexOf(n), up = sh[ix - 1], dn = sh[ix + 1];
+  modal('<h2>Row ' + (ix + 1) + '</h2><div class="btns">' +
+    (up ? '<button class="btn" data-a="row-up" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + up + ')">↑ Move up</button>' : '') +
+    (dn ? '<button class="btn" data-a="row-down" onclick="closeModal();swapRows(\'' + itemId + '\',' + n + ',' + dn + ')">↓ Move down</button>' : '') +
     '<button class="btn" data-a="row-insert" onclick="closeModal();insertRow(\'' + itemId + '\',' + n + ')">＋ Insert empty row above</button>' +
     (wide ? '<button class="btn" data-a="row-three" onclick="closeModal();rowThree(\'' + itemId + '\',' + n + ')">▦ Back to 3 photos' + (cnt ? ' (photo → WORK)' : '') + '</button>'
       : cnt <= 1 ? '<button class="btn" data-a="row-wide" onclick="closeModal();rowWide(\'' + itemId + '\',' + n + ')">▭ Make it one wide photo' + (cnt ? ' (keep this photo)' : '') + '</button>' : '') +
     '<button class="btn red" data-a="row-delete" onclick="deleteRow(\'' + itemId + '\',' + n + ',false)">🗑 Delete row' + (cnt ? ' and its ' + cnt + ' photo' + (cnt > 1 ? 's' : '') : '') + '</button>' +
     '<button class="btn" onclick="closeModal()">Close</button></div>');
 }
-function wideMap(it, f) { return (it.wide || []).map(f).filter(k => k > 0).sort((a, b) => a - b); }
+let skipNext = null, hideNext = null;
+function wideMap(it, f) { skipNext = (it.skip || []).map(f).filter(k => k > 0); return (it.wide || []).map(f).filter(k => k > 0).sort((a, b) => a - b); }
 function swapRows(itemId, a, b) {
   const it = itemById(itemId), rc = rowCount(it), pairs = [];
   ALL.forEach(s => { pairs.push([s, a, s, b]); pairs.push([s, b, s, a]); });
@@ -473,10 +487,13 @@ function removeEmptyRows(itemId) {
   const it = itemById(itemId); if (!it) return;
   closeModal();
   const rc = rowCount(it), er = emptyRows(it); if (!er.length) return toast('No empty rows');
-  const keep = []; for (let k = 1; k <= rc; k++) if (er.indexOf(k) < 0) keep.push(k);
+  let keep = []; for (let k = 1; k <= rc; k++) if (!rowEmpty(it, k)) keep.push(k);   /* hidden empty rows go too */
+  if (!keep.length) keep = [shownRows(it)[0]];
+  const gone = []; for (let k = 1; k <= rc; k++) if (keep.indexOf(k) < 0) gone.push(k);
   const to = k => keep.indexOf(k) + 1, pairs = [];
   keep.forEach(k => { if (to(k) !== k) ALL.forEach(s => pairs.push([s, k, s, to(k)])); });
-  runRename(it, remap(it, pairs), er.length + ' empty row' + (er.length > 1 ? 's' : '') + ' removed ✓', Math.max(1, keep.length), wideMap(it, k => er.indexOf(k) >= 0 ? 0 : to(k)));
+  const w = wideMap(it, k => keep.indexOf(k) < 0 ? 0 : to(k)); hideNext = gone;
+  runRename(it, remap(it, pairs), er.length + ' empty row' + (er.length > 1 ? 's' : '') + ' removed ✓', keep.length, w);
 }
 let rowDel = null;
 function deleteRow(itemId, n, sure) {
@@ -503,7 +520,8 @@ function shiftUp() {
   const d = rowDel; rowDel = null; if (!d) return;
   const it = itemById(d.itemId), pairs = [];
   for (let k = d.n + 1; k <= d.rc; k++) ALL.forEach(s => pairs.push([s, k, s, k - 1]));
-  runRename(it, remap(it, pairs), 'Row deleted ✓', Math.max(1, d.rc - 1), wideMap(it, k => k === d.n ? 0 : k > d.n ? k - 1 : k));
+  const w = wideMap(it, k => k === d.n ? 0 : k > d.n ? k - 1 : k); if (rowEmpty(it, d.n)) hideNext = [d.n];
+  runRename(it, remap(it, pairs), 'Row deleted ✓', Math.max(1, d.rc - 1), w);
 }
 
 /* ---------- drag a photo with a finger (hold, then move) ---------- */
@@ -602,7 +620,7 @@ function partOf(it) {
   return it;
 }
 function jobSizeText(it) { try { if (!HAS || !Android.jobBytes) return ''; return '<br>Job size: ' + (Android.jobBytes(clean(it.area), it.base) / 1048576).toFixed(1) + ' / 10 MB'; } catch (e) { return ''; } }
-function freeAt(it, stage, n) { return !slot(it, stage, n) && isWide(it, n) === (stage === WIDE); }
+function freeAt(it, stage, n) { return rowShown(it, n) && !slot(it, stage, n) && isWide(it, n) === (stage === WIDE); }
 function firstFree(it, stage) { const rc = rowCount(it); let n = 1; while (n <= rc && !freeAt(it, stage, n)) n++; return n; }
 
 /* ---------- camera ---------- */
