@@ -11,3 +11,4 @@ def make(parts,out):
 make(['parse.js','fetch.js','main.js'],'out-download')
 make(['parse.js','fetch.js','board.js'],'out-board')
 make(['workrest.js'],'out-workrest')
+make(['cases.js'],'out-cases')
