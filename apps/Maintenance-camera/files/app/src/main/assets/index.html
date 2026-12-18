@@ -95,6 +95,10 @@ header{position:sticky;top:0;z-index:5;background:#14202e;color:#fff;padding:10p
 .rowp{margin-bottom:6px;background:#fff;border-radius:10px;padding:6px 6px 6px 0}
 .rn{font-size:14px;font-weight:600;color:var(--ink);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:#eef1f5;border-radius:8px;align-self:stretch;margin-left:4px;padding:0;min-height:44px}
 .rn span{font-size:16px;color:var(--mute);line-height:1}
+.rncol{display:flex;flex-direction:column;gap:6px;align-self:stretch;margin-left:4px}
+.rncol .rn{flex:1;margin-left:0}
+.rx{border:0;background:#fbe9e6;color:#b23a2b;border-radius:8px;font-size:18px;font-weight:700;min-height:44px;padding:0}
+.cleanrow{color:#b23a2b !important;border-color:#e8b9b2 !important}
 .rx{border:0;background:#f1d7d3;color:#b23a2b;border-radius:50%;width:22px;height:22px;font-size:11px;padding:0}
 .rowbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px}
 .rowbtns .addrow{width:100%;margin:0;padding:14px 8px;font-size:15px}
@@ -309,6 +313,13 @@ function card(it) {
 
 /* ---------- job screen: rows of Before / Work / After ---------- */
 function openItem(id) { view.item = id; render(); window.scrollTo(0, 0); }
+function rowEmpty(it, n) { return !ALL.some(s => slot(it, s, n)); }
+function emptyRows(it) { const rc = rowCount(it), out = []; if (rc < 2) return out; for (let n = 1; n <= rc; n++) if (rowEmpty(it, n)) out.push(n); return out.length === rc ? out.slice(1) : out; }
+function rnCell(it, n, rc) {
+  const b = '<button class="rn" data-rn="' + n + '" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>';
+  if (emptyRows(it).indexOf(n) < 0) return b;
+  return '<div class="rncol">' + b + '<button class="rx" data-a="row-x" onclick="deleteRow(\'' + it.id + '\',' + n + ',false)" aria-label="Delete empty row ' + n + '">✕</button></div>';
+}
 function closeItem() { view.item = null; render(); }
 function renderItem() {
   const it = itemById(view.item);
@@ -324,7 +335,7 @@ function renderItem() {
       const cell = p ? '<button class="th wc"' + ds + ' data-pid="' + p.id + '" onclick="photoSheet(\'' + p.id + '\')">' + img(p.id) + '<span class="wl">RESULT</span></button>'
         : '<div class="add wc"' + ds + '><span class="wl">RESULT</span><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Take the wide result photo, row ' + n + '"><span class="cam">📷</span>One wide photo<br><small style="color:var(--mute)">hold the phone sideways</small></button>' +
           '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + WIDE + '\',' + n + ')" aria-label="Wide photo row ' + n + ' from gallery">🖼</button></div>';
-      wideH = '<div class="rowp" data-row="' + n + '"><button class="rn" data-rn="' + n + '" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cell + '</div>';
+      wideH = '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc) + '' + cell + '</div>';
       if (!STAGES.some(s => slot(it, s, n))) { h += wideH; continue; }   /* both kinds in one row (rare): show both */
     }
     const cells = STAGES.map(s => {
@@ -334,10 +345,12 @@ function renderItem() {
                : '<div class="add"' + ds + '><button class="addcam" onclick="shoot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="Take ' + s + ' photo, row ' + n + '"><span class="cam">📷</span>' + s + '</button>' +
                  '<button class="gbtn" onclick="pickSlot(\'' + it.id + '\',\'' + s + '\',' + n + ')" aria-label="' + s + ' row ' + n + ' from gallery">🖼</button></div>';
     }).join('');
-    h += '<div class="rowp" data-row="' + n + '"><button class="rn" data-rn="' + n + '" onclick="rowSheet(\'' + it.id + '\',' + n + ')" aria-label="Row ' + n + ' menu">' + n + '<span>⋮</span></button>' + cells + '</div>' + wideH;
+    h += '<div class="rowp" data-row="' + n + '">' + rnCell(it, n, rc) + '' + cells + '</div>' + wideH;
   }
   h += '<div class="rowbtns"><button class="addrow" onclick="addRow(\'' + it.id + '\')">＋ Add row</button><button class="addrow gal" onclick="gallerySheet(\'' + it.id + '\')">🖼 Add from gallery</button><button class="addrow wide" data-a="add-wide" onclick="addWideRow(\'' + it.id + '\')">▭ Add one wide photo (result)</button></div>';
-  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER, or one wide RESULT photo across the page.<br>Hold a photo and drag it to another box to move it. Hold a row number and drag it up or down to move the whole row. Tap a row number to move, insert or delete the row. 🖼 in an empty box = photo from the gallery.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
+  const er = emptyRows(it);
+  if (er.length) h += '<button class="addrow cleanrow" data-a="clean-rows" onclick="removeEmptyRows(\'' + it.id + '\')">🧹 Remove empty rows (' + er.length + ')</button>';
+  h += '<div class="hint" style="margin:14px 16px 30px">Each row is one line of the report: BEFORE · MAINTENANCE · AFTER, or one wide RESULT photo across the page.<br>Hold a photo and drag it to another box to move it. Hold a row number and drag it up or down to move the whole row. Tap a row number to move, insert or delete the row. ✕ under a row number deletes that empty row. 🖼 in an empty box = photo from the gallery.<br>Saved to phone: Pictures/Maintenance/' + esc(clean(it.area)) + '/' + jobSizeText(it) + '</div>';
   $('itemView').innerHTML = h;
   hookThumbs();
 }
@@ -454,6 +467,16 @@ function rowWide(itemId, n) {
 function rowThree(itemId, n) {
   const it = itemById(itemId), rc = rowCount(it), w = wideMap(it, k => k === n ? 0 : k);
   runRename(it, slot(it, WIDE, n) ? remap(it, [[WIDE, n, 'Work', n]]) : [], '3 photos row ✓', rc, w);
+}
+/* drop every row with no photo; rows with photos close up in the same order */
+function removeEmptyRows(itemId) {
+  const it = itemById(itemId); if (!it) return;
+  closeModal();
+  const rc = rowCount(it), er = emptyRows(it); if (!er.length) return toast('No empty rows');
+  const keep = []; for (let k = 1; k <= rc; k++) if (er.indexOf(k) < 0) keep.push(k);
+  const to = k => keep.indexOf(k) + 1, pairs = [];
+  keep.forEach(k => { if (to(k) !== k) ALL.forEach(s => pairs.push([s, k, s, to(k)])); });
+  runRename(it, remap(it, pairs), er.length + ' empty row' + (er.length > 1 ? 's' : '') + ' removed ✓', Math.max(1, keep.length), wideMap(it, k => er.indexOf(k) >= 0 ? 0 : to(k)));
 }
 let rowDel = null;
 function deleteRow(itemId, n, sure) {
@@ -795,7 +818,7 @@ function showHelp() {
     '<li><b>🖼 From gallery</b>: photos someone else took (WhatsApp, Bluetooth, cable) → open the job → <b>🖼 Add from gallery</b> → choose BEFORE, WORK or AFTER → pick the photos.</li>' +
     '<li><b>📄 Report</b>: tick the jobs → Build → Send. PDF or Word, made on the phone. Photos on the phone stay full size.</li>' +
     '<li><b>Search</b> finds a job in any area by any word.</li>' +
-    '<li><b>Another phone</b>: ⚙ → <b>Export backup</b> → send the .zip → on the other phone ⚙ → <b>Import backup</b>. All jobs, rows and photos move.</li><li><b>After each photo</b>: <b>↺ Retake</b>, <b>✂ Crop</b> (drag the corners, rotate, 3:4 / 4:3 / 1:1) or <b>✓ OK</b>. Turn this screen off in ⚙. Any saved photo: tap it → ✂ Crop / rotate.</li><li><b>Delete a job</b>: open it → ⋯ → Delete job. You are asked first; its photos are removed too.</li><li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Hold a <b>row number</b> and drag it to move the whole row. Tap a <b>row number</b> to move the row up/down, insert a row or delete it. <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
+    '<li><b>Another phone</b>: ⚙ → <b>Export backup</b> → send the .zip → on the other phone ⚙ → <b>Import backup</b>. All jobs, rows and photos move.</li><li><b>After each photo</b>: <b>↺ Retake</b>, <b>✂ Crop</b> (drag the corners, rotate, 3:4 / 4:3 / 1:1) or <b>✓ OK</b>. Turn this screen off in ⚙. Any saved photo: tap it → ✂ Crop / rotate.</li><li><b>Delete a job</b>: open it → ⋯ → Delete job. You are asked first; its photos are removed too.</li><li><b>Move</b>: hold a photo and drag it to another box (they swap if the box is full). Hold a <b>row number</b> and drag it to move the whole row. Tap a <b>row number</b> to move the row up/down, insert a row or delete it. An empty row has a red <b>✕</b> under its number; <b>🧹 Remove empty rows</b> clears them all at once (empty rows never go into the report). <b>🖼</b> in an empty box puts a gallery photo exactly there.</li><li>Photos are saved on the phone in <b>Pictures/Maintenance/</b>, one folder per area. Copy them to the PC by USB.</li><li>Each photo is shrunk to about <b>200 KB</b>. When a job reaches <b>10 MB</b>, new photos go to <b>“job part 2”</b> by themselves.</li></ol>' +
     '<p style="color:var(--mute);font-size:13px">Version: build ' + (Engine.build() || '–') + '. Updates are checked automatically when the phone has internet.</p>' +
     '<div class="btns"><button class="btn" onclick="closeModal();Engine.about()">About · Updates</button><button class="btn pri" onclick="closeModal()">Got it</button></div>');
 }
@@ -931,6 +954,7 @@ function jobMenu() {
   modal('<h2>' + esc(it.title) + '</h2><div class="btns">' +
     '<button class="btn" onclick="renameJob()">Edit job text</button>' +
     '<button class="btn" onclick="toggleArchive()">' + (it.archived ? 'Restore from archive' : 'Archive (hide from list)') + '</button>' +
+    (emptyRows(it).length ? '<button class="btn" onclick="removeEmptyRows(\'' + it.id + '\')">🧹 Remove empty rows (' + emptyRows(it).length + ')</button>' : '') +
     '<button class="btn red" onclick="delJob()">Delete job</button>' +
     '<button class="btn pri" onclick="closeModal()">Close</button></div>' +
     (has ? '<p style="color:var(--mute);font-size:13px">Job text is the line shown in the report.</p>' : ''));
