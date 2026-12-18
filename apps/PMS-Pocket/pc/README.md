@@ -34,3 +34,9 @@
 - Кеш — IndexedDB `csx` сайта VMA (на 934 кейса localStorage мал). Закрытые кейсы не перечитываются, открытые — раз в час или при смене статуса; «↻ Всё заново» — все. Чтение по 4 запроса, первый раз — несколько минут, поиск работает по уже прочитанным.
 - Только GET списка и `action=dets` (`safe()`: свой origin, пути supcadmin/scadmin, action без del/upd/save/add/edit…).
 - Тест: `python3 build.py && python3 tests/test_cases.py` (фальшивая VMA, синтетические кейсы); `--real LIST.htm` — локально с сохранённым списком (934 кейса прочитаны). Реальные страницы в репо не класть.
+
+### 18.12.2026 вечер — Spare cases и нейтральный пароль
+- Spare Cases (по сохранённой пользователем странице, 2883 кейса): список `spcs/scadmin?action=view`, ссылки `action=dets` с `scid`, `reason`, `mtid`; 4 колонки (номер с картинкой Critical, дата, Machinery, статус); статус в `onmouseover="displayActiveLabel('foo','Closed')"`, а не в title. Разбор колонок сделан общим (ячейка статуса = title или displayActiveLabel). Machinery + reason + CRITICAL показываются строкой. Страница spare case: позиции сразу в таблице (No / Description / Plt/Drg No / Part No / Qty OBD / REQD / SANCD), строки картинок (… · Del) отброшены.
+- Порядок чтения: сначала открытые кейсы, потом закрытые (новые раньше).
+- Окно пароля: только «Password» (без названия закладки и замка); имя закладки в код не попадает. Кнопки на странице-замке называются «Tool 1…4» (1 Work/Rest, 2 Cases, 3 PMS доска, 4 PMS → телефон).
+- Тест с реальными страницами локально: `tests/test_cases.py --real SUPPLY.htm --spare-list SPARE.htm --spare-dets SPARECASE.htm` (934 + 2883 кейса, ALL OK).

@@ -8,6 +8,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = open(os.path.join(HERE, '..', 'out-cases.js'), encoding='utf-8').read()
 REAL = open(sys.argv[sys.argv.index('--real') + 1], encoding='cp1252').read().replace('http://vma/vma/', '/vma/') if '--real' in sys.argv else None
 HITS = []
+def arg(n):
+    return open(sys.argv[sys.argv.index(n) + 1], encoding='cp1252', errors='replace').read().replace('http://vma/vma/', '/vma/') if n in sys.argv else None
+RSPL, RSPD = arg('--spare-list'), arg('--spare-dets')
 
 SUP = [('V-%d/26' % i, 1000 + i, '2026-%02d-%02d' % (1 + i % 12, 1 + i % 27), ['CLO', 'WFQ', 'WFI', 'WFD'][i % 4]) for i in range(40)]
 SPA = [('S-%d/26' % i, 5000 + i, '2026-11-%02d' % (1 + i), ['CLO', 'WFQ'][i % 2]) for i in range(8)]
@@ -40,9 +43,11 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == '/vma/suppl/supcadmin' and a == 'view':
             body = REAL if REAL else lst('suppl/supcadmin', SUP, 'supcid')
         elif u.path == '/vma/spcs/scadmin' and a == 'view':
-            body = lst('spcs/scadmin', SPA, 'spcid')
+            body = RSPL if RSPL else lst('spcs/scadmin', SPA, 'spcid')
+        elif a == 'dets' and RSPD and u.path == '/vma/spcs/scadmin':
+            body = RSPD
         elif a == 'dets':
-            cid = int((q.get('supcid') or q.get('spcid'))[0])
+            cid = int((q.get('supcid') or q.get('scid') or q.get('spcid'))[0])
             body = dets(cid, q.get('expandall') == ['yes'])
         elif u.path == '/vma/index':
             body = '<html><body>VMA</body></html>'
@@ -66,7 +71,8 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelector('#csx .st') && /Кейсов:/.test(document.querySelector('#csx .st').textContent)", timeout=120000)
     st = pg.inner_text('#csx .st'); print(st)
     nsup = len(re.findall(r'action=dets', REAL)) if REAL else len(SUP)
-    check(('Кейсов: %d' % (nsup + len(SPA))) in st, 'all cases listed (supply %d + spare %d)' % (nsup, len(SPA)))
+    nspa = len(set(re.findall(r'scid=(\d+)', RSPL))) if RSPL else len(SPA)
+    check(('Кейсов: %d' % (nsup + nspa)) in st, 'all cases listed (supply %d + spare %d)' % (nsup, nspa))
     if not REAL:
         pg.fill('#csx input.q', 'gasket 1013'); time.sleep(.4)
         t = pg.inner_text('#csx .bd')
@@ -87,6 +93,12 @@ with sync_playwright() as p:
         reread = [h for h in HITS[n1:] if 'action=dets' in h]
         nopen = sum(1 for c in SUP + SPA if c[3] != 'CLO')
         check(len(reread) == 0, 'second open uses cache: %d detail reads' % len(reread))
+    elif RSPL:
+        pg.fill('#csx input.q', 'flow switch'); time.sleep(.6)
+        t = pg.inner_text('#csx .bd'); print(t[:900])
+        check('FLOW SWITCH BFS30' in t and 'ES-' in t, 'spare item line found')
+        pg.click('#csx [data-src="supply"]'); pg.fill('#csx input.q', 'MBC5100'); time.sleep(.6)
+        t = pg.inner_text('#csx .bd'); print(t[:500]); check('ES-233/26' in t and 'Waiting for Quotations' in t, 'spare list: status + comment')
     else:
         pg.fill('#csx input.q', 'huelva'); time.sleep(.4)
         print(pg.inner_text('#csx .bd')[:600])

@@ -54,9 +54,9 @@ document.getElementById('mk').onclick=function(){
     BMS.forEach(function(bm,ix){
       var salt=crypto.getRandomValues(new Uint8Array(16)),k=ppKey(a,salt,IT);
       var ct=ppXor(k,new TextEncoder().encode(bm.code));
-      var code=LOCK.replace('__NAME__',JSON.stringify(bm.name)).replace('__SALT__',JSON.stringify(ppB64(salt))).replace('__CHK__',JSON.stringify(ppB64(ppChk(k)))).replace('__CT__',JSON.stringify(ppB64(ct))).replace('__IT__',String(IT));
+      var code=LOCK.replace('__NAME__','""').replace('__SALT__',JSON.stringify(ppB64(salt))).replace('__CHK__',JSON.stringify(ppB64(ppChk(k)))).replace('__CT__',JSON.stringify(ppB64(ct))).replace('__IT__',String(IT));
       var url='javascript:'+encodeURIComponent(code);
-      h+='<div class="card"><b>'+(ix+2)+'. &#128274; '+esc(bm.name)+'</b><p class="c"><a class="btn" style="background:'+bm.color+'" href="'+esc(url)+'" onclick="alert(\\'Не нажимайте здесь — перетащите кнопку на панель закладок Firefox.\\');return false;">&#128274; '+esc(bm.name)+'</a></p>'+
+      h+='<div class="card"><b>'+(ix+2)+'. '+esc(bm.name)+' — на панели будет называться «Tool '+(ix+1)+'»</b><p class="c"><a class="btn" style="background:'+bm.color+'" href="'+esc(url)+'" onclick="alert(\\'Не нажимайте здесь — перетащите кнопку на панель закладок Firefox.\\');return false;">Tool '+(ix+1)+'</a></p>'+
         '<p class="small">Перетащите кнопку на панель закладок (не видно — Ctrl+Shift+B). '+bm.how+'</p>'+
         '<details><summary class="small">Код для ручной вставки</summary><textarea readonly id="t'+ix+'">'+esc(url)+'</textarea><button onclick="var t=document.getElementById(\\'t'+ix+'\\');t.select();document.execCommand(\\'copy\\');this.textContent=\\'Скопировано\\'">Скопировать код</button></details></div>';
     });

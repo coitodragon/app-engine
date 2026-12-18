@@ -56,17 +56,25 @@ function parseList(doc,base,src){
   var out=[],seen={};
   doc.querySelectorAll('a[href*="action=dets"]').forEach(function(a){
     var no=tx(a);if(!/\d+\s*\/\s*\d\d/.test(no))return;
-    var h=new URL(a.getAttribute('href'),base);var key=src+':'+(h.searchParams.get('supcid')||h.searchParams.get('spcid')||h.searchParams.get('id')||no);
+    var h=new URL(a.getAttribute('href'),base);var key=src+':'+(h.searchParams.get('supcid')||h.searchParams.get('scid')||h.searchParams.get('spcid')||h.searchParams.get('id')||no);
     if(seen[key])return;seen[key]=1;
-    var tr=a.closest('tr'),td=tr?tr.querySelectorAll('td'):[];
-    var c=[].map.call(td,function(x){return tx(x);});
-    var stTd=[].find.call(td,function(x){return x.getAttribute('title');});
-    out.push({key:key,src:src,no:no,href:h.href,date:c[1]||'',st:stTd?tx(stTd):(c[2]||''),stFull:stTd?stTd.getAttribute('title'):'',
-      who:(c[3]||'').replace(/^-\s*/,''),port:c[4]||'',comment:(h.searchParams.get('comment')||'').trim(),color:tr?(tr.getAttribute('bgcolor')||''):''});
+    var tr=a.closest('tr'),td=[].slice.call(tr?tr.querySelectorAll('td'):[]);
+    var c=td.map(function(x){return tx(x);});
+    /* status cell: Supply has title="Closed", Spare has onmouseover displayActiveLabel('foo','Closed') */
+    function full(x){var t=x.getAttribute('title');if(t)return t;var m=/displayActiveLabel\([^,]*,\s*'([^']*)'/.exec(x.getAttribute('onmouseover')||'');return m?m[1]:'';}
+    var si=td.findIndex(function(x,i){return i>1&&full(x);});
+    var st=si>=0?c[si]:(c[2]||''),stFull=si>=0?full(td[si]):'';
+    var rest=c.filter(function(x,i){return i>1&&i!==si;});
+    var who='',port='';
+    if(rest.length>=2){who=rest[0];port=rest[1];}else port=rest[0]||'';
+    var extra=[h.searchParams.get('reason'),h.searchParams.get('descr')].filter(function(x){return x&&x!==st;}).join(' · ');
+    var crit=tr&&tr.querySelector('img[title="Critical case"]');
+    out.push({key:key,src:src,no:no,href:h.href,date:c[1]||'',st:st,stFull:stFull,
+      who:who.replace(/^-\s*/,''),port:port+(extra?' · '+extra:'')+(crit?' · CRITICAL':''),comment:(h.searchParams.get('comment')||'').trim(),color:tr?(tr.getAttribute('bgcolor')||''):''});
   });
   return out;
 }
-var META=/^(category\b|no\b|item\b|reqsn no|priority|date\b|comment|system date|delivery|current status|supply cases of|spare cases of|vessel management|user:|expand all|items$|update |delete |continue with|qty\b)/i;
+var META=/^(items with parts|machinery type|or description|reason$|description$|plt\/drg|part no|filename|add new image|images for|category\b|no\b|item\b|reqsn no|priority|date\b|comment|system date|delivery|current status|supply cases of|spare cases of|vessel management|user:|expand all|items$|update |delete |continue with|qty\b)/i;
 /* details page: every innermost table row = one line (items with qty, categories, attached info) */
 function parseDets(doc){
   var lines=[],seen={};
@@ -74,7 +82,7 @@ function parseDets(doc){
     if(tr.querySelector('tr'))return;
     var cells=[].map.call(tr.querySelectorAll('td,th'),function(x){return tx(x);}).filter(Boolean);
     var s=cells.join(' · ');
-    if(!s||s.length<2||META.test(s)||seen[s])return;
+    if(!s||s.length<2||META.test(s)||seen[s]||/ · Del$/.test(s))return;
     seen[s]=1;lines.push(s);
   });
   var want=0;lines.forEach(function(l){var m=/\((\d+)\s*items?\)/i.exec(l);if(m)want+= +m[1];});
@@ -229,6 +237,8 @@ async function load(full){
   render();
   /* what to read: never read, or still open / status changed (closed cases do not change) */
   var need=CASES.filter(function(c){var v=ITEMS[c.key];return full||!v||v.st!==c.st||(!isClosed(c)&&Date.now()-v.at>3600e3);});
+  /* open cases first, then newest (list order) */
+  need=need.filter(function(c){return !isClosed(c);}).concat(need.filter(isClosed));
   todo=need.length;done=0;status();
   var idx=0,last=0;
   async function worker(){
