@@ -982,6 +982,8 @@ public class MainActivity extends EngineActivity {
                     body.append("<w:p><w:pPr><w:spacing w:after=\"120\"/></w:pPr><w:r><w:rPr><w:color w:val=\"555555\"/><w:sz w:val=\"18\"/></w:rPr><w:t xml:space=\"preserve\">")
                         .append(x(sub)).append("</w:t></w:r></w:p>");
                 }
+                final StringBuilder body0 = body;
+                body = new StringBuilder();   // table start + header row, repeated for every job
                 body.append("<w:tbl><w:tblPr><w:tblW w:w=\"").append(TBL).append("\" w:type=\"dxa\"/><w:jc w:val=\"center\"/><w:tblBorders>");
                 for (String side : new String[]{"top", "left", "bottom", "right", "insideH", "insideV"})
                     body.append("<w:").append(side).append(" w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>");
@@ -998,9 +1000,14 @@ public class MainActivity extends EngineActivity {
                         .append(x(t)).append("</w:t></w:r></w:p></w:tc>");
                 }
                 body.append("</w:tr>");
+                final String tblOpen = body.toString();
+                body = body0;
+                body.append(tblOpen);
 
                 for (int j = 0; j < jobs.length(); j++) {
                     JSONObject job = jobs.getJSONObject(j);
+                    if (j > 0)   // every job starts on its own page
+                        body.append("</w:tbl><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:rPr><w:sz w:val=\"2\"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val=\"2\"/></w:rPr><w:br w:type=\"page\"/></w:r></w:p>").append(tblOpen);
                     String area = job.optString("area", "");
                     if (!area.isEmpty()) body.append(wideRow(area.toUpperCase(), "1F3864", "FFFFFF", 22));
                     body.append(wideRow(job.optString("caption", ""), "D9D9D9", "000000", 20));
@@ -1243,6 +1250,7 @@ public class MainActivity extends EngineActivity {
         for (int j = 0; j < jobs.length(); j++) {
             JSONObject job = jobs.getJSONObject(j);
             JSONArray rows = job.getJSONArray("rows");
+            if (j > 0) newPage.accept(false);   // every job starts on its own page
             // prepare photos of the first row to know its height (caption stays with it)
             String area = job.optString("area", "");
             java.util.List<String> cap = wrap(job.optString("caption", ""), true, 9, TW - 8);
