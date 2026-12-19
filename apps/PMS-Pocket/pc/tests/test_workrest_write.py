@@ -20,6 +20,7 @@ HANIF = grid([(0, 4, 2), (10, 11.5, 1), (12, 16, 2)])
 SANTOS = grid([(6.5, 10, 1), (11, 13, 1), (15.5, 19, 1)])
 ACO1 = grid([(1.5, 3, 1), (4, 6.5, 1), (7.5, 12, 1), (13, 18, 1)])
 SCHED = grid([(8, 12, 1), (13, 17, 1)])
+SCHED_P = grid([(6, 12, 1), (13, 18, 1)])   # port schedule
 CREW = [('2/O', 'Hanif Test', HANIF), ('MSM - CAT', 'Santos Test', SANTOS), ('ACO', 'Kuznetsov Test', ACO1),
         ('OS', 'Empty Day', None), ('BSN', 'Filled Other', grid([(8, 12, 1), (13, 17, 1), (20, 22, 1)])), ('AB', 'Lost Save', SCHED),
         ('ACO', 'Real 17.12', grid([(5.5, 12, 1), (13, 20, 1)])), ('3/E', 'Engine Test', SCHED)]   # saved in live VMA 17.12 23:45: VMA check "no violations"
@@ -28,7 +29,7 @@ DB = {}            # (id, day) -> [hours, comment]
 for pid, (r, n, h) in zip(IDS, CREW):
     if h is None: continue
     for back in range(0, 8):
-        d = '202612%02d' % (17 - back); DB[(pid, d)] = [list(h), '']
+        d = '202612%02d' % (17 - back); DB[(pid, d)] = [list(h), '', 's']
 LOG = {'check': 0, 'save': 0, 'lost': 0, 'save_ids': []}
 
 def crew_page(day):
@@ -37,13 +38,14 @@ def crew_page(day):
     return '<html><body><form><input name="when" value="%s"></form><table>%s</table></body></html>' % (day, rows)
 
 def entry_page(pid, day, wt, sched=False):
-    rec = DB.get((pid, day)); h = rec[0] if rec else (SCHED if wt else [0] * 48)
+    rec = DB.get((pid, day)); h = rec[0] if rec else (SCHED_P if wt == 'p' else SCHED if wt else [0] * 48)
+    t = rec[2] if rec else (wt or 's')
     js = 'var workhour=new Array(48);' + ''.join('workhour[%d]=%d;' % (i, v) for i, v in enumerate(h))
     return ('<html><head><meta charset="utf-8"></head><body><input type="hidden" id="marinerid" value="%s"><input type="hidden" id="msid" value="ms%s"><input type="hidden" id="vslid" value="622">'
-            '<select id="work_type"><option value="p">Port</option><option value="s" selected>Sea</option></select><textarea id="comment">%s</textarea>'
+            '<select id="work_type"><option value="p"%s>Port</option><option value="s"%s>Sea</option></select><textarea id="comment">%s</textarea>'
             '<script>%s function checkNormalWorkingHours(){var workTypeSelection = 100.5\nvar maximumNormalWorkingHours=320;var lowerLimitOfNormalWorkingHours=270;var middleLimitOfNormalWorkingHours=300}</script>'
             '<span id="minimumDateStr">20130115</span><span id="maximumDateStr">20261218</span><span id="date_entry">%s</span><span id="hasData">%s</span></body></html>'
-            ) % (pid, pid, (rec[1] if rec else '').replace('<', '&lt;'), js, day, 'true' if (rec and not sched) else 'false')
+            ) % (pid, pid, ' selected' if t == 'p' else '', ' selected' if t == 's' else '', (rec[1] if rec else '').replace('<', '&lt;'), js, day, 'true' if (rec and not sched) else 'false')
 
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -54,7 +56,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == '/vma/wrktme/crew_work_entries': return self.send(crew_page(q['when'][0]))
         if u.path == '/vma/wrktme/work_entry': return self.send(entry_page(q['marinerid'][0], q['date_entry'][0], q.get('work_type', [''])[0]))
         if u.path == '/vma/wrktme/work_schedule':
-            pid = q['msid'][0][2:]; return self.send(entry_page(pid, '00000000', 's', sched=True))
+            pid = q['msid'][0][2:]; return self.send(entry_page(pid, '00000000', q['work_type'][0], sched=True))
         if u.path == '/vma/index': return self.send('<html><body>VMA</body></html>')
         self.send_response(404); self.end_headers()
     def do_POST(self):
@@ -72,7 +74,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if h.count(0) < 20: assert g('comment') and g('hasMLCViolations') == 'true', 'violation saved without comment'
             if g('marinerid') == IDS[5] and not LOG['lost']:
                 LOG['lost'] = 1; return self.send('')        # VMA "answered" but did not store it
-            DB[(g('marinerid'), g('date_entry'))] = [h, g('comment')]; return self.send('')
+            assert g('work_type') in ('s', 'p'); DB[(g('marinerid'), g('date_entry'))] = [h, g('comment'), g('work_type')]; return self.send('')
 
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 url = 'http://127.0.0.1:%d/vma/index' % srv.server_port
@@ -104,15 +106,15 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-rank="ACO"]'); ok('отмечено 0' in pg.locator('#wrz [data-n]').inner_text(), 'rank chip again → unmarked')
     def cells(i): return pg.evaluate("i=>[...document.querySelectorAll('#wrz tbody tr')[i].querySelectorAll('.g i')].map(x=>getComputedStyle(x).backgroundColor)", i)
     # 1) only the empty day, from schedule
-    pg.click('#wrz [data-s=empty]'); pg.click('#wrz [data-a=sched]'); pg.wait_for_function("/Из расписания/.test(document.querySelector('#wrz [data-m]').textContent)")
+    pg.click('#wrz [data-s=empty]'); pg.click('#wrz [data-a=schS]'); pg.wait_for_function("/Как в море/.test(document.querySelector('#wrz [data-m]').textContent)")
     ok('изменено' in rows.nth(3).inner_text(), 'empty day filled from schedule → изменено')
     # 2) a day already written: all rest, then schedule again (VMA itself would not do it) → equals work_schedule
     pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[4]).check()
     pg.click('#wrz [data-a=allrest]'); ok('изменено' in rows.nth(4).inner_text() and rows.nth(4).locator('.fl').count() == 0 and cells(4).count('rgb(255, 255, 255)') == 48, 'filled day → all rest (draft) ' + rows.nth(4).inner_text()[:120].replace('\n', ' '))
-    pg.click('#wrz [data-a=sched]'); pg.wait_for_function("/Из расписания/.test(document.querySelector('#wrz [data-m]').textContent)")
+    pg.click('#wrz [data-a=schS]'); pg.wait_for_function("/Как в море/.test(document.querySelector('#wrz [data-m]').textContent)")
     ok(pg.evaluate("1") and 'изменено' in rows.nth(4).inner_text() and cells(4).count('rgb(0, 128, 0)') == 16, 'filled day → schedule from work_schedule (16 work cells)')
     pg.click('#wrz [data-a=undo]'); ok(cells(4).count('rgb(0, 128, 0)') == 0, 'undo → back to all rest')
-    pg.click('#wrz [data-a=sched]'); pg.wait_for_function("/Из расписания/.test(document.querySelector('#wrz [data-m]').textContent)")
+    pg.click('#wrz [data-a=schS]'); pg.wait_for_function("/Как в море/.test(document.querySelector('#wrz [data-m]').textContent)")
     # 3) group fill: Lost Save gets work 00:00–20:00 (violation), via "Протянуть"
     pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[5]).check()
     pg.click('#wrz [data-c="1"]'); pg.select_option('#wrz [data-t=from]', '0'); pg.select_option('#wrz [data-t=to]', '40'); pg.click('#wrz [data-a=fill]')
@@ -146,6 +148,22 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-a=dlgclose]'); pg.click('#wrz [data-a=reload]'); pg.wait_for_function("/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     ok('черновик' not in msg() and 'не заполнено 0' in msg(), 'after reload: no drafts, nothing empty | ' + msg())
     pg.screenshot(path=os.path.join(HERE, 'workrest-v2.png'))
+    # 6) port schedule: «Как в порту» keeps Sea, «В порту + Port» sets Port (19.12: user cleared 3 people, needed port hours)
+    tp = lambda i: rows.nth(i).locator('[data-wt]').inner_text()
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[7]).check()
+    pg.click('#wrz [data-a=schP]'); pg.wait_for_function("/Как в порту/.test(document.querySelector('#wrz [data-m]').textContent)")
+    ok(cells(7).count('rgb(0, 128, 0)') == 22 and tp(7) == 'Sea', '«Как в порту»: port hours, chip stays Sea (%s)' % tp(7))
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[1]).check()
+    pg.click('#wrz [data-a=schP2]'); pg.wait_for_function("/тип Port/.test(document.querySelector('#wrz [data-m]').textContent)")
+    ok(cells(1).count('rgb(0, 128, 0)') == 22 and tp(1) == 'Sea → Port', '«В порту + Port»: port hours, chip Sea → Port (%s)' % tp(1))
+    pg.click('#wrz [data-wt="%s"]' % IDS[6]); ok(tp(6) == 'Sea → Port' and 'изменено' in rows.nth(6).inner_text(), 'chip alone: type change is a change to write')
+    pg.click('#wrz [data-wt="%s"]' % IDS[6]); ok(tp(6) == 'Sea' and 'изменено' not in rows.nth(6).inner_text(), 'chip back → no change')
+    pg.click('#wrz [data-a=undo]'); pg.click('#wrz [data-a=undo]'); ok(tp(6) == 'Sea', 'undo works for type')
+    pg.click('#wrz [data-a=check]'); pg.wait_for_function("/Проверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.locator('#wrz [data-a=write]').click(); pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok(DB[(IDS[7], DAY)][0] == SCHED_P and DB[(IDS[7], DAY)][2] == 's', 'saved: port hours, type Sea kept %s' % DB[(IDS[7], DAY)][2])
+    ok(DB[(IDS[1], DAY)][0] == SCHED_P and DB[(IDS[1], DAY)][2] == 'p', 'saved: port hours, type Port %s' % DB[(IDS[1], DAY)][2])
+    ok('2 из 2' in msg(), 'both verified (type read back) | ' + msg())
     if errs: print('JS errors:', errs); fail += 1
     br.close()
 srv.shutdown()

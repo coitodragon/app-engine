@@ -113,16 +113,22 @@ async function pool(items,fn,par){
 function loadDrafts(){try{return JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){return {};}}
 function storeDrafts(){
   if(!DATA)return;var all=loadDrafts(),d={};
-  DATA.people.forEach(function(p){if(p.draft)d[p.id]={h:p.draft};});
+  DATA.people.forEach(function(p){if(p.draft||p.dwt)d[p.id]={h:p.draft||null,t:p.dwt||null};});
   if(Object.keys(d).length)all[DATA.day]=d;else delete all[DATA.day];
   Object.keys(all).sort().slice(0,-14).forEach(function(k){delete all[k];});
   try{localStorage.setItem(DKEY,JSON.stringify(all));}catch(e){}
 }
 function cur(p){return p.draft||(p.day&&p.day.h);}
 function editable(p){return !!(p.day&&!p.err&&(!p.day.max||DAY<=p.day.max)&&(!p.day.min||DAY>=p.day.min));}
-function changed(p){return !!(p.draft&&p.day&&(!p.day.has||!same(p.draft,p.day.h)));}
+/* day type (Sea/Port) of a person's day: written day — what VMA has; empty day — yesterday's written type, else the Sea/Port button.
+   p.dwt — type chosen here (draft): only the "+ Port / + Sea" buttons or the person's Sea/Port chip set it. */
+function keepType(p){if(!p.day)return S.mode;if(p.day.has&&p.day.type)return p.day.type;if(p.prevDay&&p.prevDay.has&&p.prevDay.type)return p.prevDay.type;return p.day.type||S.mode;}
+function wtOf(p){return p.dwt||keepType(p);}
+function wtName(t){return t==='p'?'Port':'Sea';}
+function typeChanged(p){return !!(p.dwt&&p.day&&p.day.has&&p.dwt!==p.day.type);}
+function changed(p){return !!(p.day&&((p.draft&&(!p.day.has||!same(p.draft,p.day.h)))||typeChanged(p)));}
 function setDraft(p,h){p.draft=h;if(p.day&&p.day.has&&same(h,p.day.h))p.draft=null;p.res=null;}
-function pushUndo(){if(!DATA)return;UNDO.push(DATA.people.map(function(p){return p.draft?p.draft.slice():null;}));if(UNDO.length>60)UNDO.shift();}
+function pushUndo(){if(!DATA)return;UNDO.push(DATA.people.map(function(p){return {d:p.draft?p.draft.slice():null,t:p.dwt||null};}));if(UNDO.length>60)UNDO.shift();}
 
 /* ---------- rules, as VMA checks them (photos of VMA check 17.12.2026):
    every 24-hour window that ends at a half-hour mark of the day (00:30 … 24:00), with yesterday's tail,
@@ -185,6 +191,7 @@ var css='#wrz{position:fixed;inset:0;z-index:2147483646;background:#F4F6F8;color
 '#wrz .b.on{background:#16202B;color:#fff;border-color:#16202B}'+
 '#wrz .b.go{background:#00007F;color:#fff;border-color:#00007F;font-weight:bold}'+
 '#wrz .b:disabled{opacity:.45;cursor:default}'+
+'#wrz .tp{height:24px;padding:0 7px;font-size:12px;margin-right:4px}'+
 '#wrz .x{margin-left:auto;font-weight:bold}'+
 '#wrz input.d{height:34px;border-radius:6px;border:0;padding:0 8px}'+
 '#wrz select{height:34px;border-radius:6px;border:1px solid #C9D2DC;padding:0 6px;background:#fff}'+
@@ -225,7 +232,7 @@ var opt='';for(var i=0;i<=48;i++)opt+='<option value="'+i+'">'+(i===48?'24:00':s
 R.innerHTML='<style>'+css+'</style>'+
 '<div class="hd"><b class="t">Work/Rest hours</b>'+
 '<button class="b" data-a="prev" aria-label="Предыдущий день">‹</button><input class="d" type="date" data-a="date" aria-label="Дата"><button class="b" data-a="next" aria-label="Следующий день">›</button>'+
-'<button class="b" data-a="mode" title="Тип дня (Sea/Port) для пустых дней и записи">Sea</button>'+
+'<button class="b" data-a="mode" title="Sea/Port для пустых дней: что VMA подставит, если тип человеку не выбран">Sea</button>'+
 '<button class="b" data-a="reload">↻ Обновить</button><button class="b" data-a="week">7 дней</button>'+
 '<button class="b" data-a="opa" title="Воды США: работа ≤ 15 ч за 24 ч">OPA 90</button>'+
 '<button class="b x" data-a="close">Закрыть ✕</button></div>'+
@@ -233,7 +240,9 @@ R.innerHTML='<style>'+css+'</style>'+
 '<div class="tb"><span class="lb">1. Кому:</span><button class="b" data-s="all">Все</button><button class="b" data-s="watch">Вахтенные</button><button class="b" data-s="day">Дейворкеры</button><button class="b" data-s="empty">Не заполненные</button><button class="b" data-s="none">Снять</button><span data-n="1" style="color:#4A5868"></span>'+
 '<span class="lb">2. Что:</span><span data-w="1"></span></div>'+
 '<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button>'+
-'<span class="lb">Или:</span><button class="b" data-a="sched" title="Расписание человека из VMA (Sea/Port) — и для уже записанных дней, где VMA сама его больше не подставляет">Из расписания VMA</button><button class="b" data-a="yday">Как вчера</button><button class="b" data-a="allrest">Весь день отдых</button><button class="b" data-a="undo">↶ Отменить</button><button class="b" data-a="drop">Сбросить черновик</button>'+
+'<span class="lb">Расписание VMA:</span><button class="b" data-a="schS" title="Расписание «в море»; тип дня Sea/Port у людей не меняется">Как в море</button><button class="b" data-a="schP" title="Расписание «в порту»; тип дня Sea/Port у людей не меняется">Как в порту</button>'+
+'<button class="b" data-a="schP2" title="Расписание «в порту» и тип дня Port">В порту + Port</button><button class="b" data-a="schS2" title="Расписание «в море» и тип дня Sea">В море + Sea</button>'+
+'<span class="lb">Или:</span><button class="b" data-a="yday">Как вчера</button><button class="b" data-a="allrest">Весь день отдых</button><button class="b" data-a="undo">↶ Отменить</button><button class="b" data-a="drop">Сбросить черновик</button>'+
 '<button class="b go" data-a="check" style="margin-left:auto">Проверить и записать…</button></div>'+
 '<div class="msg" data-m="1">Загружаю…</div><div class="bd" data-b="1"></div><div data-d="1"></div>';
 document.body.appendChild(R);
@@ -277,7 +286,9 @@ function render(){
     var h=cur(p),ed=editable(p),ch=changed(p);
     var g='<div class="g'+(ed?' ed':'')+(p.day.has||p.draft?'':' em')+(ch?' dr':'')+'" data-g="'+esc(p.id)+'">'+h.map(function(v,i){return '<i data-i="'+i+'" style="background:'+COL[v]+'" title="'+slot(i)+' '+NAME[v]+'"></i>';}).join('')+'</div>';
     var stt=p.res&&p.res.ok?'<span class="pl ok">✓ записано и сверено</span>':p.res&&p.res.bad?'<span class="pl er">✗ '+esc(p.res.bad)+'</span>':ch?'<span class="pl ch">изменено</span>':p.day.has?'<span class="pl ok">записано</span>':'<span class="pl em2">не заполнено</span>';
-    var show=p.day.has||p.draft;
+    var show=p.day.has||p.draft,tc=typeChanged(p)||(p.dwt&&!p.day.has);
+    var tp='<button class="b tp'+(tc?' on':'')+'" data-wt="'+esc(p.id)+'"'+(ed&&!BUSY?'':' disabled')+' title="Тип дня в VMA (Sea/Port). Нажмите — сменить у этого человека">'+(typeChanged(p)?wtName(p.day.type)+' → ':'')+wtName(wtOf(p))+'</button> ';
+    stt=tp+stt;
     return '<tr class="'+(p.sel?'sel':'')+'">'+ck+nm+'<td>'+g+'</td><td class="r">'+(show?num(s.work):'—')+'</td><td class="r'+(show&&s.rest<10?' red':'')+'">'+(show?num(s.rest):'—')+'</td>'+
       '<td class="r'+(show&&s.rest7!=null&&s.rest7<77?' red':'')+'">'+(!show||s.rest7==null?'—':num(s.rest7))+'</td><td class="r">'+(s.month==null?'—':num(s.month))+'</td><td>'+stt+'</td></tr>';
   }).join('');
@@ -301,7 +312,7 @@ async function load(){
     var full=await pool(people,async function(p){
       try{p.day=await readDay(p.id,DAY);}catch(e){p.err=e.message;}
       try{if(!p.err)p.prevDay=await readDay(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
-      if(p.day&&dr[p.id]&&dr[p.id].h&&dr[p.id].h.length===48&&editable(p))setDraft(p,dr[p.id].h);
+      if(p.day&&dr[p.id]&&editable(p)){if(dr[p.id].h&&dr[p.id].h.length===48)setDraft(p,dr[p.id].h);if(dr[p.id].t==='s'||dr[p.id].t==='p')p.dwt=dr[p.id].t;}
       done++;say('Читаю часы (день и вчера): '+done+' из '+people.length+'…');render();
     },3);
     if(!full)return;
@@ -356,10 +367,12 @@ document.addEventListener('mouseup',function(){if(PAINT){PAINT=null;storeDrafts(
 /* VMA fills a day from the schedule only while the day is empty (Sea/Port → postWorkType); after CLEAR on a day
    already written it does not. So the schedule is read directly, as VMA Lover does: wrktme/work_schedule?msid=&work_type=
    (same page fields, grid of 0/1/2). Fallback: an empty later day of the same person (drills/UMS of that day removed). */
-async function schedOf(p){
-  var wt=p.day.type||S.mode;
-  if(!p.day.has)return p.day.h.slice();
+async function schedOf(p,wt){
   p.sched=p.sched||{};if(p.sched[wt])return p.sched[wt].slice();
+  if(!p.day.has){
+    if(p.day.type===wt)return p.day.h.slice();
+    var e=await readDay(p.id,DAY,wt);if(!e.has){p.sched[wt]=e.h;return e.h.slice();}
+  }
   try{
     var doc=await get('work_schedule?msid='+encodeURIComponent(p.day.msid)+'&work_type='+wt);
     var src=[].map.call(doc.scripts,function(s){return s.textContent;}).join('\n'),h=new Array(48),m,re=/workhour\[(\d+)\]\s*=\s*(\d+)\s*;/g;
@@ -374,13 +387,15 @@ async function schedOf(p){
   }
   return null;
 }
-async function schedule(){
+/* wt — whose schedule (s/p); setT — also set the day type to wt; otherwise each person keeps his Sea/Port */
+async function schedule(wt,setT){
   var T=targets();if(!T.length){say('Сначала отметьте людей (1. Кому)',true);return;}
   BUSY=true;render();var got={},n=0;
-  await pool(T,async function(p){try{got[p.id]=await schedOf(p);}catch(e){got[p.id]=null;}n++;say('Беру расписание VMA: '+n+' из '+T.length+'…');},3);
+  await pool(T,async function(p){try{got[p.id]=await schedOf(p,wt);}catch(e){got[p.id]=null;}n++;say('Беру расписание VMA ('+wtName(wt)+'): '+n+' из '+T.length+'…');},3);
   BUSY=false;
   var miss=T.filter(function(p){return !got[p.id];}).map(function(p){return p.rank;});
-  apply(function(p){return got[p.id];},'Из расписания VMA'+(miss.length?' (нет расписания: '+miss.join(', ')+')':''));
+  apply(function(p){return got[p.id];},(wt==='p'?'Как в порту':'Как в море')+(setT?' + тип '+wtName(wt):' (тип дня Sea/Port не менялся)')+(miss.length?' (нет расписания: '+miss.join(', ')+')':''));
+  if(setT){T.forEach(function(p){if(got[p.id])p.dwt=wt===keepType(p)&&p.day.has?null:wt;});storeDrafts();render();}
 }
 
 /* ---------- check → save → read back ---------- */
@@ -407,10 +422,10 @@ function renderDlg(){
     var f='<textarea data-cm="'+esc(p.id)+'" placeholder="'+(r.viol||s.hol?'Комментарий для VMA (обязателен)':'Комментарий (не обязателен)')+'"'+(done||busy?' disabled':'')+'>'+esc(p.cm||'')+'</textarea>';
     if(r.viol)f+='<label><input type="checkbox" data-cs="'+esc(p.id)+'"'+(p.consent?' checked':'')+(done||busy?' disabled':'')+'> I consent that I have received compensatory rest hours</label>';
     if(s.ot)f+='<label><input type="checkbox" data-ot="'+esc(p.id)+'"'+(p.otok?' checked':'')+(done||busy?' disabled':'')+'> Overtime за месяц '+num(s.month)+' ч — проверено'+(s.month>p.day.lim.mid?', подпись dept head и master':'')+'</label>';
-    return '<tr><td><b>'+esc(p.rank)+'</b> '+esc(p.name)+'<div style="font-size:12px;color:#4A5868">работа '+num(s.work)+' ч · отдых '+num(s.rest)+' ч'+(p.day.has?' · было записано':'')+'</div></td><td>'+vm+'</td><td>'+f+'</td><td>'+st+'</td></tr>';
+    return '<tr><td><b>'+esc(p.rank)+'</b> '+esc(p.name)+'<div style="font-size:12px;color:#4A5868">работа '+num(s.work)+' ч · отдых '+num(s.rest)+' ч · <b>'+wtName(wtOf(p))+'</b>'+(typeChanged(p)?' (было '+wtName(p.day.type)+')':'')+(p.day.has?' · было записано':'')+'</div></td><td>'+vm+'</td><td>'+f+'</td><td>'+st+'</td></tr>';
   }).join('');
   var ready=L.filter(function(p){return !(p.res&&p.res.ok)&&!needs(p).length;}).length,bad=L.filter(function(p){return p.res&&p.res.bad;}).length;
-  $('[data-d]').innerHTML='<div class="dlg"><div><h3>Проверка перед записью — '+nice(DAY)+' ('+(S.mode==='s'?'Sea':'Port')+' для пустых дней)</h3>'+
+  $('[data-d]').innerHTML='<div class="dlg"><div><h3>Проверка перед записью — '+nice(DAY)+'</h3>'+
     '<div style="color:#4A5868;font-size:13px">VMA проверила каждого (action=check, ничего не записано). Запишутся только «готово к записи»; уже записанные без изменений не трогаем. После записи каждый день перечитывается: ✓ — только если клетки и комментарий совпали.</div>'+
     '<table style="width:100%"><thead><tr><th>Кто</th><th>Проверка VMA</th><th>Комментарий / подтверждения</th><th>Статус</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">Нет изменений.</td></tr>')+'</tbody></table>'+
     '<div class="ft"><button class="b go" data-a="write"'+(busy||!ready?' disabled':'')+'>Записать в VMA ('+ready+')</button>'+
@@ -419,7 +434,7 @@ function renderDlg(){
     '<button class="b" data-a="dlgclose" style="margin-left:auto"'+(busy?' disabled':'')+'>Закрыть</button></div></div></div>';
 }
 function vars(p,action){
-  return {hours:cur(p).join(','),action:action,type:'entry',date_entry:DAY,work_type:p.day.type||S.mode,comment:p.cm||'',
+  return {hours:cur(p).join(','),action:action,type:'entry',date_entry:DAY,work_type:wtOf(p),comment:p.cm||'',
     marinerid:p.id,msid:p.day.msid,vslid:p.day.vslid,hasMLCViolations:String(!!(p.chk&&p.chk.viol)),rndval:String(Date.now())};
 }
 async function checkOne(p){
@@ -433,14 +448,14 @@ async function openCheck(){
   var n=0;await pool(L,async function(p){await checkOne(p);n++;say('Проверка VMA: '+n+' из '+L.length+'…');render();},2);
   BUSY=false;say('Проверено '+L.length+'. Заполните, что просит VMA, и нажмите «Записать в VMA».');render();
 }
-function match(p,d){return d.has&&same(d.h,p.want)&&normC(d.comment)===normC(p.cm);}
+function match(p,d){return d.has&&same(d.h,p.want)&&normC(d.comment)===normC(p.cm)&&(!d.type||!p.wantT||d.type===p.wantT);}
 async function verify(p){
-  var d=await readDay(p.id,DAY,p.day.type||S.mode);
-  if(match(p,d)){p.day=d;p.draft=null;p.res={ok:true};return true;}
+  var d=await readDay(p.id,DAY,p.wantT||wtOf(p));
+  if(match(p,d)){p.day=d;p.draft=null;p.dwt=null;p.res={ok:true};return true;}
   return d;
 }
 async function writeOne(p){
-  p.want=cur(p).slice();p.res={busy:'записываю…'};render();
+  p.want=cur(p).slice();p.wantT=wtOf(p);p.res={busy:'записываю…'};render();
   var sent=null;
   try{await post(vars(p,'save'));}catch(e){sent=e.message;}
   p.res={busy:'перечитываю…'};render();
@@ -456,7 +471,7 @@ async function writeAll(retry){
     var p=L[i];n++;say((retry?'Повтор: ':'Запись: ')+n+' из '+L.length+' — '+p.rank+' '+p.name);
     if(retry){
       /* never repeat a save blindly: read the day first */
-      p.want=p.want||cur(p).slice();
+      p.want=p.want||cur(p).slice();p.wantT=p.wantT||wtOf(p);
       try{if((await verify(p))===true){ok++;render();continue;}}catch(e){p.res={bad:'не удалось перечитать ('+e.message+')'};render();continue;}
       await checkOne(p);
       if(needs(p).length){p.res={bad:'VMA просит: '+needs(p).join(', ')};render();continue;}
@@ -470,7 +485,12 @@ async function writeAll(retry){
 
 /* ---------- events ---------- */
 R.addEventListener('click',function(e){
-  var b=e.target.closest('[data-a],[data-flt],[data-s],[data-c],[data-rank]');if(!b||b.disabled)return;
+  var b=e.target.closest('[data-a],[data-flt],[data-s],[data-c],[data-rank],[data-wt]');if(!b||b.disabled)return;
+  if(b.dataset.wt){
+    var q=DATA&&DATA.people.find(function(x){return x.id===b.dataset.wt;});if(!q||!editable(q)||BUSY)return;
+    pushUndo();var nt=wtOf(q)==='s'?'p':'s';q.dwt=nt===keepType(q)?null:nt;if(!q.day.has&&!q.draft)q.draft=cur(q).slice();q.res=null;
+    storeDrafts();say(q.rank+' '+q.name+': тип дня '+wtName(wtOf(q))+' (черновик, часы не менялись)');render();return;
+  }
   if(b.dataset.rank!=null){
     if(!DATA)return;var L=DATA.people.filter(function(p){return shown(p)&&editable(p)&&p.rank===b.dataset.rank;});
     var on=L.every(function(p){return p.sel;});L.forEach(function(p){p.sel=!on;});render();return;
@@ -495,11 +515,14 @@ R.addEventListener('click',function(e){
     if(t<=f){say('«до» должно быть позже «с»',true);return;}
     apply(function(p){var h=cur(p).slice();for(var i=f;i<t;i++)h[i]=TOOL.code;return h;},RU[TOOL.code]+' '+slot(f)+'–'+(t===48?'24:00':slot(t)));
   }
-  else if(a==='sched')schedule();
+  else if(a==='schS')schedule('s',false);
+  else if(a==='schP')schedule('p',false);
+  else if(a==='schP2')schedule('p',true);
+  else if(a==='schS2')schedule('s',true);
   else if(a==='yday')apply(function(p){return p.prevDay&&p.prevDay.has?p.prevDay.h.slice():null;},'Как вчера (без записанного вчера — пропуск)');
   else if(a==='allrest')apply(function(){return ZERO.slice();},'Весь день отдых');
-  else if(a==='undo'){var u=UNDO.pop();if(u&&DATA){DATA.people.forEach(function(p,i){p.draft=u[i];p.res=null;});storeDrafts();say('Отменено');render();}}
-  else if(a==='drop'){var T=targets();if(!T.length){say('Отметьте, у кого сбросить черновик',true);return;}pushUndo();T.forEach(function(p){p.draft=null;p.res=null;});storeDrafts();say('Черновик сброшен у '+T.length+' чел.');render();}
+  else if(a==='undo'){var u=UNDO.pop();if(u&&DATA){DATA.people.forEach(function(p,i){p.draft=u[i].d;p.dwt=u[i].t;p.res=null;});storeDrafts();say('Отменено');render();}}
+  else if(a==='drop'){var T=targets();if(!T.length){say('Отметьте, у кого сбросить черновик',true);return;}pushUndo();T.forEach(function(p){p.draft=null;p.dwt=null;p.res=null;});storeDrafts();say('Черновик сброшен у '+T.length+' чел.');render();}
   else if(a==='check')openCheck();
   else if(a==='recheck'){var L=list().filter(function(p){return !(p.res&&p.res.ok);});BUSY=true;render();pool(L,checkOne,2).then(function(){BUSY=false;say('Проверено снова');render();});}
   else if(a==='write')writeAll(false);
