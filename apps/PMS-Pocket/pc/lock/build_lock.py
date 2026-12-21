@@ -16,6 +16,8 @@ bms=[{'name':'Work/Rest','color':'#00007F','code':open('../out-workrest.js').rea
       'how':'На VMA нажмите <b>PMS → телефон</b> → пароль → <b>pms_jobs.tsv</b> в «Загрузках» → правый клик → Отправить → Bluetooth → телефон.'}]
 bms.append({'name':'Шаблоны (админ)','color':'#5E4DB2','code':open('../out-admin.js').read(),
       'how':'Откройте VMA и нажмите <b>Шаблоны</b> → пароль → шаблоны расписаний всех моряков (как admin в VMA), Sea / Port. Отметьте людей, протяните часы (Rest / Regular work / Watch keeping), или «Взять часы дня», «Port → Sea», «Как у…» → «Записать шаблоны» → каждый перечитывается, ✓ / ✗. Записанные дни не меняются.'})
+bms.append({'name':'Maintenance report','color':'#B54708','code':open('../out-maint.js').read(),
+      'how':'Откройте VMA и нажмите <b>Maintenance report</b> → пароль → письмо Weekly Maintenance Report: неделя и дата сами, справа дефекты VMA, Work plan за неделю и прошлое письмо — добавляйте в BB / CC / DD, правьте текст → «Копировать письмо». «Статус для VMA» — блок для Remarks дефекта (вставить в VMA вручную). В VMA закладка ничего не пишет.'})
 # code is compressed here (raw DEFLATE), the bookmark inflates it after the password: Firefox refuses bookmarks
 # longer than 65536 characters (Work/Rest alone was 85532 on 21.12.2026 uncompressed)
 for bm in bms:

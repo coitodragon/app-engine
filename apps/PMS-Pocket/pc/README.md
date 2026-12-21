@@ -55,3 +55,9 @@
 
 ### Отдельная закладка «Шаблоны (админ)» (21.12.2026, по просьбе пользователя)
 - `build.py` собирает из `workrest.js` две закладки: `out-workrest.js` (часы дня; кнопки «Администратор» нет) и `out-admin.js` (`ONLYADM=true`: сразу шаблоны, без даты/Sea-Port дня/7 дней/OPA; вчерашний день не читается). На странице-замке — «Tool 5».
+
+## «Maintenance report» (22.12.2026) — Tool 6
+`maint.js`: на открытой VMA собирает письмо Weekly Maintenance Report в формате пользователя (шапка, Vessel/Date/Week No., AA, BB, CC, DD, REMARKS, подпись — из прошлого письма). Неделя ISO и дата (пятница) — сами; тема `VESSEL / Weekly Maintenance Report_WK NN-YYYY / DD-Month-YYYY`.
+- Читает только GET: `dfct/dfmgmt?action=view&vslid=&pstatus=P|U|R…` (список дефектов/deficiency) и `?action=update&id=` (Remarks: описание, `++++`, блоки Progress/Reason/Planning/Expected/Extension через `=====`); `servlet/FormBuilder?action=listAllFBForms&FBDefId=20` и `showFBForm&FBReportId=` (F.SAF.2 за 7 дней до даты письма: задачи `wtask_loopN` с номером 1.x, кроме Galley/Accommodation-only и рутины камбуза/уборки; одинаковые склеены по дням).
+- Добавление в BB / CC / DD из дефектов, Work plan, прошлого письма или вручную; «Взять CC из прошлого письма», «Перенести незавершённое из BB» (процент < 100, дефект без Completed, Pending/in progress), «Обновить из VMA» для DD. «Статус для VMA» — блок для Remarks (копируется, в VMA вставляет человек; закладка ничего не POST-ит). «Копировать письмо» запоминает его как прошлое; «Новая неделя». Черновик — localStorage `wmr1`, прошлое письмо — `wmr1last`. Копирование — через `execCommand('copy')` (VMA по http).
+- Тест: `tests/test_maint.py` (выдуманные дефекты, F.SAF.2 и письмо `tests/maint_last_mail.txt`). Разбор проверен локально на сохранённых страницах пользователя 21.12 (22 дефекта, F.SAF.2, письмо WK 51).
