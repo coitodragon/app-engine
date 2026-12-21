@@ -7,6 +7,7 @@
 var ID='wrz',old=document.getElementById(ID);if(old){old.remove();return;}
 /* two bookmarks from this file: «Work/Rest» (hours of the day) and «Шаблоны» (admin templates) — build.py sets ONLYADM */
 var ONLYADM=false;
+var FIRST=true;
 var ROOT='/'+(location.pathname.split('/')[1]||'vma'),BASE=location.origin+ROOT+'/wrktme/',POST=ROOT+'/worktime/handle_work_time.jsp';
 var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false,dept:{deck:1,eng:1,gal:1}};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv)for(var k in sv)S[k]=sv[k];}catch(e){}
@@ -281,7 +282,7 @@ function render(){
   var ranks=[],rn={};P.forEach(function(p){if(!rowEd(p))return;if(!rn[p.rank]){rn[p.rank]=[];ranks.push(p.rank);}rn[p.rank].push(p);});
   $('[data-rk]').innerHTML=ranks.map(function(r){var on=rn[r].every(function(p){return p.sel;});
     return '<button class="b'+(on?' on':'')+'" data-rank="'+esc(r)+'" style="height:28px;padding:0 9px;font-size:13px" title="Отметить / снять всех '+esc(r)+'">'+esc(r)+' '+rn[r].length+'</button>';}).join('')||'<span style="color:#4A5868">—</span>';
-  if(ADM){renderAdm(P);return;}
+  if(ADM){if(DATA)renderAdm(P);else $('[data-b]').innerHTML='';return;}
   var nEmpty=P.filter(function(p){return p.day&&!p.day.has;}).length,nFlag=st.filter(function(s){return s&&s.flags.length;}).length,nErr=P.filter(function(p){return p.err;}).length;
   var F=[['all','Все '+P.length],['empty','Не заполнены '+nEmpty],['flag','С замечаниями '+nFlag],['changed','Изменено '+nCh]];if(nErr)F.push(['err','Ошибки '+nErr]);
   var fl='<div class="lg" style="padding:10px 0 0"><b>Показать:</b>'+F.map(function(f){return '<button class="b'+(S.filter===f[0]?' on':'')+'" data-flt="'+f[0]+'">'+esc(f[1])+'</button>';}).join(' ')+'</div>';
@@ -316,11 +317,15 @@ function render(){
 }
 
 async function load(){
-  STOP++;BUSY=true;DATA=null;UNDO=[];AUNDO=[];DLG=false;ADM=false;ADLG=false;$('[data-d]').innerHTML='';render();
+  STOP++;BUSY=true;DATA=null;UNDO=[];AUNDO=[];DLG=false;ADM=ONLYADM;ADLG=false;$('[data-d]').innerHTML='';render();
   try{
     say('Читаю список экипажа за '+nice(DAY)+'…');
-    var people=await readRoster(DAY);
-    if(!people.length)throw new Error('В списке VMA за '+nice(DAY)+' никого нет');
+    var people=await readRoster(DAY),asked=DAY;
+    /* the PC clock can be a day ahead of VMA (VMA is on GMT; 21.12 21:35 ship time was already 22.12): on the first
+       opening go back up to 2 days to the last day VMA has a crew list for (templates do not depend on the day at all) */
+    for(var back=1;!people.length&&FIRST&&back<=2;back++){DAY=addDays(asked,-back);render();say('За '+nice(asked)+' в VMA никого — читаю '+nice(DAY)+'…');people=await readRoster(DAY);}
+    if(!people.length){DAY=asked;throw new Error('В списке VMA за '+nice(DAY)+' никого нет');}
+    FIRST=false;
     var dr=loadDrafts()[DAY]||{};
     DATA={day:DAY,people:people};render();
     var done=0,t0=Date.now(),yd=addDays(DAY,-1);
@@ -335,7 +340,7 @@ async function load(){
     say(nice(DAY)+': '+people.length+' чел., не заполнено '+empty+(nd?', черновик у '+nd:'')+(bad?', ошибок чтения '+bad+' (↻ — прочитать снова)':'')+(pe?', вчерашний день не прочитан у '+pe:'')+' · '+Math.round((Date.now()-t0)/1000)+' с',!!bad);
   }catch(e){say(e.message,true);}
   BUSY=false;render();
-  if(ONLYADM&&DATA&&!ADM){ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}
+  if(ONLYADM&&DATA&&!BUSY){ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}
 }
 async function week(){
   if(!DATA||BUSY)return;BUSY=true;render();var my=STOP;

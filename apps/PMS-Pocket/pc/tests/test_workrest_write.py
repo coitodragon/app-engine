@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = open(os.path.join(HERE, '..', 'out-workrest.js'), encoding='utf-8').read()
+assert 'var DAY=ymd(new Date())' in CODE, 'DAY line changed — tests would run on today'
 ADMCODE = open(os.path.join(HERE, '..', 'out-admin.js'), encoding='utf-8').read()   # separate «Шаблоны (админ)» bookmark
 DAY = '20261217'
 
@@ -46,6 +47,7 @@ def sched_page(pid, wt):
             '<div id="result_area">Please select the worktype</div></body></html>') % (' selected="selected"' if wt == 'p' else '', ' selected="selected"' if wt == 's' else '', pid, pid, js)
 
 def crew_page(day):
+    if day == '20261218': return '<html><body><form><input name="when" value="%s"></form><table></table></body></html>' % day   # PC clock ahead of VMA (21.12 photo)
     rows = ''.join('<tr><td>%s</td><td><a %shref="/vma/wrktme/work_entry?marinerid=%s&amp;date_entry=%s">%s</a></td></tr>'
                    % (r, '' if (pid, day) in DB else 'style=" background-color: pink; " ', pid, day, n) for pid, (r, n, h) in zip(IDS, CREW))
     return '<html><body><form><input name="when" value="%s"></form><table>%s</table></body></html>' % (day, rows)
@@ -188,8 +190,9 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-a=dlgclose]'); entry_saves = LOG['save']
     ok(not pg.locator('#wrz [data-a=adm]').is_visible(), 'Work/Rest bookmark: no admin button (admin is its own bookmark)')
     pg.evaluate("document.getElementById('wrz').remove()")
-    pg.add_script_tag(content=ADMCODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
+    pg.add_script_tag(content=ADMCODE.replace("var DAY=ymd(new Date())", "var DAY='20261218'"))   # VMA has nobody on 18.12 yet
     pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok(not pg.locator('#wrz [data-a=schS]').is_visible(), 'admin: no day buttons')
     ok('Шаблоны расписаний' in pg.locator('#wrz b.t').inner_text() and not pg.locator('#wrz [data-a=prev]').is_visible() and not pg.locator('#wrz [data-a=adm]').is_visible(), 'admin bookmark opens straight into templates, no day controls')
     ok('без шаблона 1' in msg(), 'admin opened: templates Sea read | ' + msg())
     st = lambda i: rows.nth(i).locator('td').last.inner_text()
@@ -221,11 +224,18 @@ with sync_playwright() as pw:
     ok(LOG['tpl_save'] == n + 1, 'retry: read first, one save | ' + msg())
     ok(TPL[(IDS[3], 's')] == SCHED and TPL[(IDS[4], 's')][:8] == [2] * 8 and TPL[(IDS[6], 'p')] == SCHED and TPL[(IDS[2], 'p')] == SCHED, 'VMA has the 4 templates')
     ok(LOG['save'] == entry_saves, 'no day was written by admin')
+    # Work/Rest opened when the PC is already on 18.12: shows 17.12 instead of an empty list
+    pg.evaluate("document.getElementById('wrz').remove()")
+    pg.add_script_tag(content=CODE.replace("var DAY=ymd(new Date())", "var DAY='20261218'"))
+    pg.wait_for_function("/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok(msg().startswith('17.12.2026') and pg.locator('#wrz tbody tr').count() == len(CREW), 'first open on an empty day → previous day | ' + msg())
+    pg.click('#wrz [data-a=next]'); pg.wait_for_function("/никого нет/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('18.12.2026' in msg(), '‹ › later: no jumping back, says nobody | ' + msg())
     pg.screenshot(path=os.path.join(HERE, 'workrest-admin.png'))
     # back to the day: «Как в порту» now uses the new Port template
     pg.evaluate("document.getElementById('wrz').remove()")
     pg.add_script_tag(content=CODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
-    pg.wait_for_function("/чел\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.wait_for_function("/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[6]).check()
     pg.click('#wrz [data-a=schP]'); pg.wait_for_function("/Как в порту/.test(document.querySelector('#wrz [data-m]').textContent)")
     ok(cells(6).count('rgb(0, 128, 0)') == 16, 'day «Как в порту» uses the new template')
