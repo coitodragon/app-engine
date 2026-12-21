@@ -167,7 +167,9 @@ var M=lsGet(KEY);
 if(!M||!M.aa){M=fresh(lsGet(LKEY));}
 function save(){lsSet(KEY,M);}
 function item(t,src){return {t:t,src:src};}
-var DEFS=null,WP=null,TAB='def',DLG=null,BUSY=false,STF={P:1,U:1,R:1},ONLYDD=false;
+var DEFS=null,WP=null,TAB='def',DLG=null,BUSY=false,STF={P:1,U:1,R:1},ONLYDD=false,Q='';
+/* search: every word must be found (number, description, type, whole Remarks for defects) */
+function hit(text){var w=Q.toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;var t=String(text||'').toLowerCase();return w.every(function(x){return t.indexOf(x)>=0;});}
 
 /* defect → text for each section */
 function prText(f){if(!f||f.pr==null)return '';var p=clean(f.pr);if(/^100\s*%$|^completed$/i.test(p))return 'Completed.';var n=p.match(/(\d+)\s*%/);return n?(n[1]+' % Completed.'):p;}
@@ -240,12 +242,12 @@ function render(){
     '<div class="cd"><div class="sh"><b>REMARKS</b><span class="hn">события недели (якорь, порт…) или Nil</span></div><textarea data-r="1" style="min-height:60px">'+esc(M.remarks)+'</textarea></div>'+
     '<div class="cd"><div class="sh"><b>Шапка и подпись</b><span class="hn">из прошлого письма; Vessel — '+esc(M.vessel||'—')+'</span><button class="b" data-a="paste">Вставить прошлое письмо…</button><button class="b" data-a="preview">Посмотреть письмо</button><button class="b" data-a="newweek" title="Начать письмо следующей недели: это письмо станет «прошлым»">Новая неделя</button></div></div>';
   var tabs='<div class="tabs"><button class="'+(TAB==='def'?'on':'')+'" data-tab="def">Дефекты VMA'+(DEFS?' · '+DEFS.length:'')+'</button><button class="'+(TAB==='wp'?'on':'')+'" data-tab="wp">Work plan за неделю'+(WP?' · '+WP.tasks.length:'')+'</button><button class="'+(TAB==='last'?'on':'')+'" data-tab="last">Прошлое письмо</button></div>';
-  var right='';
+  var right='<input data-q="1" class="in" type="search" placeholder="Поиск по работам: слова, номер дефекта…" aria-label="Поиск" value="'+esc(Q)+'" style="margin-top:8px">',cnt=0;
   if(TAB==='def'){
-    right='<div class="bt" style="padding-top:8px">'+[['P','Pending'],['U','Underway'],['R','Reopen']].map(function(s){return '<button class="b'+(STF[s[0]]?' on':'')+'" data-stf="'+s[0]+'">'+s[1]+'</button>';}).join('')+
+    right+='<div class="bt" style="padding-top:8px">'+[['P','Pending'],['U','Underway'],['R','Reopen']].map(function(s){return '<button class="b'+(STF[s[0]]?' on':'')+'" data-stf="'+s[0]+'">'+s[1]+'</button>';}).join('')+
       '<button class="b'+(ONLYDD?' on':'')+'" data-a="onlydd">Только в DD</button><button class="b" data-a="rdef">↻</button><a class="b" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" href="'+esc(location.origin+ROOT+'/dfct/dfmgmt?action=add&vslid='+encodeURIComponent(VSL||''))+'">+ Новый дефект в VMA ↗</a></div>';
     if(!DEFS)right+='<div class="mut" style="padding:10px 0">читаю…</div>';
-    else right+=DEFS.filter(function(d){var s=d.status[0];return STF[s]&&(!ONLYDD||M.dd_ids[d.no]);}).map(function(d){
+    else right+=DEFS.filter(function(d){var s=d.status[0];return STF[s]&&(!ONLYDD||M.dd_ids[d.no])&&hit([d.no,d.full,d.desc,d.type,d.status,d.remarks].join(' '))&&++cnt;}).map(function(d){
       var p=d.last&&d.last.pr!=null?esc(clean(d.last.pr)):'—',inDD=!!M.dd_ids[d.no];
       return '<div class="row"><div class="l1"><b>'+esc(d.no)+'</b><span class="pl s'+esc(d.status[0])+'">'+esc(d.status)+'</span><span class="mut">'+esc(d.type)+' · до '+esc(d.due)+'</span><b style="margin-left:auto">'+p+'</b></div>'+
         '<div style="font-size:13px">'+esc(d.full||d.desc)+(d.err?' <span class="mut" style="color:#B42318">(нет Remarks: '+esc(d.err)+')</span>':'')+'</div>'+
@@ -253,13 +255,14 @@ function render(){
         '<button class="b" data-st="'+esc(d.no)+'" style="margin-left:auto">Статус для VMA →</button></div></div>';
     }).join('');
   }else if(TAB==='wp'){
-    if(!WP)right='<div class="mut" style="padding:10px 0">читаю Work plan…</div>';
-    else right='<div class="mut" style="padding-top:8px">F.SAF.2 '+esc(WP.range)+': форм '+WP.forms+(WP.failed?', не прочитано '+WP.failed:'')+'. Работы 1.x без уборки жилых помещений и рутины камбуза; одинаковые склеены.</div>'+
-      WP.tasks.map(function(t,i){return '<div class="row"><div class="l1"><span style="flex:1">'+esc(t.text)+'</span><span class="mut">'+t.dates.map(function(x){return x.slice(0,5);}).join(', ')+'</span></div><div class="bt"><button class="b" data-wbb="'+i+'">+ BB</button><button class="b" data-wcc="'+i+'">+ CC</button></div></div>';}).join('')||'<div class="mut">Работ нет.</div>';
+    if(!WP)right+='<div class="mut" style="padding:10px 0">читаю Work plan…</div>';
+    else right+='<div class="mut" style="padding-top:8px">F.SAF.2 '+esc(WP.range)+': форм '+WP.forms+(WP.failed?', не прочитано '+WP.failed:'')+'. Работы 1.x без уборки жилых помещений и рутины камбуза; одинаковые склеены.</div>'+
+      WP.tasks.map(function(t,i){if(!hit(t.text))return '';cnt++;return '<div class="row"><div class="l1"><span style="flex:1">'+esc(t.text)+'</span><span class="mut">'+t.dates.map(function(x){return x.slice(0,5);}).join(', ')+'</span></div><div class="bt"><button class="b" data-wbb="'+i+'">+ BB</button><button class="b" data-wcc="'+i+'">+ CC</button></div></div>';}).join('')||'<div class="mut">Работ нет.</div>';
   }else{
-    if(!F)right='<div class="mut" style="padding:10px 0">Прошлого письма нет. Нажмите «Вставить прошлое письмо…» и вставьте текст письма за прошлую неделю.</div>';
-    else right=[['bb','BB'],['cc','CC'],['dd','DD']].map(function(s){return '<div style="padding-top:8px"><b>'+s[1]+'</b></div>'+(F[s[0]].map(function(t,i){return '<div class="row"><div style="font-size:13px">'+esc(t)+'</div><div class="bt"><button class="b" data-lbb="'+s[0]+':'+i+'">+ BB</button><button class="b" data-lcc="'+s[0]+':'+i+'">+ CC</button>'+(s[0]==='dd'?'':'')+'</div></div>';}).join('')||'<div class="mut">—</div>');}).join('');
+    if(!F)right+='<div class="mut" style="padding:10px 0">Прошлого письма нет. Нажмите «Вставить прошлое письмо…» и вставьте текст письма за прошлую неделю.</div>';
+    else right+=[['bb','BB'],['cc','CC'],['dd','DD']].map(function(s){return '<div style="padding-top:8px"><b>'+s[1]+'</b></div>'+(F[s[0]].map(function(t,i){if(!hit(t))return '';cnt++;return '<div class="row"><div style="font-size:13px">'+esc(t)+'</div><div class="bt"><button class="b" data-lbb="'+s[0]+':'+i+'">+ BB</button><button class="b" data-lcc="'+s[0]+':'+i+'">+ CC</button>'+(s[0]==='dd'?'':'')+'</div></div>';}).join('')||'<div class="mut">—</div>');}).join('');
   }
+  if(Q&&(TAB!=='def'||DEFS)&&(TAB!=='wp'||WP)&&!cnt)right+='<div class="mut" style="padding:10px 0">По «'+esc(Q)+'» ничего не найдено.</div>';
   $('[data-b]').innerHTML='<div class="lc">'+left+'</div><div class="rc"><div class="cd">'+tabs+right+'</div></div>';
   if(DLG)renderDlg();else $('[data-d]').innerHTML='';
 }
@@ -345,6 +348,7 @@ R.addEventListener('click',function(e){
 });
 R.addEventListener('input',function(e){
   var t=e.target,ds=t.dataset;
+  if(ds.q){Q=t.value;var pos=t.selectionStart;render();var n=$('[data-q]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(x){}}return;}
   if(ds.e){M[ds.e][+ds.i].t=t.value;if(M[ds.e][+ds.i].src!=='man'&&!M[ds.e][+ds.i].edited)M[ds.e][+ds.i].edited=1;save();return;}
   if(ds.aa){M.aa[ds.aa]=t.value;save();return;}
   if(ds.r){M.remarks=t.value;save();return;}
