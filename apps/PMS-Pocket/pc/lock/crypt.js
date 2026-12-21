@@ -14,4 +14,26 @@ function ppKey(pw,salt,it){var k=ppH(ppCat(salt,new TextEncoder().encode(pw)));f
 function ppChk(k){return ppH(ppCat(k,new TextEncoder().encode('chk'))).slice(0,16);}
 function ppXor(k,data){var out=new Uint8Array(data.length),cb=new Uint8Array(4),ks;for(var i=0;i<data.length;i++){if(i%32===0){var n=i/32;cb[0]=n>>>24;cb[1]=n>>>16&255;cb[2]=n>>>8&255;cb[3]=n&255;ks=ppH(ppCat(k,cb));}out[i]=data[i]^ks[i%32];}return out;}
 function ppB64(u){var s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);}
-function ppUnB64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function ppUnB64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+
+function ppB64u(u){return ppB64(u).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+/* Raw DEFLATE decoder (RFC 1951, as zlib wbits=-15 writes it): bookmark code is compressed at build time,
+   so the javascript: URL stays far under Firefox's 65536-character bookmark limit. */
+function ppInf(src){
+var out=[],bi=0,bb=0,bc=0,i,r,s,fin,type,lt,dt,L;
+var LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LE=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+var DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DE=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+function bits(n){while(bc<n){if(bi>=src.length)throw new Error('inflate: end of data');bb|=src[bi++]<<bc;bc+=8;}var v=bb&((1<<n)-1);bb>>>=n;bc-=n;return v;}
+function build(len){var c=new Uint16Array(16),o=new Uint16Array(16),y=new Uint16Array(len.length),j;for(j=0;j<len.length;j++)c[len[j]]++;c[0]=0;for(j=1;j<16;j++)o[j]=o[j-1]+c[j-1];for(j=0;j<len.length;j++)if(len[j])y[o[len[j]]++]=j;return {c:c,y:y};}
+function dec(t){var code=0,first=0,idx=0,l,n;for(l=1;l<16;l++){code|=bits(1);n=t.c[l];if(code<first+n)return t.y[idx+code-first];idx+=n;first=(first+n)<<1;code<<=1;}throw new Error('inflate: bad code');}
+do{fin=bits(1);type=bits(2);
+ if(type===0){bb=0;bc=0;r=src[bi]|src[bi+1]<<8;bi+=4;for(i=0;i<r;i++)out.push(src[bi++]);continue;}
+ if(type===1){L=[];for(i=0;i<288;i++)L[i]=i<144?8:i<256?9:i<280?7:8;lt=build(L);L=[];for(i=0;i<30;i++)L[i]=5;dt=build(L);}
+ else if(type===2){var hl=bits(5)+257,hd=bits(5)+1,hc=bits(4)+4,O=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15],cl=[];for(i=0;i<19;i++)cl[i]=0;
+  for(i=0;i<hc;i++)cl[O[i]]=bits(3);var ct=build(cl);L=[];
+  while(L.length<hl+hd){s=dec(ct);if(s<16)L.push(s);else if(s===16){var p=L[L.length-1];for(r=3+bits(2);r--;)L.push(p);}else if(s===17){for(r=3+bits(3);r--;)L.push(0);}else{for(r=11+bits(7);r--;)L.push(0);}}
+  lt=build(L.slice(0,hl));dt=build(L.slice(hl));}
+ else throw new Error('inflate: bad block');
+ for(;;){s=dec(lt);if(s<256)out.push(s);else if(s===256)break;else{s-=257;var n=LB[s]+bits(LE[s]),d=dec(dt),st=out.length-(DB[d]+bits(DE[d]));for(i=0;i<n;i++)out.push(out[st+i]);}}
+}while(!fin);
+return new Uint8Array(out);}

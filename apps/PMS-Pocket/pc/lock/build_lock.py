@@ -1,4 +1,4 @@
-import re,json
+import re,json,zlib,base64
 def strip(s):
     s=re.sub(r'/\*.*?\*/','',s,flags=re.S)
     return '\n'.join(l.strip() for l in s.split('\n') if l.strip())
@@ -14,6 +14,10 @@ bms=[{'name':'Work/Rest','color':'#00007F','code':open('../out-workrest.js').rea
       'how':'Откройте VMA и нажмите <b>PMS доска</b> → пароль → доска как в Trello поверх VMA (By week / By day, ранги, срок, поиск). Нажатие на работу открывает её страницу VMA для Done / Submit.'},
      {'name':'PMS → телефон','color':'#8C2F39','code':open('../out-download.js').read(),
       'how':'На VMA нажмите <b>PMS → телефон</b> → пароль → <b>pms_jobs.tsv</b> в «Загрузках» → правый клик → Отправить → Bluetooth → телефон.'}]
+# code is compressed here (raw DEFLATE), the bookmark inflates it after the password: Firefox refuses bookmarks
+# longer than 65536 characters (Work/Rest alone was 85532 on 21.12.2026 uncompressed)
+for bm in bms:
+    co=zlib.compressobj(9,zlib.DEFLATED,-15);bm['z']=base64.b64encode(co.compress(bm['code'].encode('utf-8'))+co.flush()).decode();del bm['code']
 J=lambda x:json.dumps(x,ensure_ascii=False).replace('</','<\\/')
 page='''<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>VMA — закладки с паролем</title>
@@ -53,9 +57,10 @@ document.getElementById('mk').onclick=function(){
     var h='';
     BMS.forEach(function(bm,ix){
       var salt=crypto.getRandomValues(new Uint8Array(16)),k=ppKey(a,salt,IT);
-      var ct=ppXor(k,new TextEncoder().encode(bm.code));
-      var code=LOCK.replace('__NAME__','""').replace('__SALT__',JSON.stringify(ppB64(salt))).replace('__CHK__',JSON.stringify(ppB64(ppChk(k)))).replace('__CT__',JSON.stringify(ppB64(ct))).replace('__IT__',String(IT));
+      var ct=ppXor(k,ppUnB64(bm.z));
+      var code=LOCK.replace('__NAME__','""').replace('__SALT__',JSON.stringify(ppB64(salt))).replace('__CHK__',JSON.stringify(ppB64(ppChk(k)))).replace('__CT__',JSON.stringify(ppB64u(ct))).replace('__IT__',String(IT));
       var url='javascript:'+encodeURIComponent(code);
+      if(url.length>65000)alert('Закладка «'+bm.name+'» слишком длинная для Firefox ('+url.length+' символов) — сообщите разработчику');
       h+='<div class="card"><b>'+(ix+2)+'. '+esc(bm.name)+' — на панели будет называться «Tool '+(ix+1)+'»</b><p class="c"><a class="btn" style="background:'+bm.color+'" href="'+esc(url)+'" onclick="alert(\\'Не нажимайте здесь — перетащите кнопку на панель закладок Firefox.\\');return false;">Tool '+(ix+1)+'</a></p>'+
         '<p class="small">Перетащите кнопку на панель закладок (не видно — Ctrl+Shift+B). '+bm.how+'</p>'+
         '<details><summary class="small">Код для ручной вставки</summary><textarea readonly id="t'+ix+'">'+esc(url)+'</textarea><button onclick="var t=document.getElementById(\\'t'+ix+'\\');t.select();document.execCommand(\\'copy\\');this.textContent=\\'Скопировано\\'">Скопировать код</button></details></div>';

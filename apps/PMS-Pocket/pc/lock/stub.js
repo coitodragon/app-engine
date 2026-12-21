@@ -7,5 +7,5 @@ o.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'
 f.onsubmit=function(e){e.preventDefault();er.style.color='#626F86';er.textContent='Checking…';
 setTimeout(function(){var k=ppKey(inp.value,ppUnB64(S),IT),c=ppChk(k),cc=ppUnB64(C);
 for(var i=0;i<16;i++)if(c[i]!==cc[i]){er.style.color='#AE2E24';er.textContent='Wrong password';inp.value='';inp.focus();return;}
-o.remove();(0,eval)(new TextDecoder().decode(ppXor(k,ppUnB64(T))));},30);};
+o.remove();(0,eval)(new TextDecoder().decode(ppInf(ppXor(k,ppUnB64(T)))));},30);};
 })();
