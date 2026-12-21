@@ -30,7 +30,19 @@ for pid, (r, n, h) in zip(IDS, CREW):
     if h is None: continue
     for back in range(0, 8):
         d = '202612%02d' % (17 - back); DB[(pid, d)] = [list(h), '', 's']
-LOG = {'check': 0, 'save': 0, 'lost': 0, 'save_ids': []}
+LOG = {'check': 0, 'save': 0, 'lost': 0, 'save_ids': [], 'tpl_save': 0, 'tpl_lost': 0}
+# schedule templates (admin: wrktme/work_schedule): (id, s|p) -> hours; 'Empty Day' has none (all rest)
+TPL = {}
+for pid in IDS:
+    TPL[(pid, 's')] = list(SCHED); TPL[(pid, 'p')] = list(SCHED_P)
+TPL[(IDS[3], 's')] = [0] * 48; TPL[(IDS[3], 'p')] = [0] * 48
+
+def sched_page(pid, wt):
+    js = ''.join('<script type="text/javascript">workhour[%d]=%d;</script>' % (i, v) for i, v in enumerate(TPL[(pid, wt)]))
+    return ('<html><head><meta charset="utf-8"><title>WORKTIME Schedule</title></head><body><script>var workhour = [];</script>'
+            '<select id="work_type" name="work_type"><option value="p"%s>Port</option><option value="s"%s>Sea</option></select>'
+            '<input type="hidden" id="marinerid" value="%s"><input type="hidden" id="msid" value="ms%s"><input type="hidden" id="vslid" value="622">%s'
+            '<div id="result_area">Please select the worktype</div></body></html>') % (' selected="selected"' if wt == 'p' else '', ' selected="selected"' if wt == 's' else '', pid, pid, js)
 
 def crew_page(day):
     rows = ''.join('<tr><td>%s</td><td><a %shref="/vma/wrktme/work_entry?marinerid=%s&amp;date_entry=%s">%s</a></td></tr>'
@@ -56,14 +68,21 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == '/vma/wrktme/crew_work_entries': return self.send(crew_page(q['when'][0]))
         if u.path == '/vma/wrktme/work_entry': return self.send(entry_page(q['marinerid'][0], q['date_entry'][0], q.get('work_type', [''])[0]))
         if u.path == '/vma/wrktme/work_schedule':
-            pid = q['msid'][0][2:]; return self.send(entry_page(pid, '00000000', q['work_type'][0], sched=True))
+            pid = q['msid'][0][2:]; return self.send(sched_page(pid, q['work_type'][0]))
         if u.path == '/vma/index': return self.send('<html><body>VMA</body></html>')
         self.send_response(404); self.end_headers()
     def do_POST(self):
         if self.path != '/vma/worktime/handle_work_time.jsp': self.send_response(404); self.end_headers(); return
         f = urllib.parse.parse_qs(self.rfile.read(int(self.headers['Content-Length'])).decode(), keep_blank_values=True)
         g = lambda k: f.get(k, [''])[0]
-        h = [int(x) for x in g('hours').split(',')]; assert len(h) == 48 and g('type') == 'entry' and g('msid') == 'ms' + g('marinerid')
+        h = [int(x) for x in g('hours').split(',')]; assert len(h) == 48 and g('msid') == 'ms' + g('marinerid')
+        if g('type') == 'schedule':
+            assert g('action') == 'save' and g('work_type') in ('s', 'p') and g('vslid') == '622' and set(h) <= {0, 1, 2}
+            LOG['tpl_save'] += 1
+            if (g('marinerid'), g('work_type')) == (IDS[6], 'p') and not LOG['tpl_lost']:
+                LOG['tpl_lost'] = 1; return self.send('')      # answered, not stored
+            TPL[(g('marinerid'), g('work_type'))] = h; return self.send('Schedule saved')
+        assert g('type') == 'entry'
         if g('action') == 'check':
             LOG['check'] += 1
             if h.count(0) < 20:
@@ -164,6 +183,45 @@ with sync_playwright() as pw:
     ok(DB[(IDS[7], DAY)][0] == SCHED_P and DB[(IDS[7], DAY)][2] == 's', 'saved: port hours, type Sea kept %s' % DB[(IDS[7], DAY)][2])
     ok(DB[(IDS[1], DAY)][0] == SCHED_P and DB[(IDS[1], DAY)][2] == 'p', 'saved: port hours, type Port %s' % DB[(IDS[1], DAY)][2])
     ok('2 из 2' in msg(), 'both verified (type read back) | ' + msg())
+    # 7) Администратор: schedule templates (20.12: create / correct a seaman's template in the same table)
+    pg.click('#wrz [data-a=dlgclose]'); entry_saves = LOG['save']
+    pg.click('#wrz [data-a=adm]'); pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('без шаблона 1' in msg(), 'admin opened: templates Sea read | ' + msg())
+    st = lambda i: rows.nth(i).locator('td').last.inner_text()
+    ok('нет шаблона' in st(3) and 'как в VMA' in st(0), 'Empty Day: нет шаблона; Hanif: как в VMA')
+    ok(pg.locator('#wrz [data-w] [data-c]').count() == 3, 'only Rest / Regular work / Watch keeping in admin')
+    pg.click('#wrz [data-s=empty]'); ok('отмечено 1' in pg.locator('#wrz [data-n]').inner_text(), '«Без шаблона» marks 1')
+    pg.click('#wrz [data-a=aday]'); ok(cells(3).count('rgb(0, 128, 0)') == 16 and 'изменено' in st(3), 'template from the day hours (16 work cells)')
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[4]).check()
+    pg.click('#wrz [data-c="2"]'); pg.select_option('#wrz [data-t=from]', '0'); pg.select_option('#wrz [data-t=to]', '8'); pg.click('#wrz [data-a=fill]')
+    ok(cells(4).count('rgb(128, 128, 128)') == 8 and 'изменено' in st(4), 'fill watch 00–04 into template')
+    pg.click('#wrz [data-a=amP]'); pg.wait_for_function("/Шаблоны Port:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('Sea: изменено' in st(4) and cells(4).count('rgb(0, 128, 0)') == 22, 'Port view: port template, Sea draft noted')
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[6]).check(); pg.click('#wrz [data-a=acopy]')
+    ok(cells(6).count('rgb(0, 128, 0)') == 16, 'Sea → Port copied')
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[2]).check(); pg.select_option('#wrz [data-al]', IDS[6])
+    ok(cells(2).count('rgb(0, 128, 0)') == 16 and 'изменено' in st(2), '«Как у…» copies another person')
+    pg.click('#wrz [data-a=aundo]'); ok('изменено' not in st(2), 'undo in admin'); pg.select_option('#wrz [data-al]', IDS[6])
+    # reopen: admin drafts kept
+    pg.evaluate("document.getElementById('wrz').remove()")
+    pg.add_script_tag(content=CODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
+    pg.wait_for_function("/чел\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.click('#wrz [data-a=adm]'); pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('черновик у 2' in msg(), 'reopened: Sea drafts kept | ' + msg())
+    ok('(4)' in pg.locator('#wrz [data-a=awrite]').inner_text(), '4 templates to write (2 Sea + 2 Port) — ' + pg.locator('#wrz [data-a=awrite]').inner_text())
+    pg.click('#wrz [data-a=awrite]'); ok(LOG['tpl_save'] == 0 and pg.locator('#wrz .dlg li').count() == 4, 'confirm dialog lists 4, nothing sent yet')
+    pg.click('#wrz [data-a=awgo]'); pg.wait_for_function("/Шаблонов записано/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('3 из 4' in msg() and '✗ 1' in msg(), 'lost template save → ✗, others ✓ | ' + msg())
+    n = LOG['tpl_save']; pg.click('#wrz [data-a=aretry]')
+    pg.wait_for_function("/Шаблонов записано/.test(document.querySelector('#wrz [data-m]').textContent) && !/✗/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok(LOG['tpl_save'] == n + 1, 'retry: read first, one save | ' + msg())
+    ok(TPL[(IDS[3], 's')] == SCHED and TPL[(IDS[4], 's')][:8] == [2] * 8 and TPL[(IDS[6], 'p')] == SCHED and TPL[(IDS[2], 'p')] == SCHED, 'VMA has the 4 templates')
+    ok(LOG['save'] == entry_saves, 'no day was written by admin')
+    pg.screenshot(path=os.path.join(HERE, 'workrest-admin.png'))
+    # back to the day: «Как в порту» now uses the new Port template
+    pg.click('#wrz [data-a=adm]'); pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[6]).check()
+    pg.click('#wrz [data-a=schP]'); pg.wait_for_function("/Как в порту/.test(document.querySelector('#wrz [data-m]').textContent)")
+    ok(cells(6).count('rgb(0, 128, 0)') == 16, 'day «Как в порту» uses the new template')
     if errs: print('JS errors:', errs); fail += 1
     br.close()
 srv.shutdown()
