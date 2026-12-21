@@ -1,6 +1,9 @@
 import re,urllib.parse
-def make(parts,out):
+def make(parts,out,sub=None):
     src='\n'.join(open(p).read() for p in parts)
+    if sub:
+        assert src.count(sub[0])==1,sub[0]
+        src=src.replace(*sub)
     src=re.sub(r'/\*.*?\*/','',src,flags=re.S)
     lines=[l.strip() for l in src.split('\n') if l.strip()]
     code='(function(){'+'\n'.join(lines)+'\n})();'
@@ -11,4 +14,5 @@ def make(parts,out):
 make(['parse.js','fetch.js','main.js'],'out-download')
 make(['parse.js','fetch.js','board.js'],'out-board')
 make(['workrest.js'],'out-workrest')
+make(['workrest.js'],'out-admin',('var ONLYADM=false;','var ONLYADM=true;'))
 make(['cases.js'],'out-cases')

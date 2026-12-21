@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = open(os.path.join(HERE, '..', 'out-workrest.js'), encoding='utf-8').read()
+ADMCODE = open(os.path.join(HERE, '..', 'out-admin.js'), encoding='utf-8').read()   # separate «Шаблоны (админ)» bookmark
 DAY = '20261217'
 
 def grid(spec, base=0):
@@ -185,7 +186,11 @@ with sync_playwright() as pw:
     ok('2 из 2' in msg(), 'both verified (type read back) | ' + msg())
     # 7) Администратор: schedule templates (20.12: create / correct a seaman's template in the same table)
     pg.click('#wrz [data-a=dlgclose]'); entry_saves = LOG['save']
-    pg.click('#wrz [data-a=adm]'); pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok(not pg.locator('#wrz [data-a=adm]').is_visible(), 'Work/Rest bookmark: no admin button (admin is its own bookmark)')
+    pg.evaluate("document.getElementById('wrz').remove()")
+    pg.add_script_tag(content=ADMCODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
+    pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ok('Шаблоны расписаний' in pg.locator('#wrz b.t').inner_text() and not pg.locator('#wrz [data-a=prev]').is_visible() and not pg.locator('#wrz [data-a=adm]').is_visible(), 'admin bookmark opens straight into templates, no day controls')
     ok('без шаблона 1' in msg(), 'admin opened: templates Sea read | ' + msg())
     st = lambda i: rows.nth(i).locator('td').last.inner_text()
     ok('нет шаблона' in st(3) and 'как в VMA' in st(0), 'Empty Day: нет шаблона; Hanif: как в VMA')
@@ -204,9 +209,8 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-a=aundo]'); ok('изменено' not in st(2), 'undo in admin'); pg.select_option('#wrz [data-al]', IDS[6])
     # reopen: admin drafts kept
     pg.evaluate("document.getElementById('wrz').remove()")
-    pg.add_script_tag(content=CODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
-    pg.wait_for_function("/чел\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
-    pg.click('#wrz [data-a=adm]'); pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.add_script_tag(content=ADMCODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
+    pg.wait_for_function("/Шаблоны Sea:/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     ok('черновик у 2' in msg(), 'reopened: Sea drafts kept | ' + msg())
     ok('(4)' in pg.locator('#wrz [data-a=awrite]').inner_text(), '4 templates to write (2 Sea + 2 Port) — ' + pg.locator('#wrz [data-a=awrite]').inner_text())
     pg.click('#wrz [data-a=awrite]'); ok(LOG['tpl_save'] == 0 and pg.locator('#wrz .dlg li').count() == 4, 'confirm dialog lists 4, nothing sent yet')
@@ -219,7 +223,10 @@ with sync_playwright() as pw:
     ok(LOG['save'] == entry_saves, 'no day was written by admin')
     pg.screenshot(path=os.path.join(HERE, 'workrest-admin.png'))
     # back to the day: «Как в порту» now uses the new Port template
-    pg.click('#wrz [data-a=adm]'); pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[6]).check()
+    pg.evaluate("document.getElementById('wrz').remove()")
+    pg.add_script_tag(content=CODE.replace("var DAY=ymd(new Date())", "var DAY='%s'" % DAY))
+    pg.wait_for_function("/чел\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.click('#wrz [data-s=none]'); pg.locator('#wrz [data-ck="%s"]' % IDS[6]).check()
     pg.click('#wrz [data-a=schP]'); pg.wait_for_function("/Как в порту/.test(document.querySelector('#wrz [data-m]').textContent)")
     ok(cells(6).count('rgb(0, 128, 0)') == 16, 'day «Как в порту» uses the new template')
     if errs: print('JS errors:', errs); fail += 1

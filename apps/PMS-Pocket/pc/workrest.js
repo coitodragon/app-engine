@@ -5,6 +5,8 @@
    After save the day is read back; ✓ only when cells and comment match. A save is never repeated blindly. */
 (async function(){
 var ID='wrz',old=document.getElementById(ID);if(old){old.remove();return;}
+/* two bookmarks from this file: «Work/Rest» (hours of the day) and «Шаблоны» (admin templates) — build.py sets ONLYADM */
+var ONLYADM=false;
 var ROOT='/'+(location.pathname.split('/')[1]||'vma'),BASE=location.origin+ROOT+'/wrktme/',POST=ROOT+'/worktime/handle_work_time.jsp';
 var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false,dept:{deck:1,eng:1,gal:1}};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv)for(var k in sv)S[k]=sv[k];}catch(e){}
@@ -253,6 +255,8 @@ R.innerHTML='<style>'+css+'</style>'+
 '<div class="msg" data-m="1">Загружаю…</div><div class="bd" data-b="1"></div><div data-d="1"></div>';
 document.body.appendChild(R);
 var $=function(s){return R.querySelector(s);};
+$('[data-a=adm]').style.display='none';
+if(ONLYADM){R.querySelector('b.t').textContent='Шаблоны расписаний (админ)';['prev','next','date','mode','week','opa'].forEach(function(a){$('[data-a='+a+']').style.display='none';});}
 function say(t,err){var m=$('[data-m]');m.textContent=t;m.className='msg'+(err?' err':'');}
 $('[data-t=from]').value=TOOL.from;$('[data-t=to]').value=TOOL.to;
 
@@ -322,7 +326,7 @@ async function load(){
     var done=0,t0=Date.now(),yd=addDays(DAY,-1);
     var full=await pool(people,async function(p){
       try{p.day=await readDay(p.id,DAY);}catch(e){p.err=e.message;}
-      try{if(!p.err)p.prevDay=await readDay(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
+      try{if(!p.err&&!ONLYADM)p.prevDay=await readDay(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
       if(p.day&&dr[p.id]&&editable(p)){if(dr[p.id].h&&dr[p.id].h.length===48)setDraft(p,dr[p.id].h);if(dr[p.id].t==='s'||dr[p.id].t==='p')p.dwt=dr[p.id].t;}
       done++;say('Читаю часы (день и вчера): '+done+' из '+people.length+'…');render();
     },3);
@@ -331,6 +335,7 @@ async function load(){
     say(nice(DAY)+': '+people.length+' чел., не заполнено '+empty+(nd?', черновик у '+nd:'')+(bad?', ошибок чтения '+bad+' (↻ — прочитать снова)':'')+(pe?', вчерашний день не прочитан у '+pe:'')+' · '+Math.round((Date.now()-t0)/1000)+' с',!!bad);
   }catch(e){say(e.message,true);}
   BUSY=false;render();
+  if(ONLYADM&&DATA&&!ADM){ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}
 }
 async function week(){
   if(!DATA||BUSY)return;BUSY=true;render();var my=STOP;
