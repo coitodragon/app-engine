@@ -35,7 +35,7 @@ body{display:flex;flex-direction:column}
 .pic i{font-style:normal}.pic.has i{display:none}
 .pic.sm{width:46px;height:50px}.pic.lg{width:100px;height:100px;border-radius:10px;font-size:15px}
 .pic.sq{width:100%;aspect-ratio:1;border-radius:10px}
-.pic.xl{width:100%;height:min(42vh,360px);border-radius:18px;background-size:contain;background-repeat:no-repeat}.pic.xl.has{background-color:#E3E1EC!important}
+.pic.xl{width:100%;height:min(36vh,340px);border-radius:18px;background-size:contain;background-repeat:no-repeat}.pic.xl.has{background-color:#E3E1EC!important}
 .pic.dc{width:120px;height:144px;border-radius:16px;font-size:26px}
 .play{position:absolute;width:44%;max-width:56px;padding:3px;border-radius:50%;background:rgba(27,26,34,.6);fill:#fff;display:none}.pic.has .play{display:block}
 .phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}.phs h2{grid-column:1/-1;margin:14px 0 0}.phs .end{grid-column:1/-1;height:1px}
@@ -581,7 +581,7 @@ function openFile(f) {
     o.el.innerHTML = head(titleOf(f, true)) + '<div class="body fl"><button class="pv" data-a="fopen" aria-label="Открыть">' + pic(f, see ? 1080 : 0, see ? 'xl' : 'dc') + '</button>' +
       '<div class="where"><div class="t"><div class="m">Где лежит</div><div class="n" style="font-size:18px">' + esc(f.p.label) + '</div><div class="m">' + dayName(f.mod) + ', ' + hm(f.mod) + (f.size ? ' · ' + size(f.size) : '') + '</div><div class="m" style="word-break:break-all">' + esc(f.name) + '</div></div><button class="chip lt" data-a="fshow">Показать</button></div>' +
       (f.p.chat ? '<div class="hint" style="padding:0 4px;font-size:14px">Файл из чата ' + esc(f.p.label) + '. «В мою папку» положит копию, в чате он останется.</div>' : '<button class="add" data-a="fname" style="margin:0;min-height:56px;font-size:16px">' + (AUTO.test(f.name) ? 'Дать имя, чтобы найти потом' : 'Изменить имя') + '</button>') +
-      '<div class="fb"><button class="btn pri" data-a="fopen">Открыть</button><div class="two"><button class="btn" data-a="fshare">Отправить</button><button class="btn" data-a="fmine">' + (f.p.mine ? 'В другую папку' : 'В мою папку') + '</button></div></div></div>';
+      '<div class="fb"><button class="btn pri" data-a="fopen">Открыть</button><div class="two"><button class="btn" data-a="fshare">Отправить</button><button class="btn" data-a="fmine">' + (f.p.mine ? 'В другую папку' : 'В мою папку') + '</button></div><button class="btn dan" data-a="fdel">Удалить</button></div></div>';
     watchPics(o.el);
   }, update: function () { o.draw(); }};
   push(o);
@@ -601,6 +601,15 @@ function nameFile(f) {
     var id = call('rename', f.id, n + (e ? '.' + f.name.slice(-e.length) : ''));
     if (!id) { toast('Не получилось: такое имя уже есть или файл занят'); return; }
     touched(f, pathOfId(id)); toast('Сохранено. Ищите по имени «' + n + '»');
+  });
+}
+function deleteFile(f) {
+  confirmBox('Удалить «' + titleOf(f, true) + '»?', 'Файл будет удалён с телефона навсегда, вернуть его из Реестра нельзя.' + (f.p.chat ? ' В чате ' + f.p.label + ' он тоже перестанет открываться.' : ''), 'Удалить', function () {
+    if (!call('remove', f.id)) { toast('Не удалось удалить файл'); return; }
+    S.idx = S.idx.filter(function (x) { return x.id !== f.id; }); S.scan = null;
+    S.nav.forEach(function (o) { o.sig = null; o.stale = true; });
+    pop(); toast('Удалено');
+    setTimeout(function () { call('index', false); }, 1500);
   });
 }
 function mineFile(f) {
@@ -648,6 +657,7 @@ function findAct(a, el, id) {
     case 'fopen': call('open', top.f.id, ''); return true;
     case 'fshare': call('share', top.f.id, ''); return true;
     case 'fname': nameFile(top.f); return true;
+    case 'fdel': deleteFile(top.f); return true;
     case 'fmine': mineFile(top.f); return true;
     case 'fshow': openFind({dir: top.f.p.dir, label: top.f.p.label}); return true;
   }
