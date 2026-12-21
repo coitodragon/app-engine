@@ -45,6 +45,7 @@ class H(http.server.BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
         if u.path == '/vma/dfct/dfmgmt':
             if q.get('action') == ['update']: return self.send(defect_page(q['id'][0]))
+            if 'vslid' not in q: return self.send('<html><body>Select vessel</body></html>')   # live VMA 22.12: no vslid there
             return self.send(list_page())
         if u.path == '/vma/servlet/FormBuilder':
             if q.get('action') == ['showFBForm']: return self.send(saf2_page(q['FBReportId'][0]))

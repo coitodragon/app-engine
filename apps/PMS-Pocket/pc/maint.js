@@ -44,9 +44,22 @@ async function get(url){
   }
 }
 async function pool(items,fn,par){var next=0;async function w(){while(next<items.length){var it=items[next++];await fn(it);}}var ws=[];for(var i=0;i<Math.min(par,items.length);i++)ws.push(w());await Promise.all(ws);}
-var VSL=null;
+var VSL=null,VKEY='wmr1vsl';
+/* vessel id (vslid): the page open now, then the saved one, then Defect Management, then the F.SAF.2 list
+   (report ids start with it: 622x34025), last — ask once. 22.12: live VMA gave no vslid on dfmgmt?action=view */
+async function findVessel(){
+  var pick=function(t){var m=String(t||'').match(/vslid(?:=|"\s*value="|'\s*value=')(\d{1,6})/i);return m?m[1]:null;};
+  var v=new URL(location.href).searchParams.get('vslid');
+  if(!v){var i=document.querySelector('input[name="vslid"],input#vslid');v=i&&/^\d+$/.test(i.value)?i.value:null;}
+  if(!v)v=lsGet(VKEY);
+  if(!v){try{var d0=await get(DF+'?action=view');var i0=d0.querySelector('input[name="vslid"]');v=(i0&&/^\d+$/.test(i0.value)&&i0.value)||pick(d0.documentElement.innerHTML);}catch(e){}}
+  if(!v){try{var d1=await get(FB+'?action=listAllFBForms&FBDefId=20&FBApp=SAFETY&isLib=false');var m=d1.documentElement.innerHTML.match(/FBReportId=(\d{1,6})x\d+/);v=m?m[1]:null;}catch(e){}}
+  if(!v){var a=prompt('Номер судна в VMA (vslid) — его видно в адресе страницы Defect Management, например vslid=622:','');v=a&&a.trim().match(/^\d{1,6}$/)?a.trim():null;}
+  if(!v)throw new Error('Не нашёл номер судна (vslid) — откройте в VMA Defect Management и нажмите ↻');
+  lsSet(VKEY,v);return v;
+}
 async function readDefects(){
-  if(!VSL){var d0=await get(DF+'?action=view');var v=d0.querySelector('input[name="vslid"]');VSL=v&&v.value;if(!VSL)throw new Error('VMA не показала судно в Defect Management');}
+  if(!VSL)VSL=await findVessel();
   var doc=await get(DF+'?action=view&vslid='+encodeURIComponent(VSL)+'&sortby=report_date&sortdir=desc&handled_by=&reported_by_type=&reported_by_id=&reported_by_text=&pstatus=P&pstatus=U&pstatus=R&type=');
   var out=[],seen={};
   doc.querySelectorAll('tr').forEach(function(tr){
