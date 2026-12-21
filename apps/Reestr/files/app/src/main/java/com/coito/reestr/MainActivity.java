@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -18,11 +19,14 @@ import android.provider.DocumentsContract.Document;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.util.Base64;
+import android.util.Size;
 import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -32,11 +36,17 @@ import java.net.URLConnection;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Реестр: a board of real folders.
+ * Реестр: find any file on the phone, and keep the important ones on a board of real folders.
+ * "Найти" lists every file from Android's own index (needs "all files access"); files stay where they are.
  * The user picks one folder once (Storage Access Framework, no special permissions);
  * its subfolders are the board's columns, their files are the cards.
  * Files shared from other apps ("Поделиться" → Реестр) are copied into the folder the user chooses.
@@ -58,6 +68,8 @@ public class MainActivity extends EngineActivity {
     private String addTarget;
     private boolean addMove;
     private final List<String> queued = new ArrayList<>();
+    private final ExecutorService thumbs = Executors.newFixedThreadPool(3);
+    private final AtomicBoolean indexing = new AtomicBoolean();
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -72,6 +84,12 @@ public class MainActivity extends EngineActivity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (takeShares(i)) call("window.onShare&&onShare()");
+    }
+
+    @Override
+    protected void onDestroy() {
+        thumbs.shutdownNow();
+        super.onDestroy();
     }
 
     @Override
@@ -128,6 +146,27 @@ public class MainActivity extends EngineActivity {
 
     private JSONArray children(String id) throws Exception {
         JSONArray out = new JSONArray();
+        // With "all files access" plain file listing is many times faster than the document provider.
+        if (allFiles()) {
+            File d = pathOfDoc(id);
+            File[] fs = d == null ? null : d.listFiles();
+            if (fs != null) {
+                for (File f : fs) {
+                    String did = docOfPath(f);
+                    if (f.getName().startsWith(".") || did == null) continue;
+                    boolean dir = f.isDirectory();
+                    JSONObject o = new JSONObject();
+                    o.put("id", did);
+                    o.put("name", f.getName());
+                    o.put("dir", dir);
+                    o.put("mime", dir ? Document.MIME_TYPE_DIR : mimeOf(f.getName()));
+                    o.put("size", dir ? 0 : f.length());
+                    o.put("mod", f.lastModified());
+                    out.put(o);
+                }
+                return out;
+            }
+        }
         Uri u = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
         try (Cursor c = getContentResolver().query(u, COLS, null, null, null)) {
             if (c == null) throw new Exception("no access");
@@ -267,7 +306,7 @@ public class MainActivity extends EngineActivity {
 
     private static File dlDir() { return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS); }
 
-    /** "dl" = Download, "dl:<path>" = a folder inside Download (to put a file back where it came from). */
+    /** "dl" = Download, "dl:<path>" = any folder of the phone's storage (to put a file back where it came from). */
     private static boolean isDl(String id) { return DL.equals(id) || (id != null && id.startsWith("dl:")); }
 
     private static File dlTarget(String id) {
@@ -275,8 +314,7 @@ public class MainActivity extends EngineActivity {
         if (d == null || DL.equals(id)) return d;
         try {
             File t = new File(id.substring(3)).getCanonicalFile();
-            String root = d.getCanonicalPath();
-            return t.getPath().equals(root) || t.getPath().startsWith(root + "/") ? t : null;
+            return t.getPath().startsWith("/storage/") && t.isDirectory() ? t : null;
         } catch (Exception e) {
             return null;
         }
@@ -319,6 +357,11 @@ public class MainActivity extends EngineActivity {
             else if (l.endsWith(".heic")) m = "image/heic";
             else if (l.endsWith(".webp")) m = "image/webp";
             else if (l.endsWith(".mp4")) m = "video/mp4";
+            else if (l.endsWith(".mov")) m = "video/quicktime";
+            else if (l.endsWith(".mkv")) m = "video/x-matroska";
+            else if (l.endsWith(".pdf")) m = "application/pdf";
+            else if (l.endsWith(".doc")) m = "application/msword";
+            else if (l.endsWith(".xls")) m = "application/vnd.ms-excel";
             else if (l.endsWith(".m4a")) m = "audio/mp4";
             else if (l.endsWith(".ogg") || l.endsWith(".opus")) m = "audio/ogg";
         }
@@ -427,6 +470,44 @@ public class MainActivity extends EngineActivity {
         return null;
     }
 
+    /* ---------- every file on the phone ---------- */
+    /**
+     * Android's own file index, newest first, as {"base","full","dirs":[..],"rows":[[dir,name,size,seconds,mediaId],..]}.
+     * Only names, sizes, dates and folders are read, never the contents.
+     */
+    private String indexJson(int max) {
+        StringBuilder rows = new StringBuilder(1 << 16);
+        Map<String, Integer> dirs = new LinkedHashMap<>();
+        int n = 0;
+        try (Cursor c = getContentResolver().query(MediaStore.Files.getContentUri("external"),
+                new String[]{"_id", "_data", "_size", "date_modified", "mime_type"}, null, null, "date_modified DESC, _id DESC")) {
+            if (c == null) return null;
+            while (n < max && c.moveToNext()) {
+                String p = c.getString(1);
+                if (p == null || p.contains("/.")) continue;
+                int k = p.lastIndexOf('/');
+                String name = p.substring(k + 1), dir = k > 0 ? p.substring(0, k) : "/";
+                if (name.isEmpty() || skipName(name)) continue;
+                if (c.isNull(4) && new File(p).isDirectory()) continue;
+                Integer d = dirs.get(dir);
+                if (d == null) { d = dirs.size(); dirs.put(dir, d); }
+                if (n++ > 0) rows.append(',');
+                rows.append('[').append(d).append(',').append(q(name)).append(',').append(c.isNull(2) ? 0 : c.getLong(2))
+                        .append(',').append(c.isNull(3) ? 0 : c.getLong(3)).append(',').append(c.getLong(0)).append(']');
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        StringBuilder ds = new StringBuilder();
+        for (String d : dirs.keySet()) { if (ds.length() > 0) ds.append(','); ds.append(q(d)); }
+        File base = Environment.getExternalStorageDirectory();
+        return "{\"base\":" + q(base == null ? "" : base.getAbsolutePath()) + ",\"full\":" + (n < max || max >= MAX_INDEX)
+                + ",\"dirs\":[" + ds + "],\"rows\":[" + rows + "]}";
+    }
+
+    private static final int MAX_INDEX = 60000;
+    private volatile int lastIndex;
+
     /* ---------- bridge ---------- */
     class Bridge extends EngineBridge {
         /** {"id","name"} of the chosen folder, or "" if none / access lost. */
@@ -475,6 +556,54 @@ public class MainActivity extends EngineActivity {
             });
         }
 
+        /** The list of all files, async → window.onIndex(obj). quick = first the newest 200, so the screen fills at once. */
+        @JavascriptInterface
+        public void index(final boolean quick) {
+            if (!allFiles() || !indexing.compareAndSet(false, true)) return;
+            pool.execute(() -> {
+                try {
+                    if (quick) { String a = indexJson(200); if (a != null) call("window.onIndex&&onIndex(" + a + ")"); }
+                    String b = indexJson(MAX_INDEX);
+                    // Nothing new since last time: the page keeps what it has and does no work.
+                    if (b == null || b.hashCode() != lastIndex) call("window.onIndex&&onIndex(" + b + ")");
+                    lastIndex = b == null ? 0 : b.hashCode();
+                } finally {
+                    indexing.set(false);
+                }
+            });
+        }
+
+        /** A small picture of a photo or video, async → window.onThumb(key, base64 jpeg or ""). */
+        @JavascriptInterface
+        public void thumb(final String key, final String mediaId, final boolean video, final int px) {
+            try {
+                thumbs.execute(() -> {
+                    String out = "";
+                    try {
+                        Uri base = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                        int s = Math.max(64, Math.min(px, 1280));
+                        Bitmap b = getContentResolver().loadThumbnail(ContentUris.withAppendedId(base, Long.parseLong(mediaId)), new Size(s, s), null);
+                        ByteArrayOutputStream o = new ByteArrayOutputStream();
+                        b.compress(Bitmap.CompressFormat.JPEG, 82, o);
+                        b.recycle();
+                        out = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+                    } catch (Throwable ignored) { }
+                    call("window.onThumb&&onThumb(" + q(key) + "," + q(out) + ")");
+                });
+            } catch (Exception ignored) { }
+        }
+
+        /** Copies a file of another app (a chat) into the user's folder; the original stays. Returns the new id or "". */
+        @JavascriptInterface
+        public String copy(String id, String to, String name) {
+            if (!isF(id) || !allFiles()) return "";
+            String nid = copyInto(Uri.fromFile(fileOf(id)), mimeOf(name), to, name, namesIn(to));
+            if (nid == null) return "";
+            File f = pathOfDoc(nid);
+            if (f != null) rescan(f);
+            return nid;
+        }
+
         @JavascriptInterface
         public String downloads() { return downloadsJson(); }
 
@@ -521,6 +650,10 @@ public class MainActivity extends EngineActivity {
         @JavascriptInterface
         public String move(String id, String from, String to, String name, String mime) {
             if (isF(id) || isDl(to)) return moveFile(id, to, name, mime);
+            if (allFiles() && pathOfDoc(id) != null && pathOfDoc(id).isFile() && pathOfDoc(to) != null) {
+                String quick = moveFile(id, to, name, mime);
+                if (!quick.isEmpty()) return quick;
+            }
             ContentResolver r = getContentResolver();
             try {
                 Uri u = DocumentsContract.moveDocument(r, doc(id), doc(from), doc(to));
@@ -536,6 +669,7 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void open(String id, String mime) {
+            if ((mime == null || mime.isEmpty()) && isF(id)) mime = mimeOf(fileOf(id).getName());
             Uri u = uriOf(id);
             if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
             Intent i = new Intent(Intent.ACTION_VIEW);
@@ -548,6 +682,7 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void share(String id, String mime) {
+            if ((mime == null || mime.isEmpty()) && isF(id)) mime = mimeOf(fileOf(id).getName());
             Uri u = uriOf(id);
             if (u == null) { toast("Файл ещё индексируется, попробуйте через пару секунд"); return; }
             Intent i = new Intent(Intent.ACTION_SEND);

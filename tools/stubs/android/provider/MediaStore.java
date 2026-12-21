@@ -2,6 +2,7 @@ package android.provider; import android.net.Uri; import android.content.*; impo
 public final class MediaStore { public static final String ACTION_IMAGE_CAPTURE="",EXTRA_OUTPUT="",VOLUME_EXTERNAL_PRIMARY="",VOLUME_EXTERNAL=""; public static PendingIntent createDeleteRequest(ContentResolver r, Collection<Uri> u){return null;} public static PendingIntent createWriteRequest(ContentResolver r, Collection<Uri> u){return null;}
 public interface MediaColumns { String _ID="_id",DISPLAY_NAME="",MIME_TYPE="",RELATIVE_PATH="",DATE_TAKEN="",DATE_ADDED="",DATE_MODIFIED="",SIZE="",IS_PENDING="",DURATION="",TITLE="",OWNER_PACKAGE_NAME="",DATA="_data"; }
 public static final class Images { public static final class Media implements MediaColumns { public static final Uri EXTERNAL_CONTENT_URI=null; public static Uri getContentUri(String v){return null;} } }
+public static final class Video { public static final class Media implements MediaColumns { public static final Uri EXTERNAL_CONTENT_URI=null; public static Uri getContentUri(String v){return null;} } }
 public static final class Audio { public static final class Media implements MediaColumns { public static final Uri EXTERNAL_CONTENT_URI=null; public static Uri getContentUri(String v){return null;} } }
 public static final class Downloads implements MediaColumns { public static final Uri EXTERNAL_CONTENT_URI=null; public static Uri getContentUri(String v){return null;} }
 public static final class Files { public static Uri getContentUri(String v){return null;} public interface FileColumns extends MediaColumns {} } }

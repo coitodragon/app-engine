@@ -10,7 +10,42 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 input{font:inherit;color:var(--ink)}
-#app{height:100%;display:flex;flex-direction:column}
+body{display:flex;flex-direction:column}
+#app,#find{flex:1;min-height:0;display:flex;flex-direction:column}
+#tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 16px 12px;background:#fff}
+#tabs button{height:52px;border:0;border-radius:14px;background:#fff;color:var(--mut);font-weight:600}
+#tabs button.on{background:var(--acc2);color:var(--acc);font-weight:700}
+.picking #tabs{visibility:hidden}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column}
+.hd{flex:none;background:var(--acc);color:#fff;display:flex;align-items:center;gap:4px;padding:10px 16px 12px 6px;min-height:72px}
+.hd h1{margin:0;font-size:21px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd.big1{display:block;padding:12px 16px 18px}.hr{display:flex;align-items:center;margin-bottom:8px}.hr h1{font-size:24px}.hr .hb{margin-right:-12px}
+.hb{width:48px;height:48px;flex:none;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center}
+.hd input{flex:1;min-width:0;height:54px;border:0;outline-offset:-3px;border-radius:16px;padding:0 16px;font-size:18px;background:#fff}
+.sfield{width:100%;height:56px;border:0;border-radius:16px;background:#fff;color:var(--mut);display:flex;align-items:center;gap:12px;padding:0 16px;font-size:17px}.sfield svg{color:var(--acc)}
+.body{flex:1;min-height:0;overflow-y:auto;padding:0 16px 16px;overscroll-behavior:contain}
+.scr h2{margin:16px 0 8px;font-size:17px}
+.kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:14px}
+.kinds button{height:72px;border:0;border-radius:14px;background:#fff;font-size:14px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0}.kinds svg{color:var(--acc);width:24px;height:24px}
+.chs{flex:none;display:flex;gap:8px;padding:14px 16px 0;overflow-x:auto;scrollbar-width:none}.chs::-webkit-scrollbar{display:none}
+.chs .chip{flex:none;background:#fff;padding:0 15px}.chs .chip.on{background:var(--acc)}
+.scr .card{margin-bottom:8px}.scr .card .m b{color:var(--acc);font-weight:600}
+.card .n.one{display:block;white-space:nowrap}
+.pic{flex:none;display:flex;align-items:center;justify-content:center;position:relative;background-size:cover;background-position:center;border-radius:8px;font-size:11px;font-weight:700}
+.pic i{font-style:normal}.pic.has i{display:none}
+.pic.sm{width:46px;height:50px}.pic.lg{width:100px;height:100px;border-radius:10px;font-size:15px}
+.pic.sq{width:100%;aspect-ratio:1;border-radius:10px}
+.pic.xl{width:100%;height:min(42vh,360px);border-radius:18px;background-size:contain;background-repeat:no-repeat}.pic.xl.has{background-color:#E3E1EC!important}
+.pic.dc{width:120px;height:144px;border-radius:16px;font-size:26px}
+.play{position:absolute;width:44%;max-width:56px;padding:3px;border-radius:50%;background:rgba(27,26,34,.6);fill:#fff;display:none}.pic.has .play{display:block}
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}.phs h2{grid-column:1/-1;margin:14px 0 0}.phs .end{grid-column:1/-1;height:1px}
+.ph{border:0;background:none;padding:0;text-align:left;min-width:0}.ph>span:last-child{display:block;font-size:13px;color:var(--mut);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl{display:flex;flex-direction:column;gap:12px;padding-top:16px}
+.pv{border:0;background:none;padding:0;display:flex;justify-content:center;flex:none}
+.where{background:#fff;border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px}.where .t{flex:1;min-width:0}.where .n{font-weight:700;margin:2px 0}.where .m{font-size:14px;color:var(--mut)}
+.chip.lt{background:var(--acc2);color:var(--acc);flex:none;border-radius:12px;font-weight:700}
+.fb{margin-top:auto;display:flex;flex-direction:column;gap:10px}.fb .btn{flex:none;min-height:56px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body #eng-toast{bottom:154px;width:max-content}
 .top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
 .top h1{margin:0;font-size:24px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib{width:44px;height:44px;flex:none;border-radius:12px;border:0;background:#fff;display:flex;align-items:center;justify-content:center}
@@ -78,7 +113,7 @@ input{font:inherit;color:var(--ink)}
 .chip{min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--bg);font-size:15px;font-weight:600}
 .chip.on{background:var(--acc);color:#fff}
 .ghost{position:fixed;z-index:60;pointer-events:none;width:260px;transform:rotate(-3deg);box-shadow:0 10px 24px rgba(40,25,110,.3);outline:2px solid var(--acc)}
-#tst{position:fixed;left:12px;right:12px;bottom:16px;z-index:70;background:#1B1A22;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:none;align-items:center;gap:8px;font-size:15px}
+#tst{position:fixed;left:12px;right:12px;bottom:88px;z-index:70;background:#1B1A22;color:#fff;border-radius:12px;padding:6px 6px 6px 14px;display:none;align-items:center;gap:8px;font-size:15px}
 #tst span{flex:1;padding:8px 0}
 #tst button{border:0;background:transparent;color:#B9AEFF;font-weight:700;min-height:40px;padding:0 10px}
 .chk{display:none;width:26px;height:26px;flex:none;border-radius:13px;border:2px solid var(--line);background:#fff;align-items:center;justify-content:center}
@@ -112,7 +147,9 @@ input{font:inherit;color:var(--ink)}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="find"></div>
+<div id="app" style="display:none"></div>
+<div id="tabs"><button data-a="tab" data-id="find">Найти</button><button data-a="tab" data-id="board">Мои папки</button></div>
 <div id="tst" role="status"><span></span><button type="button"></button></div>
 <div id="selTop"><button data-a="selx" aria-label="Закончить выбор">✕</button><b id="selN">Выбрано: 0</b><button data-a="selall" id="selAll">Все</button></div>
 <div id="selBot"><button class="pri" data-a="selmove" id="sbMove">Перенести</button><button data-a="selshare" id="sbShare">Отправить</button><button data-a="seldel" id="sbDel">В архив</button></div>
@@ -135,6 +172,7 @@ var IC = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', back: '<path d="M15 5l-7 7 7 7"/>', more: '<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
   open: '<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>',
+  camera: '<path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/>', video: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
   del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', check: '<path d="M5 12l5 5 9-10"/>', fplus: '<path d="M3 6h6l2 2h10v11H3z"/><path d="M12 10.5v6M9 13.5h6"/>', next: '<path d="M9 5l7 7-7 7"/>'
 };
 function ic(n, cls) { return '<svg class="' + (cls || 'ic') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
@@ -168,10 +206,15 @@ function list(id) { return J(call('list', id), null); }
 /* ---------- loading ---------- */
 function start() {
   S.root = J(call('root'), null);
-  if (!S.root) { renderOnboarding(); return; }
-  reload();
-  var r = riskOf(S.root.id);
-  if (r && store('okroot') !== S.root.id) warnRoot(r); else checkShares();
+  S.dlOn = call('allFilesOn') === true;
+  if (!S.nav.length) {
+    var last = S.dlOn && store('last');
+    if (last && last.rows) { S.raw = last; S.base = last.base; S.full = false; S.idx = buildIdx(last); }
+    openHome();
+    if (S.dlOn) call('index', !last);
+  } else if (S.raw) { S.idx = buildIdx(S.raw); S.nav.forEach(function (o) { o.sig = null; }); refreshScreens(); }
+  if (S.tab === 'board') setTab('board');
+  if (!S.sheets.length) checkShares();
 }
 function loadBoard() {
   var top = list(S.root.id);
@@ -201,9 +244,9 @@ function inbox() { return S.cols.filter(function (c) { return c.name.toLowerCase
 
 /* ---------- onboarding ---------- */
 function renderOnboarding() {
-  S.view = 'onb';
-  $app.innerHTML = '<div class="onb"><h1>Реестр</h1>' +
-    '<div style="font-size:17px">Ваши папки как доска. Всё новое попадает во «Входящие», а разложить файл можно одним движением.</div>' +
+  S.view = 'onb'; tabs();
+  $app.innerHTML = '<div class="onb"><h1>Мои папки</h1>' +
+    '<div style="font-size:17px">Своя папка для важных файлов. Она показана как доска, файл кладётся одним движением. Искать файлы можно и без неё.</div>' +
     '<div class="lbl" style="margin:8px 0 0">ОДИН РАЗ ВЫБЕРИТЕ ПАПКУ</div><ol>' +
     '<li>Нажмите «Выбрать папку».</li><li>Откройте <b>Documents</b>, нажмите «Создать папку» и назовите её <b>Реестр</b>.</li>' +
     '<li>Нажмите «Использовать эту папку» → «Разрешить».</li></ol>' +
@@ -245,18 +288,34 @@ function colHtml(c, loose) {
 function renderBoard() {
   S.view = 'board';
   var cols = S.cols.slice();
-  var html = cols.map(function (c) { return colHtml(c); }).join('');
-  if (S.loose.length) html += colHtml({id: S.root.id, name: 'Без папки', items: S.loose}, true);
+  tabs();
+  var parts = cols.map(function (c) { return {id: c.id, h: colHtml(c)}; });
+  if (S.loose.length) parts.push({id: S.root.id, h: colHtml({id: S.root.id, name: 'Без папки', items: S.loose}, true)});
+  var html = parts.map(function (p) { return p.h; }).join('');
   var n = cols.length + (S.loose.length ? 1 : 0);
   var ib = inbox(), inN = (ib ? ib.items.filter(function (x) { return !x.dir; }).length : 0) + S.dl.length;
-  var keep = document.querySelector('.board'), sx = keep ? keep.scrollLeft : 0;
-  $app.innerHTML = '<div class="top"><h1>Реестр</h1><button class="ib" data-a="search" aria-label="Поиск">' + ic('search') + '</button>' +
+  var had = document.querySelector('.board'), bar = '<button class="btn" data-a="mkdir" data-id="' + esc(S.root.id) + '">+ Папка</button>' +
+    '<button class="btn pri" data-a="sort"' + (inN ? '' : ' disabled style="opacity:.5"') + '>Разобрать' + (inN ? ' · ' + inN : '') + '</button>';
+  var same = had && S.parts && S.parts.length === parts.length && parts.length && parts.every(function (p, i) { return p.id === S.parts[i].id; });
+  var prev = S.parts; S.parts = parts;
+  if (same) { /* only the columns that changed are redrawn, each keeps its scroll */
+    parts.forEach(function (p, i) {
+      if (p.h === prev[i].h) return;
+      var y = had.children[i].querySelector('.cards').scrollTop;
+      had.children[i].outerHTML = p.h;
+      had.children[i].querySelector('.cards').scrollTop = y;
+    });
+    $app.querySelector('.bar').innerHTML = bar;
+    dots(); if (S.sel) paintSel();
+    return;
+  }
+  var keep = had, sx = keep ? keep.scrollLeft : 0;
+  $app.innerHTML = '<div class="top"><h1>Мои папки</h1><button class="ib" data-a="search" aria-label="Поиск">' + ic('search') + '</button>' +
     '<button class="ib" data-a="menu" aria-label="Меню">' + ic('menu') + '</button></div>' +
     '<div class="crumb">' + esc(S.root.name) + ' · ' + cols.length + ' ' + plural(cols.length, 'папка', 'папки', 'папок') + '</div>' +
     '<div class="board">' + (html || '<div class="empty" style="flex:1">Нет папок. Нажмите «+ Папка».</div>') + '</div>' +
     '<div class="dots" aria-hidden="true">' + new Array(n + 1).join('<i></i>') + '</div>' +
-    '<div class="bar"><button class="btn" data-a="mkdir" data-id="' + esc(S.root.id) + '">+ Папка</button>' +
-    '<button class="btn pri" data-a="sort"' + (inN ? '' : ' disabled style="opacity:.5"') + '>Разобрать' + (inN ? ' · ' + inN : '') + '</button></div>';
+    '<div class="bar">' + bar + '</div>';
   var b = document.querySelector('.board');
   b.scrollLeft = sx;
   b.addEventListener('scroll', dots, {passive: true});
@@ -281,6 +340,8 @@ function openFolder(id, name, fromStack) {
   renderFolder();
 }
 function renderFolder() {
+  tabs();
+  var os = $app.querySelector('.scroll'), oy = os && S.shown === S.folder.id ? os.scrollTop : 0; S.shown = S.folder.id;
   var f = S.folder, dirs = f.items.filter(function (x) { return x.dir; }), files = f.items.filter(function (x) { return !x.dir; });
   var crumbs = '<button data-a="home" data-drop="' + esc(S.root.id) + '" data-l="' + esc(S.root.name) + '">' + esc(S.root.name) + '</button>' + S.stack.map(function (s, i) {
     return '<span>›</span>' + (i === S.stack.length - 1 ? '<span style="color:var(--ink);font-weight:600">' + esc(s.name) + '</span>' : '<button data-a="crumb" data-i="' + i + '" data-drop="' + esc(s.id) + '" data-l="' + esc(S.stack.slice(0, i + 1).map(function (x) { return x.name; }).join(' › ')) + '">' + esc(s.name) + '</button>');
@@ -289,17 +350,311 @@ function renderFolder() {
     '<button class="ib" data-a="mkdir" data-id="' + esc(f.id) + '" aria-label="Новая папка здесь">' + ic('fplus') + '</button>' +
     '<button class="ib" data-a="colmenu" data-id="' + esc(f.id) + '" aria-label="Действия с папкой">' + ic('more') + '</button></div>' +
     '<div class="crumb">' + crumbs + '</div>' +
-    '<button class="search" data-a="search" style="border:0;width:auto;text-align:left">' + ic('search') + '<span>Найти во всём Реестре</span></button>' +
+    '<button class="search" data-a="search" style="border:0;width:auto;text-align:left">' + ic('search') + '<span>Найти файл</span></button>' +
     '<div class="scroll"><div class="lbl">ПАПКИ · ' + dirs.length + '</div><div class="grid">' +
     dirs.map(function (d) { return '<button class="tile pickable" data-a="item" data-dir="1" data-id="' + esc(d.id) + '" data-p="' + esc(f.id) + '"><span class="fold">' + ic('folder') + '</span><span class="n">' + esc(d.name) + '</span>' + CHK + '</button>'; }).join('') +
     '<button class="tile new" data-a="mkdir" data-id="' + esc(f.id) + '">+ Папка</button></div>' +
     '<div class="lbl">ФАЙЛЫ · ' + files.length + (f.items.length ? ' <span style="font-weight:500;letter-spacing:0">· зажмите: бросить на папку или выбрать</span>' : '') + '</div><div class="list">' +
     (files.length ? files.map(function (x) { return cardHtml(x, f.id); }).join('') : '<div class="empty">Файлов нет</div>') + '</div></div>' +
     '<button class="fab" data-a="add" data-id="' + esc(f.id) + '">+ Файл</button>';
+  $app.querySelector('.scroll').scrollTop = oy;
   if (S.sel) paintSel();
 }
 
-/* ---------- search ---------- */
+/* ---------- find: every file on the phone ---------- */
+var KIND = {photo: 'jpg jpeg png heic heif webp gif bmp dng', video: 'mp4 mov 3gp mkv avi webm m4v', doc: 'pdf doc docx docm dotx xls xlsx xlsm csv ppt pptx txt rtf odt ods odp epub fb2 djvu md htm html xml json msg eml', audio: 'mp3 m4a ogg opus wav aac amr flac', pack: 'zip rar 7z apk'};
+var KOF = {}; Object.keys(KIND).forEach(function (k) { KIND[k].split(' ').forEach(function (e) { KOF[e] = k; }); });
+var MON2 = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+var MONR = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+var $find = document.getElementById('find');
+function norm(s) { return String(s).normalize('NFC').toLowerCase().replace(/ё/g, 'е'); }
+function hm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function dayKey(t) { var d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); }
+function dayName(t) {
+  var k = dayKey(t), n = new Date();
+  if (k === dayKey(n)) return 'Сегодня';
+  if (k === dayKey(new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1))) return 'Вчера';
+  var d = new Date(t); return d.getDate() + ' ' + MONR[d.getMonth()] + (d.getFullYear() !== n.getFullYear() ? ' ' + d.getFullYear() : '');
+}
+function ago(t) {
+  var m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return 'меньше минуты назад';
+  if (m < 60) return m + ' ' + plural(m, 'минуту', 'минуты', 'минут') + ' назад';
+  return dayName(t) + ', ' + hm(t);
+}
+/* A folder of the phone in plain words. chat = the file belongs to a messenger; noise = stickers, voice notes, caches. */
+function placeOf(dir, base) {
+  var rel = dir === base ? '' : dir.indexOf(base + '/') === 0 ? dir.slice(base.length + 1) : dir.replace(/^\/storage\/[^\/]+\/?/, ''), l = rel.toLowerCase(), last = rel.split('/').pop();
+  var o = {rel: rel, dir: dir, label: last || 'Память телефона', src: '', chat: false, mine: false, noise: /voice notes|stickers|animated gifs|profile photos|wallpaper|\/backups|\/databases|video notes/.test(l)};
+  var m = S.root && /^primary:(.+)$/.exec(S.root.id), r = m ? m[1] : null;
+  if (r && (rel === r || rel.indexOf(r + '/') === 0)) { o.mine = true; o.src = o.label = S.root.name; if (rel !== r) o.label = rel.slice(r.length + 1).split('/').join(' › '); return o; }
+  if (/whatsapp business|whatsapp\.w4b/.test(l)) { o.label = o.src = 'WhatsApp Business'; o.chat = true; }
+  else if (/whatsapp/.test(l)) { o.label = o.src = 'WhatsApp'; o.chat = true; }
+  else if (/telegram/.test(l)) { o.label = o.src = 'Telegram'; o.chat = true; }
+  else if (/viber/.test(l)) { o.label = o.src = 'Viber'; o.chat = true; }
+  else if (/^android\//.test(l)) { o.label = 'Файлы приложений'; o.noise = true; }
+  else if (/screenshots|screen captures|снимки экрана/.test(l)) o.label = o.src = 'Экран';
+  else if (/^dcim(\/camera)?$/.test(l)) o.label = o.src = 'Камера';
+  else if (/^download(\/|$)/.test(l)) { o.src = 'Загрузки'; o.label = 'Загрузки' + (l === 'download' ? '' : ' › ' + rel.split('/').slice(1).join(' › ')); }
+  o.dl = /^download(\/|$)/.test(l);
+  return o;
+}
+function buildIdx(raw) {
+  var ps = raw.dirs.map(function (d) { return placeOf(d, raw.base); });
+  return raw.rows.map(function (r) {
+    var n = r[1];
+    return {id: 'f:' + raw.dirs[r[0]] + '/' + n, name: n, dir: false, mime: '', size: r[2], mod: r[3] * 1000, mid: r[4], p: ps[r[0]], k: KOF[ext(n)] || 'other', key: null};
+  });
+}
+function keyOf(f) {
+  if (f.key) return f.key;
+  var d = new Date(f.mod), kw = {photo: 'фото', video: 'видео', doc: 'бумаги документ', audio: 'звук аудио'}[f.k] || '', dn = dayName(f.mod);
+  return f.key = norm(f.name + ' ' + f.p.label + ' ' + f.p.src + ' ' + f.p.rel + ' ' + kw + ' ' + d.getDate() + ' ' + MON2[d.getMonth()] + ' ' + MONR[d.getMonth()] + ' ' + d.getFullYear() + ' ' + (dn === 'Сегодня' || dn === 'Вчера' ? dn : '') + ' ');
+}
+/* All words must match; a lone 1–2 digit number means a whole number (a day), so "19 декабря" works. */
+function finder(q) {
+  var w = norm(q).split(/[\s,]+/).filter(Boolean);
+  var date = w.some(function (x) { return x.length > 2 && MON2.concat(MONR).some(function (m) { return m.indexOf(x) === 0; }); });
+  return function (f) {
+    var k = keyOf(f);
+    return w.every(function (x) { return date && /^\d{1,2}$/.test(x) ? k.indexOf(' ' + (+x) + ' ') >= 0 : k.indexOf(x) >= 0; });
+  };
+}
+var AUTO = /^((img|vid|pxl|dsc|mvimg|photo|video|screenshot|screen_recording)[-_ ]?\d|\d{8}[-_]\d{6}|(photo|video|screenshot|screen_recording)[-_])/i;
+/* Camera names like 20261221_222900.jpg say nothing, so show what it is and when. */
+function titleOf(f, full) {
+  if (!AUTO.test(f.name) || (f.k !== 'photo' && f.k !== 'video')) return f.name;
+  return (f.p.src === 'Экран' ? 'Снимок экрана' : f.k === 'photo' ? 'Фото' : 'Видео') + ', ' + (full && dayName(f.mod) !== 'Сегодня' ? dayName(f.mod).toLowerCase() + ', ' : '') + hm(f.mod);
+}
+
+/* ---------- pictures: asked for only when they are about to be seen ---------- */
+var TH = new Map(), thWait = {};
+var thIO = new IntersectionObserver(function (es) {
+  es.forEach(function (e) { if (e.isIntersecting) { thIO.unobserve(e.target); needThumb(e.target); } });
+}, {rootMargin: '400px 0px'});
+function setThumb(el, b) { if (!b) return; el.style.backgroundImage = 'url(data:image/jpeg;base64,' + b + ')'; el.classList.add('has'); }
+function needThumb(el) {
+  var k = el.getAttribute('data-th');
+  if (TH.has(k)) { setThumb(el, TH.get(k)); return; }
+  if (thWait[k]) { thWait[k].push(el); return; }
+  thWait[k] = [el];
+  var p = k.split(':'); call('thumb', k, p[1], p[0] === 'v', +p[2]);
+}
+window.onThumb = function (k, b) {
+  TH.set(k, b); if (TH.size > 500) TH.delete(TH.keys().next().value);
+  (thWait[k] || []).forEach(function (el) { setThumb(el, b); }); delete thWait[k];
+};
+function pic(f, px, cls) {
+  var b = (TYPES[ext(f.name)] || ['#EFEDF5', '#4A4757']);
+  var seen = f.k === 'photo' || f.k === 'video';
+  return '<span class="pic ' + cls + '" style="background-color:' + b[0] + ';color:' + b[1] + '"' + (seen && f.mid ? ' data-th="' + (f.k === 'video' ? 'v' : 'i') + ':' + f.mid + ':' + px + '"' : '') + '><i>' + esc((ext(f.name) || 'файл').slice(0, 4).toUpperCase()) + '</i>' + (f.k === 'video' ? '<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>' : '') + '</span>';
+}
+function watchPics(el) { el.querySelectorAll('[data-th]:not(.w)').forEach(function (x) { x.classList.add('w'); if (TH.has(x.getAttribute('data-th'))) needThumb(x); else thIO.observe(x); }); }
+
+/* A long list that adds rows as you scroll. */
+function feed(scroller, box, rows, make, first) {
+  var i = 0, end = document.createElement('div'), io;
+  if (box._io) box._io.disconnect();
+  box.innerHTML = ''; box._rows = rows; box.classList.add('feed');
+  end.className = 'end'; box.appendChild(end);
+  function more(n) {
+    var h = '', to = Math.min(rows.length, i + n);
+    for (; i < to; i++) h += make(rows[i], i ? rows[i - 1] : null, i);
+    end.insertAdjacentHTML('beforebegin', h); box._n = i; watchPics(box);
+  }
+  more(Math.max(40, first || 0));
+  if (i < rows.length) {
+    io = box._io = new IntersectionObserver(function (es) {
+      if (!es[es.length - 1].isIntersecting) return;
+      more(60); io.unobserve(end); if (i < rows.length) io.observe(end);
+    }, {root: scroller, rootMargin: '900px 0px'});
+    io.observe(end);
+  }
+}
+function rowHtml(f, i, day) {
+  return '<button class="card" data-a="ff" data-i="' + i + '">' + pic(f, 192, 'sm') + '<div class="t"><div class="n one">' + esc(titleOf(f, !day)) + '</div><div class="m">' +
+    (day ? hm(f.mod) : dayName(f.mod) + ', ' + hm(f.mod)) + ' · <b>' + esc(f.p.label) + '</b></div></div></button>';
+}
+
+/* ---------- screens of the "find" tab: a stack, so "back" returns to the same place ---------- */
+S.tab = 'find'; S.nav = [];
+function push(o) {
+  var top = S.nav[S.nav.length - 1]; if (top) top.el.style.display = 'none';
+  o.el = document.createElement('div'); o.el.className = 'scr'; $find.appendChild(o.el);
+  S.nav.push(o); o.draw(); tabs();
+}
+function pop() {
+  if (S.nav.length < 2) return false;
+  S.nav.pop().el.remove();
+  var top = S.nav[S.nav.length - 1]; top.el.style.display = '';
+  if (top.stale) { top.stale = false; top.update(); }
+  tabs(); return true;
+}
+function tabs() {
+  var find = S.tab === 'find';
+  $find.style.display = find ? '' : 'none'; $app.style.display = find ? 'none' : '';
+  document.getElementById('tabs').style.display = (find ? S.nav.length < 2 : S.view !== 'folder') ? '' : 'none';
+  document.querySelectorAll('#tabs button').forEach(function (b) { var on = b.getAttribute('data-id') === S.tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+}
+function setTab(t) {
+  S.tab = t;
+  if (t === 'board') {
+    if (!S.root) renderOnboarding(); else { S.scan = null; reload(); }
+    var r = S.root && riskOf(S.root.id);
+    if (r && store('okroot') !== S.root.id && !S.sheets.length) warnRoot(r);
+  }
+  tabs();
+}
+function head(title) { return '<div class="hd"><button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><h1>' + esc(title) + '</h1></div>'; }
+function useful(f) { return !f.p.noise && (f.k !== 'other' || f.p.dl); }
+
+function openHome() {
+  var o = {type: 'home', draw: function () {
+    o.el.innerHTML = '<div class="hd big1"><div class="hr"><h1>Что найти?</h1><button class="hb" data-a="menu" aria-label="Меню">' + ic('menu') + '</button></div>' +
+      '<button class="sfield" data-a="find">' + ic('search') + '<span>Имя, папка или дата</span></button></div><div class="body"></div>';
+    o.update();
+  }, update: function () {
+    var b = o.el.querySelector('.body');
+    if (!S.dlOn) {
+      o.sig = null;
+      b.innerHTML = '<div class="dlb" style="margin-top:16px;padding:16px;gap:10px"><b style="font-size:18px">Чтобы видеть все файлы, нужен доступ</b><span style="font-size:15px">Фото с камеры, WhatsApp, Telegram и «Загрузки» появятся здесь одним списком. Файлы остаются на своих местах, в интернет ничего не уходит.</span><button data-a="dlon" style="min-height:52px;font-size:16px">Включить доступ</button><span>Android откроет настройки: включите переключатель у «Реестр» и вернитесь назад.</span></div>';
+      return;
+    }
+    if (!S.idx) { b.innerHTML = '<div class="empty">Читаю список файлов…</div>'; return; }
+    var rows = S.idx.filter(useful), sig = rows.slice(0, 60).map(function (f) { return f.id + f.mod; }).join() + dayKey(Date.now()) + (S.full ? 1 : 0);
+    if (sig === o.sig) { var a = b.querySelector('.ago'); if (a) a.textContent = ago(rows[0].mod); return; }
+    o.sig = sig;
+    var y = b.scrollTop, old = b.querySelector('.lst'), n = old && y > 0 ? old._n : 0, f0 = rows[0];
+    b.innerHTML = '<div class="kinds">' + [['photo', 'camera', 'Фото'], ['doc', 'open', 'Бумаги'], ['video', 'video', 'Видео'], ['dl', 'down', 'Скачано']].map(function (k) {
+      return '<button data-a="kind" data-id="' + k[0] + '">' + ic(k[1]) + k[2] + '</button>'; }).join('') + '</div>' +
+      (f0 ? '<h2>' + (Date.now() - f0.mod < 36e5 ? 'Только что' : 'Последний файл') + '</h2><div class="one1"><button class="card" data-a="ff" data-i="0">' + pic(f0, 384, 'lg') + '<div class="t"><div class="n" style="font-size:17px">' + esc(titleOf(f0)) + '</div><div class="m ago" style="font-size:14px">' + ago(f0.mod) + '</div><div class="m" style="font-size:14px"><b>Лежит в «' + esc(f0.p.label) + '»</b></div></div></button></div>' : '<div class="empty">Файлов пока нет</div>') + '<div class="lst"></div>';
+    var one = b.querySelector('.one1'); if (one) { one.classList.add('feed'); one._rows = rows; watchPics(one); }
+    feed(b, b.querySelector('.lst'), rows.slice(1), function (f, p, i) { return (!p || dayKey(p.mod) !== dayKey(f.mod) ? '<h2>' + dayName(f.mod) + '</h2>' : '') + rowHtml(f, i, true); }, n);
+    b.scrollTop = y;
+  }};
+  push(o);
+}
+/* where: {kind, dl, dir, label} narrows the search. */
+function openFind(w) {
+  w = w || {};
+  var o = {type: 'find', q: '', kind: w.kind || '', draw: function () {
+    o.el.innerHTML = '<div class="hd"><button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><input id="fq' + S.nav.length + '" type="search" enterkeyhint="search" autocomplete="off" aria-label="Что найти" placeholder="' + esc(w.label ? 'Искать в «' + w.label + '»' : 'Имя, папка или дата') + '"></div>' +
+      '<div class="chs">' + [['', 'Всё'], ['photo', 'Фото'], ['doc', 'Бумаги'], ['video', 'Видео'], ['audio', 'Звук']].map(function (k) { return '<button class="chip" data-a="fk" data-id="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><div class="body"></div>';
+    var inp = o.el.querySelector('input'), t = 0;
+    inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { o.q = inp.value; o.update(true); }, 90); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); });
+    if (!w.kind && !w.dl && !w.dir) setTimeout(function () { inp.focus(); }, 50);
+    o.update(true);
+  }, update: function (fresh) {
+    var b = o.el.querySelector('.body'), y = fresh ? 0 : b.scrollTop, old = b.querySelector('.feed'), n = old && y ? old._n : 0;
+    o.el.querySelectorAll('.chs .chip').forEach(function (c) { var on = c.getAttribute('data-id') === o.kind; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    if (!S.idx) { b.innerHTML = '<div class="empty">Читаю список файлов…</div>'; return; }
+    var q = o.q.trim(), ok = q ? finder(q) : null;
+    var rows = S.idx.filter(function (f) { return (!o.kind || f.k === o.kind) && (!w.dl || f.p.dl) && (!w.dir || f.p.dir === w.dir) && (ok ? ok(f) : w.dir || useful(f)); });
+    b.innerHTML = '<h2 role="status">' + (q ? 'Найдено: ' : (w.label ? esc(w.label) + ': ' : 'Файлов: ')) + rows.length + (S.full ? '' : ' (ещё читаю…)') + '</h2><div class="lst"></div>' + (rows.length ? '' : '<div class="empty" style="font-size:16px">Ничего нет. Попробуйте часть слова или месяц, например «декабрь».</div>');
+    feed(b, b.querySelector('.lst'), rows, function (f, p, i) { return rowHtml(f, i, false); }, n);
+    b.scrollTop = y;
+  }};
+  push(o);
+}
+function openPhotos() {
+  var o = {type: 'photos', src: '', draw: function () {
+    o.el.innerHTML = head('Фото') + '<div class="chs"></div><div class="body"></div>'; o.update(true);
+  }, update: function (fresh) {
+    var b = o.el.querySelector('.body'), y = fresh ? 0 : b.scrollTop, old = b.querySelector('.feed'), n = old && y ? old._n : 0;
+    var all = (S.idx || []).filter(function (f) { return f.k === 'photo' && !f.p.noise; }), has = {};
+    all.forEach(function (f) { if (f.p.src) has[f.p.src] = 1; });
+    o.el.querySelector('.chs').innerHTML = [''].concat(['Камера', 'WhatsApp', 'WhatsApp Business', 'Telegram', 'Viber', 'Экран', 'Загрузки'].filter(function (s) { return has[s]; })).map(function (s) { return '<button class="chip' + (s === o.src ? ' on' : '') + '" aria-pressed="' + (s === o.src) + '" data-a="psrc" data-id="' + s + '">' + (s || 'Все') + '</button>'; }).join('');
+    var rows = o.src ? all.filter(function (f) { return f.p.src === o.src; }) : all;
+    b.innerHTML = '<div class="phs"></div>' + (rows.length ? '' : '<div class="empty">Фото нет</div>');
+    feed(b, b.firstChild, rows, function (f, p, i) {
+      return (!p || dayKey(p.mod) !== dayKey(f.mod) ? '<h2>' + dayName(f.mod) + '</h2>' : '') + '<button class="ph" data-a="ff" data-i="' + i + '" aria-label="' + esc(titleOf(f, true) + ', ' + f.p.label) + '">' + pic(f, 256, 'sq') + '<span>' + hm(f.mod) + ' · ' + esc(f.p.label) + '</span></button>';
+    }, n);
+    b.scrollTop = y;
+  }};
+  push(o);
+}
+function openFile(f) {
+  var o = {type: 'file', f: f, draw: function () {
+    f = o.f;
+    var see = f.k === 'photo' || f.k === 'video';
+    o.el.innerHTML = head(titleOf(f, true)) + '<div class="body fl"><button class="pv" data-a="fopen" aria-label="Открыть">' + pic(f, see ? 1080 : 0, see ? 'xl' : 'dc') + '</button>' +
+      '<div class="where"><div class="t"><div class="m">Где лежит</div><div class="n" style="font-size:18px">' + esc(f.p.label) + '</div><div class="m">' + dayName(f.mod) + ', ' + hm(f.mod) + (f.size ? ' · ' + size(f.size) : '') + '</div><div class="m" style="word-break:break-all">' + esc(f.name) + '</div></div><button class="chip lt" data-a="fshow">Показать</button></div>' +
+      (f.p.chat ? '<div class="hint" style="padding:0 4px;font-size:14px">Файл из чата ' + esc(f.p.label) + '. «В мою папку» положит копию, в чате он останется.</div>' : '<button class="add" data-a="fname" style="margin:0;min-height:56px;font-size:16px">' + (AUTO.test(f.name) ? 'Дать имя, чтобы найти потом' : 'Изменить имя') + '</button>') +
+      '<div class="fb"><button class="btn pri" data-a="fopen">Открыть</button><div class="two"><button class="btn" data-a="fshare">Отправить</button><button class="btn" data-a="fmine">' + (f.p.mine ? 'В другую папку' : 'В мою папку') + '</button></div></div></div>';
+    watchPics(o.el);
+  }, update: function () { o.draw(); }};
+  push(o);
+}
+/* After a rename or move: show the new state at once, then let Android's index catch up. */
+function touched(f, path) {
+  var k = path.lastIndexOf('/'); f.name = path.slice(k + 1); f.id = 'f:' + path; f.p = placeOf(path.slice(0, k), S.base); f.k = KOF[ext(f.name)] || 'other'; f.key = null;
+  S.nav.forEach(function (o) { o.sig = null; o.stale = true; });
+  var top = S.nav[S.nav.length - 1]; top.stale = false; top.update();
+  setTimeout(function () { call('index', false); }, 2500);
+}
+function pathOfId(id) { return id.indexOf('f:') === 0 ? id.slice(2) : id.indexOf('primary:') === 0 ? S.base + '/' + id.slice(8) : ''; }
+function nameFile(f) {
+  var e = ext(f.name), base = e ? f.name.slice(0, -e.length - 1) : f.name;
+  ask('Имя файла', AUTO.test(f.name) ? '' : base, 'Сохранить', function (n) {
+    n = n.trim(); if (!n || n === base) return;
+    var id = call('rename', f.id, n + (e ? '.' + f.name.slice(-e.length) : ''));
+    if (!id) { toast('Не получилось: такое имя уже есть или файл занят'); return; }
+    touched(f, pathOfId(id)); toast('Сохранено. Ищите по имени «' + n + '»');
+  });
+}
+function mineFile(f) {
+  if (!S.root) { setTab('board'); toast('Сначала один раз выберите свою папку'); return; }
+  if (!S.cols.length) loadBoard();
+  var was = f.id.slice(2), wasDir = was.slice(0, was.lastIndexOf('/'));
+  S.cur = {f: null, parent: null, level: [{id: S.root.id, name: S.root.name}], choose: function (to, label) {
+    var copy = f.p.chat, id = copy ? call('copy', f.id, to, f.name) : call('move', f.id, 'dl', to, f.name, '');
+    if (!id) { toast('Не удалось ' + (copy ? 'скопировать' : 'перенести')); return; }
+    addRecent(to, label); S.scan = null;
+    var p = pathOfId(id); if (!copy && p) touched(f, p); else setTimeout(function () { call('index', false); }, 1500);
+    undoToast((copy ? 'Копия в «' : 'Перенесено в «') + label + '»', function () {
+      if (copy) { toast(call('remove', id) ? 'Копия убрана' : 'Не удалось отменить'); call('index', false); return; }
+      var b = call('move', id, to, 'dl:' + wasDir, f.name, '');
+      if (b) { touched(f, pathOfId(b)); toast('Файл вернулся на место'); } else toast('Не удалось отменить');
+    });
+  }};
+  sheet('<h2>' + (f.p.chat ? 'Положить копию в…' : 'Перенести в…') + '</h2><div class="rows" id="mv"></div>'); pickerRows();
+}
+window.onIndex = function (raw) {
+  if (!raw) { if (!S.idx) toast('Не удалось прочитать список файлов'); return; }
+  if (!raw.full && S.full) return;
+  S.full = raw.full; S.raw = raw; S.base = raw.base; S.idx = buildIdx(raw);
+  if (raw.full) keepLast(raw);
+  refreshScreens();
+};
+function refreshScreens() {
+  S.nav.forEach(function (o, i) { if (o.type === 'file') return; if (i === S.nav.length - 1) o.update(); else o.stale = true; });
+}
+/* The newest files are remembered, so the screen is full the moment the app opens. */
+function keepLast(raw) {
+  var dirs = [], at = {}, rows = raw.rows.slice(0, 60).map(function (r) { var d = raw.dirs[r[0]]; if (at[d] == null) { at[d] = dirs.length; dirs.push(d); } return [at[d]].concat(r.slice(1)); });
+  store('last', {base: raw.base, full: false, dirs: dirs, rows: rows});
+}
+function findAct(a, el, id) {
+  var top = S.nav[S.nav.length - 1];
+  switch (a) {
+    case 'tab': if (id !== S.tab) { selEnd(); setTab(id); } return true;
+    case 'pop': pop(); return true;
+    case 'find': if (S.dlOn) openFind(); else toast('Сначала включите доступ к файлам'); return true;
+    case 'kind': if (id === 'photo') openPhotos(); else openFind(id === 'dl' ? {dl: true, label: 'Загрузки'} : {kind: id}); return true;
+    case 'fk': top.kind = id; top.update(true); return true;
+    case 'psrc': top.src = id; top.update(true); return true;
+    case 'ff': { var f = el.closest('.feed')._rows[+el.getAttribute('data-i')]; if (document.activeElement) document.activeElement.blur(); if (f) openFile(f); return true; }
+    case 'fopen': call('open', top.f.id, ''); return true;
+    case 'fshare': call('share', top.f.id, ''); return true;
+    case 'fname': nameFile(top.f); return true;
+    case 'fmine': mineFile(top.f); return true;
+    case 'fshow': openFind({dir: top.f.p.dir, label: top.f.p.label}); return true;
+  }
+  return false;
+}
+
+/* ---------- search inside the user's folder (when all-files access is off) ---------- */
 function openSearch() {
   S.q = '';
   sheet('<h2>Поиск</h2><div class="sub">По именам во всех папках Реестра</div>' +
@@ -513,8 +868,13 @@ function sortTo(id, label) {
 }
 
 /* ---------- shares from other apps ---------- */
-function checkShares() { var s = J(call('shares'), []); if (s.length) shareSheet(s); }
-window.onShare = function () { if (S.root) { closeAll(); checkShares(); } };
+function checkShares() {
+  var s = J(call('shares'), []); if (!s.length) return;
+  if (!S.root) { if (S.tab !== 'board') setTab('board'); toast('Выберите папку, и файл сохранится в неё'); return; }
+  if (!S.cols.length) loadBoard();
+  shareSheet(s);
+}
+window.onShare = function () { closeAll(); checkShares(); };
 function shareSheet(files) {
   var ib = inbox();
   S.share = {files: files, target: ib ? ib.id : S.root.id, label: ib ? ib.name : S.root.name};
@@ -643,16 +1003,17 @@ function warnRoot(why) {
 /* ---------- actions ---------- */
 function act(a, el) {
   var id = el && el.getAttribute('data-id');
+  if (findAct(a, el, id)) return;
   switch (a) {
     case 'pick': closeAll(); call('pickRoot'); break;
     case 'rootok': store('okroot', S.root.id); closeSheet(); checkShares(); break;
     case 'x': closeSheet(); break;
     case 'menu':
       sheet('<h2>Меню</h2><div class="rows" style="margin-top:12px"><button class="row" data-a="refresh">Обновить</button>' +
-        '<button class="row" data-a="pick">Выбрать другую папку</button><button class="row" data-a="about">О приложении</button></div>'); break;
-    case 'refresh': closeAll(); S.scan = null; reload(); toast('Обновлено'); break;
+        '<button class="row" data-a="pick">' + (S.root ? 'Выбрать другую папку' : 'Выбрать мою папку') + '</button><button class="row" data-a="about">О приложении</button></div>'); break;
+    case 'refresh': closeAll(); S.scan = null; if (S.tab === 'board') reload(); if (S.dlOn) call('index', false); toast('Обновлено'); break;
     case 'about': closeAll(); if (window.Engine) Engine.about(); break;
-    case 'search': openSearch(); break;
+    case 'search': if (S.dlOn) { selEnd(); setTab('find'); openFind(); } else openSearch(); break;
     case 'hit': openHit(id); break;
     case 'item': {
       if (S.sel) {
@@ -774,12 +1135,18 @@ window.handleBack = function () {
   var t = document.getElementById('tst'); if (t.style.display === 'flex') t.style.display = 'none';
   if (closeSheet()) return true;
   if (selEnd()) return true;
-  return goBack();
+  if (S.tab === 'find') return pop();
+  if (!goBack()) setTab('find');
+  return true;
 };
 window.onResumeApp = function () {
-  if (!S.root || S.sheets.length || drag) return;
+  var was = S.dlOn; S.dlOn = call('allFilesOn') === true;
+  if (S.askedDl) { S.askedDl = false; toast(S.dlOn ? 'Готово, читаю файлы телефона' : 'Доступ не включён, поэтому файлы не видны'); }
+  if (was !== S.dlOn) { if (!S.dlOn) { S.idx = null; S.raw = null; S.full = false; while (pop()); } S.nav.forEach(function (o) { o.sig = null; }); refreshScreens(); }
+  if (S.dlOn) call('index', !S.idx);
+  if (S.nav.length && S.nav[S.nav.length - 1].type === 'home') S.nav[0].update();
+  if (!S.root || S.sheets.length || drag || S.tab !== 'board') return;
   S.scan = null; reload();
-  if (S.askedDl) { S.askedDl = false; toast(S.dlOn ? 'Готово: новые файлы из «Загрузок» теперь во «Входящих»' : 'Доступ не включён — «Загрузки» не видны'); }
 };
 
 /* ---------- tap + long-press drag ---------- */
