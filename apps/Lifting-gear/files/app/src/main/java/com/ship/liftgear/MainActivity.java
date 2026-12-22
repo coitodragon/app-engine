@@ -187,15 +187,35 @@ public class MainActivity extends EngineActivity {
         }
     }
 
-    /** The photo turned the right way up (EXIF), at most 1500 px, as JPEG. Null if it cannot be read. */
-    PhotoPdf.Img photoJpeg(String id) {
+    /** "x,y,w,h" as parts of the picture (0..1); null = the whole photo. */
+    static float[] cropOf(String s) {
+        if (s == null || s.isEmpty()) return null;
+        try {
+            String[] p = s.split(",");
+            float x = Math.max(0f, Math.min(0.98f, Float.parseFloat(p[0]))), y = Math.max(0f, Math.min(0.98f, Float.parseFloat(p[1])));
+            return new float[]{x, y, Math.max(0.02f, Math.min(1f - x, Float.parseFloat(p[2]))), Math.max(0.02f, Math.min(1f - y, Float.parseFloat(p[3])))};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** The photo turned the right way up (EXIF) and cropped, at most max px, as JPEG. The file itself is not changed. Null if it cannot be read. */
+    PhotoPdf.Img photoJpeg(String id, String crop, int max) {
+        final float[] r = cropOf(crop);
         try {
             Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
             Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), u), (dec, info, so) -> {
                 int w = info.getSize().getWidth(), h = info.getSize().getHeight(), m = Math.max(w, h);
-                if (m > 1500) { float sc = 1500f / m; dec.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); }
+                float part = r == null ? m : Math.max(w * r[2], h * r[3]), sc = Math.min(max / part, 3600f / m);
+                if (sc < 1f) { dec.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); }
                 dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
             });
+            if (r != null) {
+                int bw = b.getWidth(), bh = b.getHeight(), x = Math.min(bw - 1, Math.round(r[0] * bw)), y = Math.min(bh - 1, Math.round(r[1] * bh));
+                Bitmap c = Bitmap.createBitmap(b, x, y, Math.max(1, Math.min(bw - x, Math.round(r[2] * bw))), Math.max(1, Math.min(bh - y, Math.round(r[3] * bh))));
+                if (c != b) b.recycle();
+                b = c;
+            }
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             b.compress(Bitmap.CompressFormat.JPEG, 80, bo);
             PhotoPdf.Img im = new PhotoPdf.Img(bo.toByteArray(), b.getWidth(), b.getHeight());
@@ -226,14 +246,14 @@ public class MainActivity extends EngineActivity {
                 PhotoPdf pdf = new PhotoPdf(new BufferedOutputStream(os, 65536));
                 for (int i = 0; i < items.length(); i++) {
                     JSONObject it = items.getJSONObject(i);
-                    JSONArray ra = it.getJSONArray("rows"), ids = it.getJSONArray("photos");
+                    JSONArray ra = it.getJSONArray("rows"), ids = it.getJSONArray("photos"), crops = it.getJSONArray("crops");
                     List<String[]> rows = new ArrayList<>();
                     for (int k = 0; k < ra.length(); k++) rows.add(new String[]{ra.getJSONArray(k).getString(0), ra.getJSONArray(k).getString(1)});
                     int parts = (ids.length() + PhotoPdf.PER_PAGE - 1) / PhotoPdf.PER_PAGE;
                     for (int p = 0; p < parts; p++) {
                         List<PhotoPdf.Img> imgs = new ArrayList<>();
                         for (int k = p * PhotoPdf.PER_PAGE; k < Math.min(ids.length(), (p + 1) * PhotoPdf.PER_PAGE); k++) {
-                            PhotoPdf.Img im = photoJpeg(ids.getString(k));
+                            PhotoPdf.Img im = photoJpeg(ids.getString(k), crops.getString(k), 1500);
                             if (im == null) missing++; else imgs.add(im);
                         }
                         if (imgs.isEmpty()) continue;
@@ -346,6 +366,23 @@ public class MainActivity extends EngineActivity {
                 } catch (Exception ignored) { }
                 js("window.onThumb&&onThumb('" + id.replaceAll("[^0-9]", "") + "','" + data + "')");
             });
+        }
+
+        /** Cropped preview for the lists. */
+        @JavascriptInterface
+        public void thumbCrop(final String id, final String crop) {
+            pool.execute(() -> sendPhoto("onThumb", id, crop, 400));
+        }
+
+        /** The whole photo for the crop screen. */
+        @JavascriptInterface
+        public void photoLarge(final String id) {
+            pool.execute(() -> sendPhoto("onLarge", id, "", 1200));
+        }
+
+        void sendPhoto(String fn, String id, String crop, int max) {
+            PhotoPdf.Img im = photoJpeg(id, crop, max);
+            js("window." + fn + "&&" + fn + "('" + id.replaceAll("[^0-9]", "") + "','" + (im == null ? "" : "data:image/jpeg;base64," + Base64.encodeToString(im.jpg, Base64.NO_WRAP)) + "')");
         }
 
         @JavascriptInterface
