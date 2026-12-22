@@ -556,10 +556,10 @@ function photoSheet(id, pid) {
 }
 /* обрезка: рамка поверх фото, тянуть за углы или двигать целиком */
 let cr = null;
-function cropSheet(id, pid) {
-  cr = { id, pid: String(pid), r: ((S.crop || {})[NM[pid]] || [0, 0, 1, 1]).slice() };
-  modal('<h2>Обрезать фото</h2><p class="hint">Тяните за углы. Рамку можно двигать. Оригинал в галерее не меняется.</p><div class="cwrap"><div class="cbox" id="cbox"><p class="mut">Загружаю…</p></div></div>'
-    + '<div class="stack"><button class="btn ok" id="cok" disabled onclick="cropSave()">Готово</button><div class="two" style="margin-top:0"><button class="btn line" onclick="cr.r=[0,0,1,1];cropDraw()">Всё фото</button><button class="btn line" onclick="photoSheet(cr.id,cr.pid)">Отмена</button></div></div>');
+function cropSheet(id, pid, fresh) {   // fresh = сразу после снимка
+  cr = { id, fresh: !!fresh, pid: String(pid), r: ((S.crop || {})[NM[pid]] || [0, 0, 1, 1]).slice() };
+  modal('<h2>' + (fresh ? esc(tagOf(byId(id))) + ' · обрезать?' : 'Обрезать фото') + '</h2><p class="hint">Тяните за углы. Рамку можно двигать. Оригинал в галерее не меняется.</p><div class="cwrap"><div class="cbox" id="cbox"><p class="mut">Загружаю…</p></div></div>'
+    + '<div class="stack"><button class="btn ok" id="cok" disabled onclick="cropSave()">Готово</button><div class="two" style="margin-top:0"><button class="btn line" onclick="' + (fresh ? 'takeItemPhoto(cr.id,cr.pid)">Переснять' : 'cr.r=[0,0,1,1];cropDraw()">Всё фото') + '</button><button class="btn line" onclick="cropBack()">' + (fresh ? 'Без обрезки' : 'Отмена') + '</button></div></div>');
   Android.photoLarge(cr.pid);
 }
 window.onLarge = function (pid, data) {
@@ -583,10 +583,11 @@ window.onLarge = function (pid, data) {
   R.onpointerup = R.onpointercancel = () => { d = null; };
 };
 function cropDraw() { document.querySelectorAll('.crect,.cshade').forEach(el => { ['left', 'top', 'width', 'height'].forEach((k, i) => { el.style[k] = cr.r[i] * 100 + '%'; }); }); }
+function cropBack() { if (cr.fresh) itemSheet(cr.id); else photoSheet(cr.id, cr.pid); }
 function cropSave() {
   const n = NM[cr.pid], r = cr.r.map(v => +v.toFixed(4)); S.crop = S.crop || {};
   if (r[2] > 0.995 && r[3] > 0.995) delete S.crop[n]; else S.crop[n] = r;
-  save(); delete THUMB[cr.pid]; delete thWait[cr.pid]; render(); photoSheet(cr.id, cr.pid);
+  save(); delete THUMB[cr.pid]; delete thWait[cr.pid]; render(); cropBack();
 }
 /* что пойдёт в общий PDF */
 function pickSheet() { modal('<h2>Что добавить в PDF</h2><div class="sub" id="pkn"></div><div class="two"><button class="btn line sm" onclick="pickAll(1)">Выбрать всё</button><button class="btn line sm" onclick="pickAll(0)">Снять всё</button></div><div id="pkl"></div><div class="foot" style="margin:12px -16px -24px"><button class="btn dark" onclick="closeModal();render()">Готово</button></div>'); pickDraw(); }
@@ -626,7 +627,9 @@ window.onPhotoResult = function (ok, msg) {
   if (!ok) { if (msg) toast(msg); return; }
   const it = byId(photoFor); if (!it) return;
   attachPhoto(it, photoName, photoInstead); loadPhotos();
-  const y = scrollY; if ($('modal').innerHTML && sheet && sheet.id === it.id) itemSheet(it.id); else render(); scrollTo(0, y);
+  const y = scrollY; render(); scrollTo(0, y); sheet = { id: it.id };
+  if (PH[photoName] && Android.photoLarge) { cropSheet(it.id, PH[photoName], true); return; }
+  itemSheet(it.id);
   const n = photosOf(it).length; toast('Фото ' + tagOf(it) + ' сохранено' + (n > 1 ? ' · всего ' + n : ''));
 };
 
