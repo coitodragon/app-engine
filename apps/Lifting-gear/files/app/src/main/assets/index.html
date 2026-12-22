@@ -81,10 +81,12 @@ details.add{margin-top:12px;border-top:1px solid #ECEEF0;padding-top:10px}detail
 .thumb img,.bigph img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb.add{background:#fff;border:2px dashed var(--line);flex-direction:column;font-size:11px;font-weight:700;color:var(--mut)}
 .thumb svg,.bigph svg{width:22px;height:22px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pw{position:relative;flex:none;align-self:flex-start}.pcnt{position:absolute;right:4px;bottom:4px;min-width:22px;height:22px;border-radius:11px;background:rgba(20,23,26,.85);color:#fff;font-size:13px;font-weight:700;text-align:center;line-height:22px;pointer-events:none}
+.phs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ph{aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#E3E6EA}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.add{background:#fff;border:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:14px;font-weight:700;color:var(--mut)}.ph.add svg{width:26px;height:26px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card .thumb{width:72px;height:72px}.crow{display:flex;gap:12px}.crow>div{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
 .bigph{height:190px;border-radius:12px;background:#E3E6EA;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;margin:10px 0 4px;border:0;padding:0;width:100%}
 .bigph.add{background:#fff;border:2px dashed var(--line);flex-direction:column;gap:6px;font-weight:700;color:var(--mut);height:110px}
-.re{position:absolute;right:10px;bottom:10px;min-height:40px;border:0;border-radius:10px;background:rgba(20,23,26,.85);color:#fff;font-weight:700;font-size:14px;padding:0 12px}
 .hrow{display:flex;align-items:center;gap:8px}.hrow h1{flex:1}
 .edit{width:44px;height:44px;border:0;border-radius:10px;background:#2A2F35;flex:none;display:flex;align-items:center;justify-content:center}
 .edit svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -509,35 +511,93 @@ const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2h6l2
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
 let PH = {}, THUMB = {}, thWait = {}, photoFor = '', photoName = '';
 function loadPhotos() { PH = {}; if (!HAS || !Android.listPhotos) return; try { JSON.parse(Android.listPhotos()).forEach(p => { PH[p.name] = p.id; }); } catch (e) { } }
-function photoId(it) { return it.photo && PH[it.photo] ? PH[it.photo] : ''; }
+/* Фото предмета: it.photos = [имена файлов], первое — главное; it.photo (старые версии) = первое */
+function namesOf(it) { return Array.isArray(it.photos) ? it.photos : it.photo ? [it.photo] : []; }
+function photosOf(it) { return namesOf(it).filter(n => PH[n]).map(n => PH[n]); }
+function photoId(it) { return photosOf(it)[0] || ''; }
+function setPhotos(it, a) { it.photos = a; it.photo = a[0] || ''; save(); }
 function phImg(pid) {
   if (THUMB[pid]) return '<img src="' + THUMB[pid] + '" alt="">';
   if (!thWait[pid]) { thWait[pid] = 1; try { Android.thumb(pid); } catch (e) { } }
   return '';
 }
 function thumbHtml(it) { const pid = photoId(it); return pid ? '<span class="thumb" data-ph="' + pid + '">' + phImg(pid) + '</span>' : ''; }
+const phCnt = it => { const n = photosOf(it).length; return n > 1 ? '<span class="pcnt" aria-hidden="true">' + n + '</span>' : ''; };
 function thumbBtn(it) {
   const pid = photoId(it);
-  if (pid) return '<button class="thumb" data-ph="' + pid + '" aria-label="Фото ' + esc(tagOf(it)) + '" onclick="itemSheet(\'' + it.id + '\')">' + phImg(pid) + '</button>';
+  if (pid) return '<span class="pw"><button class="thumb" data-ph="' + pid + '" aria-label="Фото ' + esc(tagOf(it)) + ': ' + photosOf(it).length + '" onclick="itemSheet(\'' + it.id + '\')">' + phImg(pid) + '</button>' + phCnt(it) + '</span>';
   return HAS ? '<button class="thumb add" aria-label="Добавить фото ' + esc(tagOf(it)) + '" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + '+ фото</button>' : '';
 }
 function bigPhoto(it) {
-  const pid = photoId(it);
-  if (pid) return '<div class="bigph"><button class="bigph" style="margin:0;height:100%" data-ph="' + pid + '" aria-label="Открыть фото" onclick="Android.openPhoto(\'' + pid + '\')">' + phImg(pid) + '</button><button class="re" onclick="takeItemPhoto(\'' + it.id + '\')">Переснять</button></div>';
-  return HAS ? '<button class="bigph add" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + 'Добавить фото — чтобы узнать вещь на месте</button>' : '';
+  const ids = photosOf(it);
+  if (!ids.length) return HAS ? '<button class="bigph add" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + 'Добавить фото — бирка, крюк, общий вид</button>' : '';
+  return '<div class="phs">' + ids.map((pid, i) => '<button class="ph" data-ph="' + pid + '" aria-label="Фото ' + (i + 1) + ' из ' + ids.length + '" onclick="photoSheet(\'' + it.id + '\',\'' + pid + '\')">' + phImg(pid) + '</button>').join('')
+    + (HAS ? '<button class="ph add" onclick="takeItemPhoto(\'' + it.id + '\')">' + CAM + '+ фото</button>' : '') + '</div>'
+    + (HAS && Android.photoPdf ? '<button class="btn line sm" id="pbtn1" onclick="photoPdf(\'' + it.id + '\')">PDF с фото — лист в папку</button><div id="rout4"></div>' : '');
 }
-function takeItemPhoto(id) {
+/* одно фото: открыть, сделать главным, переснять, убрать */
+function photoSheet(id, pid) {
+  const it = byId(id), ids = photosOf(it), i = ids.indexOf(String(pid)); if (i < 0) { itemSheet(id); return; }
+  modal('<h2>' + esc(tagOf(it)) + ' · фото ' + (i + 1) + ' из ' + ids.length + '</h2><button class="bigph" data-ph="' + pid + '" aria-label="Открыть фото" onclick="Android.openPhoto(\'' + pid + '\')">' + phImg(pid) + '</button><p class="mut c">Нажмите на фото, чтобы открыть крупно</p><div class="stack">'
+    + (i > 0 ? '<button class="btn line" onclick="photoFirst(\'' + id + '\',\'' + pid + '\')">Сделать главным</button>' : '')
+    + '<div class="two" style="margin-top:0"><button class="btn line" onclick="takeItemPhoto(\'' + id + '\',\'' + pid + '\')">Переснять</button><button class="btn red" onclick="photoDrop(\'' + id + '\',\'' + pid + '\')">Убрать</button></div>'
+    + '<button class="btn dark" onclick="itemSheet(\'' + id + '\')">Назад к предмету</button></div>');
+}
+const nameOfPh = (it, pid) => namesOf(it).find(n => String(PH[n]) === String(pid));
+function photoFirst(id, pid) { const it = byId(id), n = nameOfPh(it, pid); setPhotos(it, [n].concat(namesOf(it).filter(x => x !== n))); render(); itemSheet(id); }
+function photoDrop(id, pid) { const it = byId(id), n = nameOfPh(it, pid); setPhotos(it, namesOf(it).filter(x => x !== n)); render(); itemSheet(id); toast('Фото убрано из карточки (в галерее осталось)'); }
+let photoInstead = '';
+const SHOOT = 'liftgear-shoot';   // если Android закрыл приложение, пока открыта камера, фото не потеряется
+function takeItemPhoto(id, insteadPid) {
   if (!HAS) { toast('Фото — в приложении на телефоне'); return; }
+  photoInstead = insteadPid ? nameOfPh(byId(id), insteadPid) || '' : '';
   photoFor = id; photoName = 'LG_' + id + '_' + Date.now() + '.jpg';
+  try { localStorage.setItem(SHOOT, JSON.stringify([id, photoName, photoInstead])); } catch (e) { }
   Android.takePhoto('items', photoName);
 }
+function attachPhoto(it, name, instead) {
+  const a = namesOf(it).slice(), i = instead ? a.indexOf(instead) : -1;
+  if (a.includes(name)) return;
+  if (i >= 0) a[i] = name; else a.push(name);
+  setPhotos(it, a);
+}
+function lostPhoto() {
+  let x = null; try { x = JSON.parse(localStorage.getItem(SHOOT) || 'null'); localStorage.removeItem(SHOOT); } catch (e) { }
+  if (!x) return; loadPhotos(); const it = byId(x[0]);
+  if (it && PH[x[1]]) { attachPhoto(it, x[1], x[2]); if (!$('modal').innerHTML) render(); toast('Фото ' + tagOf(it) + ' сохранено'); }
+}
 window.onPhotoResult = function (ok, msg) {
+  if (!photoFor) { if (ok) lostPhoto(); else try { localStorage.removeItem(SHOOT); } catch (e) { } return; }
+  try { localStorage.removeItem(SHOOT); } catch (e) { }
   if (!ok) { if (msg) toast(msg); return; }
   const it = byId(photoFor); if (!it) return;
-  it.photo = photoName; save(); loadPhotos();
+  attachPhoto(it, photoName, photoInstead); loadPhotos();
   const y = scrollY; if ($('modal').innerHTML && sheet && sheet.id === it.id) itemSheet(it.id); else render(); scrollTo(0, y);
-  toast('Фото ' + tagOf(it) + ' сохранено');
+  const n = photosOf(it).length; toast('Фото ' + tagOf(it) + ' сохранено' + (n > 1 ? ' · всего ' + n : ''));
 };
+
+/* ---------- PDF с фото: каждый предмет на своём листе A4 ---------- */
+const TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+const lat = t => String(t == null ? '' : t).replace(/№\s*/g, 'No. ').replace(/[а-яё]/gi, c => { const l = c.toLowerCase(), r = TR[l]; return c === l ? r : r.charAt(0).toUpperCase() + r.slice(1); }).replace(/\s+/g, ' ').trim();
+function pdfItems() { return live().filter(it => st(it) !== 'dmg' && photosOf(it).length).sort((a, b) => a.s - b.s || natCmp(tagOf(a), tagOf(b))); }
+function pdfItem(it) {
+  const sec = SECTIONS[it.s], lc = locCol(it.s);
+  const rows = sec.cols.map((h, ci) => [lat(h), lat(ci === lc && it.room ? nameOf(it.room) : it.v[ci]), ci]).filter(r => r[1] && !sec.chk.includes(r[2]) && !/^n\/?a$/i.test(r[1])).map(r => r.slice(0, 2));
+  if (lc < 0 && it.room) rows.push(['Location', lat(nameOf(it.room))]);
+  return { tag: lat(tagOf(it) === '(без номера)' ? 'No tag' : tagOf(it)), type: lat(ONE[it.s]), rows, photos: photosOf(it).map(String) };
+}
+function photoPdf(id) {
+  if (busy()) return;
+  loadPhotos();
+  const list = id ? [byId(id)] : pdfItems(); if (!list.length || !photosOf(list[0]).length) { toast('Пока нет фото'); return; }
+  const v = lat(S.meta.vessel), d = fmtDate(S.meta.date || today());
+  const spec = { vessel: v, form: 'F.ENG.23 - Photo record', foot: v + '   -   Lifting gear photo record   -   ' + d, items: list.map(pdfItem) };
+  saving = id ? 'pdf1' : 'pdf';
+  const b = $(id ? 'pbtn1' : 'pbtn'); if (b) { b.disabled = true; b.textContent = 'Готовлю…'; }
+  const dd = (S.meta.date || today()).split('-').reverse().join('.');
+  Android.photoPdf(JSON.stringify(spec), 'Lifting Gear photos - ' + (id ? spec.items[0].tag + ' - ' : '') + dd + '.pdf');
+}
+window.onPdfProgress = function (i, n) { const b = $('pbtn'); if (b && saving === 'pdf') b.textContent = 'Готовлю… ' + i + ' из ' + n; };
 window.onThumb = function (pid, data) {
   delete thWait[pid]; if (!data) return; THUMB[pid] = data;
   document.querySelectorAll('[data-ph="' + pid + '"]').forEach(el => { el.innerHTML = '<img src="' + data + '" alt="">'; });
@@ -617,6 +677,12 @@ function renderReport() {
     + '<label for="m5">Master</label><input id="m5" value="' + esc(S.meta.master) + '" onchange="S.meta.master=this.value.trim();save()">'
     + '<label for="m6">Chief Officer</label><input id="m6" value="' + esc(S.meta.co) + '" onchange="S.meta.co=this.value.trim();save()">'
     + '<button class="btn orange big" id="gbtn2" onclick="doReportB()">Сформировать F.ENG.23b (.docx)</button><p class="mut c">Ваш бланк Wires &amp; Ropes. В форму идут все ' + S.wires.length + ' строк с исправлениями; судно, дата, Master и Chief Officer — из полей выше.</p><div id="rout2"></div></div>';
+  if (HAS && Android.photoPdf) {
+    const pi = pdfItems(), np = pi.reduce((a, it) => a + photosOf(it).length, 0), no = L.filter(it => st(it) !== 'dmg' && !photosOf(it).length);
+    h += '<div class="box"><h3>Фото предметов · PDF для папки</h3><p class="mut">С фото: ' + pi.length + ' предм., всего ' + np + ' фото. Каждый предмет — на своём листе A4: номер, данные, все его фото. Слева поле под дырокол.</p>'
+      + (no.length ? '<details class="add" style="margin-top:0"><summary>Без фото: ' + no.length + '</summary><p class="mut">' + esc(no.map(tagOf).join(', ')) + '</p></details>' : '')
+      + '<button class="btn orange big" id="pbtn"' + (pi.length ? '' : ' disabled') + ' onclick="photoPdf()">Сформировать PDF с фото</button><div id="rout3"></div></div>';
+  }
   h += '<div class="box"><h3>Реестр и данные</h3>'
     + '<button class="btn line" onclick="importForm()">Загрузить реестр из формы (.docx)</button><p class="mut">F.ENG.23 или F.ENG.23b — приложение само поймёт, какая форма.</p>'
     + '<button class="btn line" onclick="backup()">Сохранить копию данных (файл)</button>'
@@ -722,7 +788,10 @@ async function buildDocx() {
 }
 function reportName() { const d = (S.meta.date || today()).split('-'); return 'F.ENG.23 - Inventory of Chain Blocks Slings Strops Ladders - ' + d[2] + '.' + d[1] + '.' + d[0] + '.docx'; }
 let saving = '';
+const busy = () => { if (saving) toast('Подождите, файл ещё готовится'); return !!saving; };
+const clearOut = () => ['rout', 'rout2', 'rout3', 'rout4'].forEach(i => { const e = $(i); if (e) e.innerHTML = ''; });   // «Отправить» относится только к последнему файлу
 async function doReport() {
+  if (busy()) return;
   const notChecked = live().filter(it => !found(it)).length;
   if (notChecked && !doReport.ok) { confirmBox(notChecked + ' позиций не найдено или не проверено — их не будет в форме. Сформировать всё равно?', () => { doReport.ok = true; doReport(); }); return; }
   doReport.ok = false;
@@ -733,8 +802,15 @@ async function doReport() {
     else { const a = document.createElement('a'); a.href = 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,' + b64; a.download = name; a.click(); onSaved(true, name); }
   } catch (e) { onSaved(false, e.message || String(e)); }
 }
-window.onSaved = function (ok, msg) {
-  const kind = saving; saving = '';
+window.onSaved = function (ok, msg, missing) {
+  const kind = saving; saving = ''; if (ok && kind !== 'json') clearOut();
+  if (kind === 'pdf' || kind === 'pdf1') {
+    const el = $(kind === 'pdf' ? 'rout3' : 'rout4'), b = $(kind === 'pdf' ? 'pbtn' : 'pbtn1');
+    if (b) { b.disabled = false; b.textContent = kind === 'pdf' ? 'Сформировать PDF с фото' : 'PDF с фото — лист в папку'; }
+    if (!el) { toast(ok ? 'PDF сохранён: Download/LiftingGear' : 'Не получилось: ' + msg); return; }
+    el.innerHTML = ok ? '<div class="okbox"><b>PDF готов ✓</b><br><small>Download/LiftingGear/' + esc(msg) + '</small>' + (missing ? '<br><b class="o">Не прочиталось фото: ' + missing + '</b>' : '') + '<div class="two"><button class="btn dark" onclick="Android.shareFile()">Отправить</button><button class="btn line" onclick="Android.openFile()">Открыть / печать</button></div></div>' : '<div class="errbox">Не получилось: ' + esc(msg) + '</div>';
+    return;
+  }
   if (kind === 'json') { toast(ok ? 'Копия сохранена: Download/LiftingGear/' + msg : 'Не сохранилось: ' + msg); return; }
   const B = kind === 'docxb', el = $(B ? 'rout2' : 'rout'), b = $(B ? 'gbtn2' : 'gbtn'); if (b) { b.disabled = false; b.textContent = B ? 'Сформировать F.ENG.23b (.docx)' : 'Сформировать F.ENG.23 (.docx)'; }
   if (!el) { toast(ok ? 'Форма сохранена' : 'Ошибка: ' + msg); return; }
@@ -744,7 +820,7 @@ window.onSaved = function (ok, msg) {
 
 /* ---------- копия данных и загрузка формы ---------- */
 function b64utf8(s) { return btoa(unescape(encodeURIComponent(s))); }
-function backup() { saving = 'json'; const b64 = b64utf8(JSON.stringify(S)); const name = 'LiftingGear-backup-' + today() + '.json'; if (HAS) Android.saveFile(b64, name); else { const a = document.createElement('a'); a.href = 'data:application/json;base64,' + b64; a.download = name; a.click(); onSaved(true, name); } }
+function backup() { if (busy()) return; saving = 'json'; const b64 = b64utf8(JSON.stringify(S)); const name = 'LiftingGear-backup-' + today() + '.json'; if (HAS) Android.saveFile(b64, name); else { const a = document.createElement('a'); a.href = 'data:application/json;base64,' + b64; a.download = name; a.click(); onSaved(true, name); } }
 let pickFor = '';
 function restore() { pickFor = 'json'; pick('.json'); }
 function importForm() { pickFor = 'docx'; pick('.docx'); }
@@ -1007,6 +1083,7 @@ async function buildWiresDocx() {
 }
 function reportNameB() { const d = (S.meta.date || today()).split('-'); return 'F.ENG.23b - Wires and Ropes Inventory of Ships Equipment - ' + d[2] + '.' + d[1] + '.' + d[0] + '.docx'; }
 async function doReportB() {
+  if (busy()) return;
   const n = S.wires.filter(w => !wSt(w)).length;
   if (n && !doReportB.ok) { confirmBox(n + ' тросов не сверено — они войдут в форму как в реестре. Сформировать всё равно?', () => { doReportB.ok = true; doReportB(); }); return; }
   doReportB.ok = false;
@@ -1035,6 +1112,7 @@ function applyWImport() {
 
 loadPhotos();
 render();
+setTimeout(() => { if (!photoFor) lostPhoto(); }, 1500);
 </script>
 </body>
 </html>

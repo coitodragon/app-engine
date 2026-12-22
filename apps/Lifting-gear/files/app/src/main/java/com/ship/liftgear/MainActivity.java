@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -32,9 +33,12 @@ import android.webkit.WebViewClient;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -44,10 +48,12 @@ public class MainActivity extends EngineActivity {
     static final String OUT_DIR = "Download/LiftingGear/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
     static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    static final String PDF = "application/pdf";
     static final long MAX_PICK = 25L * 1024 * 1024;
 
     SharedPreferences prefs;
     volatile Uri lastFile;
+    volatile String lastMime = DOCX;
 
     @Override
     protected EngineBridge createBridge() { return new Bridge(); }
@@ -173,7 +179,7 @@ public class MainActivity extends EngineActivity {
             try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
                 if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
             } catch (Exception ignored) { }
-            if (!safe.toLowerCase().endsWith(".json")) lastFile = out;
+            if (!safe.toLowerCase().endsWith(".json")) { lastFile = out; lastMime = DOCX; }
             js("window.onSaved&&onSaved(true," + q(shown) + ")");
         } catch (Throwable e) {
             if (out != null) deleteQuiet(out);
@@ -181,7 +187,83 @@ public class MainActivity extends EngineActivity {
         }
     }
 
+    /** The photo turned the right way up (EXIF), at most 1500 px, as JPEG. Null if it cannot be read. */
+    PhotoPdf.Img photoJpeg(String id) {
+        try {
+            Uri u = ContentUris.withAppendedId(EXT, Long.parseLong(id));
+            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), u), (dec, info, so) -> {
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight(), m = Math.max(w, h);
+                if (m > 1500) { float sc = 1500f / m; dec.setTargetSize(Math.max(1, Math.round(w * sc)), Math.max(1, Math.round(h * sc))); }
+                dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG, 80, bo);
+            PhotoPdf.Img im = new PhotoPdf.Img(bo.toByteArray(), b.getWidth(), b.getHeight());
+            b.recycle();
+            return im;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Photo sheets for the folder: every item of the spec on its own A4 page(s), saved to Download/LiftingGear/. */
+    void savePhotoPdf(String spec, String fileName) {
+        Uri out = null;
+        try {
+            JSONObject sp = new JSONObject(spec);
+            JSONArray items = sp.getJSONArray("items");
+            String safe = fileName.replaceAll("[\\\\/:*?\"<>|]", "_");
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, PDF);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, OUT_DIR);
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            out = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (out == null) throw new Exception("Cannot create file");
+            int missing = 0;
+            try (OutputStream os = getContentResolver().openOutputStream(out)) {
+                if (os == null) throw new Exception("Cannot write file");
+                PhotoPdf pdf = new PhotoPdf(new BufferedOutputStream(os, 65536));
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject it = items.getJSONObject(i);
+                    JSONArray ra = it.getJSONArray("rows"), ids = it.getJSONArray("photos");
+                    List<String[]> rows = new ArrayList<>();
+                    for (int k = 0; k < ra.length(); k++) rows.add(new String[]{ra.getJSONArray(k).getString(0), ra.getJSONArray(k).getString(1)});
+                    int parts = (ids.length() + PhotoPdf.PER_PAGE - 1) / PhotoPdf.PER_PAGE;
+                    for (int p = 0; p < parts; p++) {
+                        List<PhotoPdf.Img> imgs = new ArrayList<>();
+                        for (int k = p * PhotoPdf.PER_PAGE; k < Math.min(ids.length(), (p + 1) * PhotoPdf.PER_PAGE); k++) {
+                            PhotoPdf.Img im = photoJpeg(ids.getString(k));
+                            if (im == null) missing++; else imgs.add(im);
+                        }
+                        if (imgs.isEmpty()) continue;
+                        pdf.page(sp.getString("vessel"), sp.getString("form"), it.getString("tag"), it.getString("type"), rows, imgs,
+                                sp.getString("foot") + (parts > 1 ? "   -   sheet " + (p + 1) + " of " + parts : ""));
+                    }
+                    js("window.onPdfProgress&&onPdfProgress(" + (i + 1) + "," + items.length() + ")");
+                }
+                if (pdf.pages.isEmpty()) throw new Exception("Photos cannot be read");
+                pdf.close();
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(out, done, null, null);
+            String shown = safe;
+            try (Cursor c = getContentResolver().query(out, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) shown = c.getString(0);
+            } catch (Exception ignored) { }
+            lastFile = out; lastMime = PDF;
+            js("window.onSaved&&onSaved(true," + q(shown) + "," + missing + ")");
+        } catch (Throwable e) {
+            if (out != null) deleteQuiet(out);
+            js("window.onSaved&&onSaved(false," + q(e.getMessage()) + ")");
+        }
+    }
+
     class Bridge extends EngineBridge {
+        @JavascriptInterface
+        public void photoPdf(final String spec, final String fileName) { pool.execute(() -> savePhotoPdf(spec, fileName)); }
+
         @JavascriptInterface
         public void saveFile(final String b64, final String fileName) { pool.execute(() -> saveReport(b64, fileName)); }
 
@@ -191,7 +273,7 @@ public class MainActivity extends EngineActivity {
                 if (lastFile == null) return;
                 try {
                     Intent i = new Intent(Intent.ACTION_SEND);
-                    i.setType(DOCX);
+                    i.setType(lastMime);
                     i.putExtra(Intent.EXTRA_STREAM, lastFile);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(Intent.createChooser(i, "Send report"));
@@ -205,10 +287,10 @@ public class MainActivity extends EngineActivity {
                 if (lastFile == null) return;
                 try {
                     Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(lastFile, DOCX);
+                    i.setDataAndType(lastFile, lastMime);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(i);
-                } catch (Exception e) { js("toast('No app to open .docx – use Send')"); }
+                } catch (Exception e) { js("toast('No app to open this file – use Send')"); }
             });
         }
 
