@@ -45,6 +45,13 @@ body{display:flex;flex-direction:column}
 .where{background:#fff;border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px}.where .t{flex:1;min-width:0}.where .n{font-weight:700;margin:2px 0}.where .m{font-size:14px;color:var(--mut)}
 .chip.lt{background:var(--acc2);color:var(--acc);flex:none;border-radius:12px;font-weight:700}
 .fb{margin-top:auto;display:flex;flex-direction:column;gap:10px}.fb .btn{flex:none;min-height:56px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ph{position:relative}.ph .tick{display:none;position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(27,26,34,.45);align-items:center;justify-content:center;color:#fff}
+.ph .tick svg{width:18px;height:18px;visibility:hidden}.choosing .ph .tick{display:flex}
+.ph.on .pic{outline:4px solid var(--acc);outline-offset:-4px}.ph.on .tick{background:var(--acc)}.ph.on .tick svg{visibility:visible}
+.hbt{flex:none;min-height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;padding:0 14px}
+.pbar{display:none;flex:none;gap:10px;padding:10px 16px 14px;background:#fff}.choosing .pbar{display:flex}.pbar .btn{min-height:56px}.pbar .btn.pri{flex:1.6}.pbar .btn:not(.pri){background:var(--bg)}
+.btn:disabled{opacity:.45}
+.prog{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:16px 0 4px}.prog i{display:block;height:100%;width:0;background:var(--acc)}
 body #eng-toast{bottom:154px;width:max-content}
 .top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
 .top h1{margin:0;font-size:24px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -394,6 +401,7 @@ function placeOf(dir, base) {
   else if (/viber/.test(l)) { o.label = o.src = 'Viber'; o.chat = true; }
   else if (/^android\//.test(l)) { o.label = 'Файлы приложений'; o.noise = true; }
   else if (/screenshots|screen captures|снимки экрана/.test(l)) o.label = o.src = 'Экран';
+  else if (l === 'pictures/сжатые') o.label = o.src = 'Сжатые';
   else if (/^dcim(\/camera)?$/.test(l)) o.label = o.src = 'Камера';
   else if (/^download(\/|$)/.test(l)) { o.src = 'Загрузки'; o.label = 'Загрузки' + (l === 'download' ? '' : ' › ' + rel.split('/').slice(1).join(' › ')); }
   o.dl = /^download(\/|$)/.test(l);
@@ -558,17 +566,30 @@ function openFind(w) {
   push(o);
 }
 function openPhotos() {
-  var o = {type: 'photos', src: '', draw: function () {
-    o.el.innerHTML = head('Фото') + '<div class="chs"></div><div class="body"></div>'; o.update(true);
+  var o = {type: 'photos', src: '', sel: null, bar: function () {
+    var h = o.el.querySelector('.hd'), l = o.sel ? Array.from(o.sel.values()) : [];
+    o.el.classList.toggle('choosing', !!o.sel);
+    h.innerHTML = o.sel ? '<button class="hb" data-a="pend" aria-label="Закончить выбор">✕</button><h1 role="status">' + (l.length ? 'Выбрано: ' + l.length + ' · ' + size(l.reduce(function (a, f) { return a + f.size; }, 0)) : 'Отметьте фото') + '</h1>'
+      : '<button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><h1>Фото</h1><button class="hbt" data-a="pstart">Выбрать</button>';
+    o.el.querySelectorAll('.pbar .btn').forEach(function (b) { b.disabled = !l.length; });
+  }, pick: function (f, el) {
+    if (!o.sel) o.sel = new Map();
+    var on = !o.sel.has(f.id); if (on) o.sel.set(f.id, f); else o.sel.delete(f.id);
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); o.bar();
+  }, done: function () {
+    if (!o.sel) return false;
+    o.sel = null; o.el.querySelectorAll('.ph.on').forEach(function (e) { e.classList.remove('on'); }); o.bar(); return true;
+  }, draw: function () {
+    o.el.innerHTML = '<div class="hd"></div><div class="chs"></div><div class="body"></div><div class="pbar"><button class="btn" data-a="pshare">Отправить</button><button class="btn pri" data-a="psq">Сжать до 200 КБ</button></div>'; o.bar(); o.update(true);
   }, update: function (fresh) {
     var b = o.el.querySelector('.body'), y = fresh ? 0 : b.scrollTop, old = b.querySelector('.feed'), n = old && y ? old._n : 0;
     var all = (S.idx || []).filter(function (f) { return f.k === 'photo' && !f.p.noise; }), has = {};
     all.forEach(function (f) { if (f.p.src) has[f.p.src] = 1; });
-    o.el.querySelector('.chs').innerHTML = [''].concat(['Камера', 'WhatsApp', 'WhatsApp Business', 'Telegram', 'Viber', 'Экран', 'Загрузки'].filter(function (s) { return has[s]; })).map(function (s) { return '<button class="chip' + (s === o.src ? ' on' : '') + '" aria-pressed="' + (s === o.src) + '" data-a="psrc" data-id="' + s + '">' + (s || 'Все') + '</button>'; }).join('');
+    o.el.querySelector('.chs').innerHTML = [''].concat(['Камера', 'WhatsApp', 'WhatsApp Business', 'Telegram', 'Viber', 'Экран', 'Загрузки', 'Сжатые'].filter(function (s) { return has[s]; })).map(function (s) { return '<button class="chip' + (s === o.src ? ' on' : '') + '" aria-pressed="' + (s === o.src) + '" data-a="psrc" data-id="' + s + '">' + (s || 'Все') + '</button>'; }).join('');
     var rows = o.src ? all.filter(function (f) { return f.p.src === o.src; }) : all;
     b.innerHTML = '<div class="phs"></div>' + (rows.length ? '' : '<div class="empty">Фото нет</div>');
     feed(b, b.firstChild, rows, function (f, p, i) {
-      return (!p || dayKey(p.mod) !== dayKey(f.mod) ? '<h2>' + dayName(f.mod) + '</h2>' : '') + '<button class="ph" data-a="ff" data-i="' + i + '" aria-label="' + esc(titleOf(f, true) + ', ' + f.p.label) + '">' + pic(f, 256, 'sq') + '<span>' + hm(f.mod) + ' · ' + esc(f.p.label) + '</span></button>';
+      return (!p || dayKey(p.mod) !== dayKey(f.mod) ? '<h2>' + dayName(f.mod) + '</h2>' : '') + '<button class="ph' + (o.sel && o.sel.has(f.id) ? ' on' : '') + '" data-a="ff" data-i="' + i + '" aria-label="' + esc(titleOf(f, true) + ', ' + f.p.label) + '">' + pic(f, 256, 'sq') + '<span class="tick" aria-hidden="true">' + ic('check') + '</span><span>' + hm(f.mod) + ' · ' + esc(f.p.label) + '</span></button>';
     }, n);
     b.scrollTop = y;
   }};
@@ -581,7 +602,7 @@ function openFile(f) {
     o.el.innerHTML = head(titleOf(f, true)) + '<div class="body fl"><button class="pv" data-a="fopen" aria-label="Открыть">' + pic(f, see ? 1080 : 0, see ? 'xl' : 'dc') + '</button>' +
       '<div class="where"><div class="t"><div class="m">Где лежит</div><div class="n" style="font-size:18px">' + esc(f.p.label) + '</div><div class="m">' + dayName(f.mod) + ', ' + hm(f.mod) + (f.size ? ' · ' + size(f.size) : '') + '</div><div class="m" style="word-break:break-all">' + esc(f.name) + '</div></div><button class="chip lt" data-a="fshow">Показать</button></div>' +
       (f.p.chat ? '<div class="hint" style="padding:0 4px;font-size:14px">Файл из чата ' + esc(f.p.label) + '. «В мою папку» положит копию, в чате он останется.</div>' : '<button class="add" data-a="fname" style="margin:0;min-height:56px;font-size:16px">' + (AUTO.test(f.name) ? 'Дать имя, чтобы найти потом' : 'Изменить имя') + '</button>') +
-      '<div class="fb"><button class="btn pri" data-a="fopen">Открыть</button><div class="two"><button class="btn" data-a="fshare">Отправить</button><button class="btn" data-a="fmine">' + (f.p.mine ? 'В другую папку' : 'В мою папку') + '</button></div><button class="btn dan" data-a="fdel">Удалить</button></div></div>';
+      '<div class="fb"><button class="btn pri" data-a="fopen">Открыть</button><div class="two"><button class="btn" data-a="fshare">Отправить</button>' + (f.k === 'photo' && f.size > 200000 ? '<button class="btn" data-a="fsq">Сжать до 200 КБ</button>' : '') + '<button class="btn" data-a="fmine">' + (f.p.mine ? 'В другую папку' : 'В мою папку') + '</button><button class="btn dan" data-a="fdel"' + (f.k === 'photo' && f.size > 200000 ? '' : ' style="grid-column:1/-1"') + '>Удалить</button></div></div></div>';
     watchPics(o.el);
   }, update: function () { o.draw(); }};
   push(o);
@@ -603,6 +624,39 @@ function nameFile(f) {
     touched(f, pathOfId(id)); toast('Сохранено. Ищите по имени «' + n + '»');
   });
 }
+/* ---------- smaller copies of photos, to save traffic ---------- */
+function squeeze(files) {
+  if (!files.length) return;
+  if (!call('squeeze', JSON.stringify(files.map(function (f) { return f.id; })))) { toast('Не получилось начать. Подождите немного и попробуйте снова'); return; }
+  sheet('<h2>Сжимаю фото</h2><div class="prog"><i id="sqI"></i></div><div class="sub" id="sqT" role="status">1 из ' + files.length + '</div><div class="bar" style="padding:16px 0 0"><button class="btn" data-a="sqstop" style="background:var(--bg)">Остановить</button></div>');
+}
+window.onSqueezeStep = function (k, n) {
+  var i = document.getElementById('sqI'), t = document.getElementById('sqT');
+  if (i) { i.style.width = Math.round(k / n * 100) + '%'; t.textContent = k + ' из ' + n; }
+};
+window.onSqueezed = function (items, bad, made, stopped) {
+  if (document.getElementById('sqI')) closeSheet();
+  if (made) call('index', false);
+  if (!items.length) { toast(stopped ? 'Остановлено' : 'Не удалось сжать фото'); return; }
+  var was = 0, now = 0; items.forEach(function (x) { was += x.was; now += x.now; });
+  S.sq = items;
+  sheet('<h2>Готово: ' + size(was) + ' → ' + size(now) + '</h2><div class="sub" style="font-size:15px;margin-top:8px">' + items.length + ' ' + plural(items.length, 'фото', 'фото', 'фото') + ', каждое не больше 200 КБ. ' +
+    (made ? 'Копии лежат в «Сжатые», оригиналы не изменились.' : 'Они и так были маленькими, копии не нужны.') + (bad ? ' Не удалось сжать: ' + bad + '.' : '') + (stopped ? ' Остальные не сжаты: вы остановили.' : '') + '</div>' +
+    '<div class="bar" style="padding:16px 0 0"><button class="btn" data-a="x" style="background:var(--bg)">Закрыть</button><button class="btn pri" data-a="sqsend">Отправить</button></div>');
+};
+function sendAll(ids) { call('shareMany', JSON.stringify(ids.map(function (id) { return {id: id, mime: /\.jpe?g$/i.test(id) ? 'image/jpeg' : 'image/*'}; }))); }
+/* A long press on a photo starts choosing. */
+var phT = 0, phXY = null;
+document.addEventListener('touchstart', function (e) {
+  var el = e.target.closest && e.target.closest('.ph'), top = S.nav[S.nav.length - 1]; clearTimeout(phT);
+  if (!el || S.tab !== 'find' || top.type !== 'photos' || top.sel) return;
+  phXY = [e.touches[0].clientX, e.touches[0].clientY];
+  phT = setTimeout(function () { top.pick(el.closest('.feed')._rows[+el.getAttribute('data-i')], el); suppress = true; if (navigator.vibrate) navigator.vibrate(15); }, 450);
+}, {passive: true});
+document.addEventListener('touchmove', function (e) { if (phXY && Math.hypot(e.touches[0].clientX - phXY[0], e.touches[0].clientY - phXY[1]) > 10) clearTimeout(phT); }, {passive: true});
+['touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(phT); phXY = null; if (S.nav.length && S.nav[S.nav.length - 1].type === 'photos' && suppress) setTimeout(function () { suppress = false; }, 400); }, {passive: true}); });
+document.addEventListener('contextmenu', function (e) { if (e.target.closest('.ph')) e.preventDefault(); });
+
 function deleteFile(f) {
   confirmBox('Удалить «' + titleOf(f, true) + '»?', 'Файл будет удалён с телефона навсегда, вернуть его из Реестра нельзя.' + (f.p.chat ? ' В чате ' + f.p.label + ' он тоже перестанет открываться.' : ''), 'Удалить', function () {
     if (!call('remove', f.id)) { toast('Не удалось удалить файл'); return; }
@@ -653,10 +707,17 @@ function findAct(a, el, id) {
     case 'kind': if (id === 'photo') openPhotos(); else openFind(id === 'dl' ? {dl: true, label: 'Загрузки'} : {kind: id}); return true;
     case 'fk': top.kind = id; top.update(true); return true;
     case 'psrc': top.src = id; top.update(true); return true;
-    case 'ff': { var f = el.closest('.feed')._rows[+el.getAttribute('data-i')]; if (document.activeElement) document.activeElement.blur(); if (f) openFile(f); return true; }
+    case 'ff': { var f = el.closest('.feed')._rows[+el.getAttribute('data-i')]; if (f && top.sel) { top.pick(f, el); return true; } if (document.activeElement) document.activeElement.blur(); if (f) openFile(f); return true; }
     case 'fopen': call('open', top.f.id, ''); return true;
     case 'fshare': call('share', top.f.id, ''); return true;
     case 'fname': nameFile(top.f); return true;
+    case 'pstart': top.sel = new Map(); top.bar(); return true;
+    case 'pend': top.done(); return true;
+    case 'pshare': sendAll(Array.from(top.sel.keys())); return true;
+    case 'psq': squeeze(Array.from(top.sel.values())); return true;
+    case 'fsq': squeeze([top.f]); return true;
+    case 'sqstop': call('squeezeCancel'); el.disabled = true; return true;
+    case 'sqsend': closeSheet(); if (top.done) top.done(); sendAll(S.sq.map(function (x) { return x.id; })); return true;
     case 'fdel': deleteFile(top.f); return true;
     case 'fmine': mineFile(top.f); return true;
     case 'fshow': openFind({dir: top.f.p.dir, label: top.f.p.label}); return true;
@@ -1145,7 +1206,7 @@ window.handleBack = function () {
   var t = document.getElementById('tst'); if (t.style.display === 'flex') t.style.display = 'none';
   if (closeSheet()) return true;
   if (selEnd()) return true;
-  if (S.tab === 'find') return pop();
+  if (S.tab === 'find') { var top = S.nav[S.nav.length - 1]; return (top.done && top.done()) || pop(); }
   if (!goBack()) setTab('find');
   return true;
 };

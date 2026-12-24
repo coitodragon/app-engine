@@ -9,6 +9,9 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorSpace;
+import android.graphics.ImageDecoder;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
@@ -40,8 +43,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -70,6 +75,8 @@ public class MainActivity extends EngineActivity {
     private final List<String> queued = new ArrayList<>();
     private final ExecutorService thumbs = Executors.newFixedThreadPool(3);
     private final AtomicBoolean indexing = new AtomicBoolean();
+    private final AtomicBoolean squeezing = new AtomicBoolean();
+    private volatile boolean squeezeStop;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -508,6 +515,91 @@ public class MainActivity extends EngineActivity {
     private static final int MAX_INDEX = 60000;
     private volatile int lastIndex;
 
+    /* ---------- smaller copies of photos ---------- */
+    /** Small enough whether a KB is counted as 1000 or 1024 bytes. */
+    private static final int SMALL = 200000;
+
+    /**
+     * The photo as a JPEG of at most SMALL bytes: the largest picture that still looks good at that size.
+     * Rotation is applied, colours become sRGB; the place and other camera data are not copied.
+     */
+    private static byte[] squeeze(File f) throws Exception {
+        for (int side = 1600; side >= 400; side = side * 4 / 5) {
+            final int max = side;
+            Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (d, info, src) -> {
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                float k = Math.min(1f, max / (float) Math.max(w, h));
+                d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+                d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+            });
+            if (b.hasAlpha()) {
+                Bitmap w = Bitmap.createBitmap(b.getWidth(), b.getHeight(), Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(w);
+                c.drawColor(0xFFFFFFFF);
+                c.drawBitmap(b, 0, 0, null);
+                b.recycle();
+                b = w;
+            }
+            byte[] best = null;
+            // Below quality 55 a smaller picture looks better than a blocky one; the last size takes anything.
+            int lo = side * 4 / 5 >= 400 ? 55 : 10, hi = 90;
+            while (lo <= hi) {
+                int q = (lo + hi) / 2;
+                ByteArrayOutputStream o = new ByteArrayOutputStream(1 << 18);
+                b.compress(Bitmap.CompressFormat.JPEG, q, o);
+                if (o.size() <= SMALL) { best = o.toByteArray(); lo = q + 1; } else hi = q - 1;
+            }
+            b.recycle();
+            if (best != null) return best;
+        }
+        return null;
+    }
+
+    private void squeezeAll(JSONArray ids) throws Exception {
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Сжатые");
+        dir.mkdirs();
+        JSONArray items = new JSONArray();
+        List<String> made = new ArrayList<>();
+        int bad = 0;
+        for (int k = 0; k < ids.length() && !squeezeStop; k++) {
+            call("window.onSqueezeStep&&onSqueezeStep(" + (k + 1) + "," + ids.length() + ")");
+            File tmp = null;
+            try {
+                File f = fileOf(ids.getString(k));
+                File out = f;
+                if (f.length() > SMALL) {
+                    String n = f.getName();
+                    int dot = n.lastIndexOf('.');
+                    if (dot > 0) n = n.substring(0, dot);
+                    byte[] data = squeeze(f);
+                    if (data == null) { bad++; continue; }
+                    out = new File(dir, n + "_200kb.jpg");
+                    for (int i = 2; out.exists(); i++) out = new File(dir, n + "_200kb (" + i + ").jpg");
+                    tmp = new File(dir, "." + out.getName() + ".tmp");
+                    try (OutputStream o = new FileOutputStream(tmp)) { o.write(data); }
+                    if (!tmp.renameTo(out)) { bad++; tmp.delete(); continue; }
+                    made.add(out.getAbsolutePath());
+                }
+                JSONObject o = new JSONObject();
+                o.put("id", "f:" + out.getAbsolutePath());
+                o.put("was", f.length());
+                o.put("now", out.length());
+                items.put(o);
+            } catch (Throwable e) {
+                if (tmp != null) tmp.delete();
+                bad++;
+            }
+        }
+        // Other apps get the copies through Android's index, so wait until they are in it.
+        if (!made.isEmpty()) {
+            CountDownLatch left = new CountDownLatch(made.size());
+            MediaScannerConnection.scanFile(this, made.toArray(new String[0]), null, (path, uri) -> left.countDown());
+            left.await(10, TimeUnit.SECONDS);
+        }
+        call("window.onSqueezed&&onSqueezed(" + items + "," + bad + "," + made.size() + "," + squeezeStop + ")");
+    }
+
     /* ---------- bridge ---------- */
     class Bridge extends EngineBridge {
         /** {"id","name"} of the chosen folder, or "" if none / access lost. */
@@ -592,6 +684,26 @@ public class MainActivity extends EngineActivity {
                 });
             } catch (Exception ignored) { }
         }
+
+        /** Makes copies of photos of at most 200 KB in Pictures/Сжатые, async → onSqueezeStep(k, n), then onSqueezed(items, bad, made, stopped). */
+        @JavascriptInterface
+        public boolean squeeze(String json) {
+            if (!allFiles() || !squeezing.compareAndSet(false, true)) return false;
+            squeezeStop = false;
+            new Thread(() -> {
+                try {
+                    squeezeAll(new JSONArray(json));
+                } catch (Throwable e) {
+                    call("window.onSqueezed&&onSqueezed([],1,0,false)");
+                } finally {
+                    squeezing.set(false);
+                }
+            }).start();
+            return true;
+        }
+
+        @JavascriptInterface
+        public void squeezeCancel() { squeezeStop = true; }
 
         /** Copies a file of another app (a chat) into the user's folder; the original stays. Returns the new id or "". */
         @JavascriptInterface
