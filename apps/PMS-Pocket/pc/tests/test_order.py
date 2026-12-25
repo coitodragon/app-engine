@@ -29,7 +29,7 @@ TARGET_SYN = '''<html><body>IN QUEUE: Supply Cases of vessel CLEAN PLANET <form 
 <tr id="TR-1"><td>&nbsp;</td><td>1</td><td><a>, /A4 COPY PAPER 80G, REAM</a><div><i>Comment: <span>2/O</span></i></div><div></div></td><td><div>0.0</div></td><td><div>24.0</div></td><td></td></tr></tbody></table></div>
 <form id="itemform" method="POST"><select id="item_catid" name="item_catid"><option value="9">Stationary</option><option value="20">Safety</option><option value="23">Anti-Piracy</option></select></form></body></html>'''
 CATALOG = [('5001', 'BALL PEN BLUE', 'PCS'), ('5002', 'BALL PEN BLACK', 'PCS'), ('5003', '63 - Stationery/A4 COPY PAPER 80G', 'REAM'), ('5004', 'COVERALL FR SIZE L', 'PCS'),
-           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL'), ('5008', 'POUCH FILM A-4 20,S/PKT', 'PKT')]
+           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL'), ('5008', 'POUCH FILM A-4 20,S/PKT', 'PKT'), ('5009', 'SCISSORS PAPER 155MM', 'PRS'), ('5010', 'MARGARINE 400G', 'PCS')]
 LOG, POSTS, ADDED = [], [], []
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -39,8 +39,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}; LOG.append((u.path, q))
         if u.path == '/vma/suppl/supcadmin' and q.get('action') == 'view':
-            rows = ''.join('<tr><td>%d</td><td><a href="supcadmin?action=dets&vslid=622&supcid=%s">%s</a></td><td title="Closed">CLO</td><td>%s</td></tr>' % (i, k, no, d)
-                           for i, (k, no, d) in enumerate([('101', 'V-10/26', '2026-03-12'), ('102', 'V-60/26', '2026-09-02'), ('103', 'V-99/22', '2022-01-10')], 1))
+            rows = ''.join('<tr><td>%d</td><td><a href="supcadmin?action=dets&vslid=622&supcid=%s">%s</a></td><td title="%s">X</td><td>%s</td></tr>' % (i, k, no, st, d)
+                           for i, (k, no, st, d) in enumerate([('101', 'V-10/26', 'Closed', '2026-03-12'), ('102', 'V-60/26', 'Closed' if REAL else 'Waiting for Delivery', '2026-09-02'), ('103', 'V-99/22', 'Closed', '2022-01-10')], 1))
             return self.send('<html><body><table>%s</table></body></html>' % rows)
         if u.path == '/vma/suppl/supcadmin' and q.get('action') == 'dets':
             k = q['supcid']
@@ -75,6 +75,7 @@ ORDER_SYN = '''Вот заказ:
 9 | BALL PEN BLUE, PCS | 60 |
 9 | A4 COPY PAPER 80G, REAM | 30 |
 9 | HIGHLIGHTER YELLOW, PCS | 6 | low use
+9 | SCISSORS PAPER 185MM, PRS | 2 |
 9 | POUCH FILM A-4 20,S/PKT, PKT | 2 |
 9 | НОВОЕ: LABEL PRINTER TAPE 12MM, PCS | 4 |
 ```'''
@@ -102,22 +103,33 @@ with sync_playwright() as p:
         ok('## Stationary (catid 9)' in base and 'ЗАКАЗ v1' in base, 'categories and answer format')
     pg.click('#wor [data-cat="9"]') if not REAL else None
     pg.fill('#wor [data-paste]', ORDER_REAL if REAL else ORDER_SYN); pg.click('#wor [data-a=check]')
-    pg.wait_for_function("()=>!/ищу в каталоге/.test(document.querySelector('#wor table').innerText)", timeout=20000)
+    pg.wait_for_function("()=>document.querySelector('#wor table')&&!document.querySelector('#wor tr.s-look')", timeout=20000)
     t = pg.inner_text('#wor table'); print(t)
     if not REAL:
-        ok('уже есть: 24' in t, 'paper already in the case shown')
-        ok('нет в каталоге' in t, 'new item not in catalog flagged')
-        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 3, 'pen, highlighter and pouch ticked')
+        ok('в этом кейсе уже 24' in t, 'paper already in the case shown')
+        ok('Нет в каталоге · 1' in t, 'new item not in catalog flagged')
+        ok('уже заказано: 24 в V-60/26 (Waiting for Delivery)' in t and 'уже заказано: 80 в V-60/26' in t, 'highlighter and pen still coming in an open case')
+        ok('Сверить позицию' in t and pg.evaluate("()=>document.querySelector('#wor [data-pick]') && [...document.querySelectorAll('#wor tr.s-check [data-pick]')].every(s=>s.value==='')"), 'scissors 185 vs 155 not picked by itself')
+        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 1, 'only exact and not ordered yet: pouch ticked (pen still coming in V-60)')
+        pg.set_viewport_size({'width': 1400, 'height': 420}); pg.wait_for_timeout(200)
+        pg.evaluate("()=>{var w=document.querySelector('#wor .tw');w.scrollTop=w.scrollHeight;}")
+        y0=pg.evaluate("()=>document.querySelector('#wor .tw').scrollTop")
+        pg.evaluate("()=>{var c=[...document.querySelectorAll('#wor [data-on]')].filter(x=>!x.disabled).pop();c.click();}")
+        y=pg.evaluate("()=>document.querySelector('#wor .tw').scrollTop")
+        pg.evaluate("()=>{var c=[...document.querySelectorAll('#wor [data-on]')].filter(x=>!x.disabled).pop();c.click();}")
+        pg.set_viewport_size({'width': 1400, 'height': 900})
+        ok(y0 > 0 and abs(y - y0) < 5, 'ticking keeps the place in the list (%d → %d)' % (y0, y))
+        y=1
     pg.click('#wor [data-a=write]')
     pg.wait_for_function("()=>!/Пишу/.test(document.querySelector('#wor [data-a=write]').innerText)", timeout=20000)
     t2 = pg.inner_text('#wor table')
-    want = 1 if REAL else 3
+    want = 1
     ok(len(POSTS) == want and t2.count('✓ добавлено') == want, 'lines written and checked: %d %s' % (len(POSTS), t2.count('✓')))
     ok(all(b['supcid'] == '-779' and b['xid'] == '416154' for b in POSTS), 'written to the case of this tab')
     if not REAL:
-        ok({b['itemid'] for b in POSTS} == {'5001', '5005', '5008'} and POSTS[0]['qty_req'] == '60' and POSTS[0]['no'] == '7', 'catalog ids, qty and line number')
+        ok({b['itemid'] for b in POSTS} == {'5008'} and POSTS[0]['qty_req'] == '2' and POSTS[0]['no'] == '7', 'catalog id, qty and line number')
     else:
-        ok('уже есть: 20' in t and POSTS[0]['itemid'] == '5006' and POSTS[0]['catid'] == '23', 'eye wash already in the case skipped; sanitizer with its catalog id and category')
+        ok('в этом кейсе уже 20' in t and POSTS[0]['itemid'] == '5006' and POSTS[0]['catid'] == '23', 'eye wash already in the case skipped; sanitizer with its catalog id and category')
     bad = [x for x in LOG if any(k in x[0] for k in ('sendsupc', 'inqrmitem', 'inqupditem')) or (x[0].startswith('POST') and 'inqadditem' not in x[0]) or (isinstance(x[1], dict) and x[1].get('action') in ('doupdate', 'delete', 'add', 'update') and 'supcadmin' == x[0].split('/')[-1])]
     ok(not bad, 'nothing else written: %s' % bad[:3])
     pg.click('#wor [data-a=write]', timeout=2000) if pg.evaluate("()=>!document.querySelector('#wor [data-a=write]').disabled") else None

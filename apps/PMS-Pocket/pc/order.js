@@ -141,11 +141,14 @@ function agg(){
   var cut=yearsCut(),I={};
   for(var id in CASES){var c=CASES[id];if(!c||!c.lines||(c.date&&c.date<cut))continue;
     c.lines.forEach(function(l){var k=keyOf(l),a=I[k];
-      if(!a)a=I[k]={name:l.name,unit:l.unit,code:l.code,catid:l.catid,orders:0,req:0,sanc:0,sancN:0,last:'',obd:null,zero:0};
+      if(!a)a=I[k]={name:l.name,unit:l.unit,code:l.code,catid:l.catid,orders:0,req:0,sanc:0,sancN:0,last:'',obd:null,zero:0,open:[]};
+      if(isOpen(c))a.open.push({no:c.no,st:c.st,q:l.sanc!=null&&l.sanc>0?l.sanc:(l.req||0)});
       a.orders++;a.req+=l.req||0;if(l.sanc!=null){a.sanc+=l.sanc;a.sancN++;if(l.sanc===0&&l.req>0)a.zero++;}
       if(c.date>=a.last){a.last=c.date;a.obd=l.obd;a.catid=l.catid;}});}
   return I;
 }
+/* a case not closed yet: the items are still coming (Waiting for Delivery, Pending…) */
+function isOpen(c){return c.st&&!/clos|cancel|reject|deliver(ed)?\s*$|received/i.test(c.st);}
 function catsAvail(I){var n={};for(var k in I){n[I[k].catid]=(n[I[k].catid]||0)+1;}return n;}
 function mmyy(d){return d?d.slice(4,6)+'.'+d.slice(0,4):'?';}
 function baseText(){
@@ -157,13 +160,14 @@ function baseText(){
     var its=Object.keys(I).map(function(k){return I[k];}).filter(function(a){return a.catid===cid;}).sort(function(a,b){return b.orders-a.orders||b.last.localeCompare(a.last);});
     if(!its.length)return;
     lines.push('');lines.push('## '+(CATN[cid]||'Категория')+' (catid '+cid+') · '+its.length+' позиций');
-    its.forEach(function(a){n++;lines.push(a.name+(a.unit?', '+a.unit:'')+' | '+(a.code||'-')+' | '+a.orders+' | '+fmt(a.req)+' → '+(a.sancN?fmt(a.sanc):'?')+(a.zero?' (офис давал 0: '+a.zero+' раз)':'')+' | '+mmyy(a.last)+' | '+(a.obd==null?'-':fmt(a.obd)));});
+    its.forEach(function(a){n++;lines.push(a.name+(a.unit?', '+a.unit:'')+' | '+(a.code||'-')+' | '+a.orders+' | '+fmt(a.req)+' → '+(a.sancN?fmt(a.sanc):'?')+(a.zero?' (офис давал 0: '+a.zero+' раз)':'')+' | '+mmyy(a.last)+' | '+(a.obd==null?'-':fmt(a.obd))+(a.open.length?' | УЖЕ ЗАКАЗАНО, ЕЩЁ НЕ ПРИШЛО: '+a.open.map(function(o){return fmt(o.q)+' в '+o.no;}).join(', '):''));});
   });
   lines.push('');
   lines.push('ОТВЕТЬ, ПОЖАЛУЙСТА, БЛОКОМ (каждая строка — одна позиция, комментарий по-английски или пусто):');
   lines.push('ЗАКАЗ v1');
   lines.push('<catid> | <НАЗВАНИЕ, ЕД точно как в базе> | <количество> | <comment для VMA или пусто>');
   lines.push('Позицию не из базы начинай со слова НОВОЕ: — её подберут в каталоге VMA вручную.');
+  lines.push('То, что «УЖЕ ЗАКАЗАНО, ЕЩЁ НЕ ПРИШЛО», вычти из заказа.');
   return {text:lines.join('\n'),n:n};
 }
 function fmt(v){return Math.round(v*10)/10;}
@@ -192,22 +196,33 @@ async function catalog(letters){
   var r=t.split('||||').map(function(e){var f=e.replace(/\n/g,'').split('####');return f.length>=4&&/^\d+$/.test(f[0].trim())?{id:f[0].trim(),item:clean(f[2]),unit:clean(f[3])}:null;}).filter(Boolean);
   CAT[letters]=r;return r;
 }
+/* catalog match: exact name = 1; otherwise word overlap, and sizes/numbers (A4, 18MM, 500) must all be the same */
+function nameOf(c){var p=parseItem(c.item);return norm(p.code&&/^\d*$/.test(p.code)?p.name:c.item);}
 function score(row,c){
-  var p=parseItem(c.item),a=norm(row.name),b=norm(p.name||c.item);
-  if(a===b||a===norm(c.item))return 1+(norm(c.unit)===norm(row.unit)?0.5:0);
-  var A=a.split(' '),B=b.split(' '),s=0;A.forEach(function(w){if(B.indexOf(w)>=0)s++;});
-  return s/Math.max(A.length,B.length)+(norm(c.unit)===norm(row.unit)?0.1:0);
+  var a=norm(row.name),b=nameOf(c),bu=norm(c.unit)===norm(row.unit);
+  if(a===b||a===norm(c.item))return bu?1.5:1.2;
+  var A=a.split(' '),B=b.split(' '),inter=0;A.forEach(function(w){if(B.indexOf(w)>=0)inter++;});
+  var uni=A.length+B.length-inter,sc=inter/uni+(bu?0.05:0);
+  var na=A.filter(function(w){return /\d/.test(w);}),nb=B.filter(function(w){return /\d/.test(w);});
+  if(na.some(function(w){return nb.indexOf(w)<0;})||nb.some(function(w){return na.indexOf(w)<0;}))sc=Math.min(sc,0.4);
+  return sc;
 }
 async function findItem(row){
-  var words=norm(row.name).split(' ').filter(function(w){return w.length>=2;}),tries=[row.name,words.slice(0,3).join(' '),words.slice(0,2).join(' '),words[0]||''],all=[],seen={};
+  var words=norm(row.name).split(' ').filter(function(w){return w.length>=2;}),all=[],seen={};
+  var tries=[row.code&&/^\d{6}$/.test(row.code)?row.code:'',row.name,words.slice(0,4).join(' '),words.slice(0,3).join(' ')];
   for(var i=0;i<tries.length;i++){
     if(!tries[i]||tries[i].length<3)continue;
     (await catalog(tries[i])).forEach(function(c){if(!seen[c.id]){seen[c.id]=1;all.push(c);}});
     if(all.some(function(c){return score(row,c)>=1;}))break;
-    if(all.length>=8)break;
   }
+  /* nothing at all: shorter searches, only to offer a choice (never picked by itself) */
+  var more=[words.slice(0,2).join(' '),words[0]&&words[0].length>=4?words[0]:''];
+  for(var k=0;k<more.length&&!all.length;k++){if(more[k]&&more[k].length>=3)(await catalog(more[k])).forEach(function(c){if(!seen[c.id]){seen[c.id]=1;all.push(c);}});}
   all.forEach(function(c){c.s=score(row,c);});all.sort(function(a,b){return b.s-a.s;});
-  row.cands=all.slice(0,12);row.pick=row.cands.length?row.cands[0].id:'';row.exact=!!(row.cands[0]&&row.cands[0].s>=1);
+  row.cands=all.filter(function(c){return c.s>=0.25;}).slice(0,12);
+  var top=row.cands[0];
+  row.exact=!!(top&&top.s>=1);
+  row.pick=top&&top.s>=0.75?top.id:'';   /* not sure → nothing picked, the user chooses */
 }
 
 /* ---------- writing to the case in this tab ---------- */
@@ -291,38 +306,46 @@ function draw(){
     P2.innerHTML='<div class="h">ШАГ 2 · ЗАКАЗ ОТ CLAUDE</div><div class="m">'+tg+'</div><textarea data-paste placeholder="Вставьте ответ Claude с блоком ЗАКАЗ v1">'+esc(S.paste||'')+'</textarea>'+
       '<div><button class="yb" data-a="check">Проверить заказ →</button></div>';
   }else{
-    var ex=targetLines(),exK={};ex.forEach(function(l){exK[keyOf(l)]=l;});
-    var cnt={add:0,dup:0,miss:0};
-    var rows=ROWS.map(function(r,i){
-      var dup=exK[keyOf(r)],c=r.cands||[];
-      var st=r.st?(/^✓/.test(r.st)?'<span class="lb g">'+esc(r.st)+'</span>':/^✗/.test(r.st)?'<span class="lb r">'+esc(r.st)+'</span>':esc(r.st)):
-        r.look?'ищу в каталоге…':!c.length?'<span class="lb r">нет в каталоге</span>':dup?'<span class="lb y">уже есть: '+fmt(dup.req||0)+' '+esc(dup.unit)+' (строка '+esc(dup.no)+')</span>':r.exact?'<span class="lb g">новая строка</span>':'<span class="lb y">проверьте позицию</span>';
-      if(!r.st){if(!c.length)cnt.miss++;else if(dup)cnt.dup++;else cnt.add++;}
-      var sel=c.length?'<select data-pick="'+i+'">'+c.map(function(x){return '<option value="'+x.id+'"'+(x.id===r.pick?' selected':'')+'>'+esc(x.item+', '+x.unit)+'</option>';}).join('')+'</select>':'';
-      var cats=!r.catid?'<select data-catid="'+i+'"><option value="">категория?</option>'+Object.keys(CATN).map(function(k){return '<option value="'+k+'">'+esc(CATN[k])+'</option>';}).join('')+'</select>':esc(CATN[r.catid]||r.catid);
-      return '<tr><td><input type="checkbox" data-on="'+i+'"'+(r.on?' checked':'')+(r.ok?' disabled':'')+' aria-label="Взять строку" style="width:18px;height:18px"></td>'+
-        '<td><b>'+esc(r.name)+(r.unit?', '+esc(r.unit):'')+'</b>'+(r.isNew?' <span class="lb y">новое</span>':'')+'<div class="m">'+cats+(r.comment?' · '+esc(r.comment):'')+'</div>'+sel+'</td>'+
-        '<td><input type="number" min="0" step="any" data-q="'+i+'" value="'+r.qty+'" aria-label="Количество"'+(r.ok?' disabled':'')+'></td><td>'+st+'</td></tr>';
-    }).join('');
+    var G={ok:[],check:[],dup:[],miss:[],look:[],done:[]};ROWS.forEach(function(r,i){G[stateOf(r)].push(i);});
+    var TT={ok:['Готово к добавлению','g'],check:['Сверить позицию — выберите из каталога','y'],dup:['Уже есть в этом кейсе или уже заказано (не беру)','y'],miss:['Нет в каталоге','r'],look:['Ищу в каталоге…',''],done:['Добавлено','g']};
+    function row(i){
+      var r=ROWS[i],c=r.cands||[],st=stateOf(r),b=r.base,oq=openQ(r);
+      var info=[];
+      if(b)info.push('брали '+b.orders+' раз, одобрено '+fmt(b.sanc)+(b.zero?', офис давал 0: '+b.zero:''));
+      if(r.inCase)info.push('<b>в этом кейсе уже '+fmt(r.inCase.req||0)+'</b> (строка '+esc(r.inCase.no)+')');
+      if(oq)info.push('<b>уже заказано: '+b.open.map(function(o){return fmt(o.q)+' в '+esc(o.no)+' ('+esc(o.st)+')';}).join(', ')+'</b>');
+      if(r.st)info.push(esc(r.st));
+      var sel=c.length&&!r.ok?'<select data-pick="'+i+'"><option value="">— не добавлять —</option>'+c.map(function(x){return '<option value="'+x.id+'"'+(x.id===r.pick?' selected':'')+'>'+esc(x.item+', '+x.unit)+'</option>';}).join('')+'</select>':'';
+      var cats=!r.catid?'<select data-catid="'+i+'"><option value="">категория?</option>'+Object.keys(CATN).map(function(k){return '<option value="'+k+'">'+esc(CATN[k])+'</option>';}).join('')+'</select> ':'';
+      return '<tr class="s-'+st+'"><td><input type="checkbox" data-on="'+i+'"'+(r.on?' checked':'')+(r.ok||!r.pick?' disabled':'')+' aria-label="Взять строку" style="width:18px;height:18px"></td>'+
+        '<td><b>'+esc(r.name)+(r.unit?', '+esc(r.unit):'')+'</b>'+(r.isNew?' <span class="lb y">новое</span>':'')+'<div class="m">'+cats+info.join(' · ')+'</div>'+sel+'</td>'+
+        '<td><input type="number" min="0" step="any" data-q="'+i+'" value="'+r.qty+'" aria-label="Количество"'+(r.ok?' disabled':'')+'></td></tr>';
+    }
+    var body='';
+    ['ok','check','dup','miss','look','done'].forEach(function(k){if(!G[k].length)return;body+='<tr><th colspan="3" style="background:#F4F6F8;padding:8px 6px"><span class="lb '+TT[k][1]+'">'+TT[k][0]+' · '+G[k].length+'</span></th></tr>'+G[k].map(row).join('');});
     var on=ROWS.filter(function(r){return r.on&&r.pick&&r.catid&&!r.ok;}).length;
+    var tw=P2.querySelector('.tw'),y=tw?tw.scrollTop:0;
     P2.innerHTML='<div class="h">ПРОВЕРКА ПЕРЕД ЗАПИСЬЮ</div><div class="m">'+tg+'</div>'+
-      '<div class="m"><b>'+cnt.add+'</b> новых · <b>'+cnt.dup+'</b> уже есть в кейсе (по умолчанию не беру) · <b>'+cnt.miss+'</b> нет в каталоге · чужие строки кейса не трогаю</div>'+
-      '<div style="flex:1;overflow:auto"><table><tr><th></th><th>Позиция → в каталоге VMA</th><th>Кол-во</th><th>Статус</th></tr>'+rows+'</table></div>'+
-      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="sb bt" data-a="back" style="border:1px solid #C9D2DC">← Изменить текст</button>'+
+      '<div class="m">Отмечены только точные совпадения с каталогом, которых нет в кейсе и нет в незакрытых заказах. Остальное — по группам ниже. Чужие строки кейса не трогаю.</div>'+
+      '<div class="tw" style="flex:1;overflow:auto"><table>'+body+'</table></div>'+
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="bt" data-a="back" style="border:1px solid #C9D2DC">← Изменить текст</button>'+
       '<button class="pb" data-a="write"'+(T&&on&&!WRITING?'':' disabled')+'>'+(WRITING?'Пишу…':'Добавить '+on+' строк в '+esc(T?T.no:'кейс'))+'</button>'+
       '<span class="m">После записи закладка проверяет каждую строку по ответу VMA. Send в офис — вы сами.</span></div>';
+    var tw2=P2.querySelector('.tw');if(tw2)tw2.scrollTop=y;
   }
 }
+function openQ(r){return r.base&&r.base.open.length?r.base.open.reduce(function(s,o){return s+o.q;},0):0;}
+function stateOf(r){if(r.ok)return 'done';if(r.look)return 'look';if(!r.cands||!r.cands.length)return 'miss';if(r.inCase||openQ(r))return 'dup';if(!r.pick||!r.exact)return 'check';return 'ok';}
 async function check(){
   var ta=R.querySelector('[data-paste]');S.paste=ta?ta.value:S.paste;save();
   var p=parseOrder(S.paste);
   if(!p.length){alert('Не нашёл блок «ЗАКАЗ v1» со строками вида: catid | НАЗВАНИЕ, ЕД | количество | comment');return;}
-  var I=agg(),ex=targetLines(),exK={};ex.forEach(function(l){exK[keyOf(l)]=1;});
-  ROWS=p.map(function(r){var b=I[keyOf(r)];if(b){if(!r.catid)r.catid=b.catid;r.obd=b.obd;}r.on=!exK[keyOf(r)];r.look=true;return r;});
+  var I=agg(),ex=targetLines(),exK={};ex.forEach(function(l){exK[keyOf(l)]=l;});
+  ROWS=p.map(function(r){var b=I[keyOf(r)];if(b){if(!r.catid)r.catid=b.catid;r.obd=b.obd;r.code=b.code;r.base=b;}r.inCase=exK[keyOf(r)]||null;r.on=false;r.look=true;return r;});
   VIEW='check';draw();
   for(var i=0;i<ROWS.length&&document.getElementById(ID);i++){
     var r=ROWS[i];try{await findItem(r);}catch(e){r.cands=[];if(/войти/.test(e.message)){ERR=e.message;}}
-    r.look=false;if(!r.cands.length)r.on=false;draw();
+    r.look=false;r.on=!!(r.exact&&r.pick&&!r.inCase&&!openQ(r));draw();
   }
 }
 R.addEventListener('click',function(e){
@@ -340,7 +363,7 @@ R.addEventListener('change',function(e){
   if(d.y!==undefined){S.years=+e.target.value;save();draw();return;}
   if(d.on!==undefined){ROWS[+d.on].on=e.target.checked;draw();return;}
   if(d.q!==undefined){var v=num(e.target.value);if(v!=null&&v>0)ROWS[+d.q].qty=v;draw();return;}
-  if(d.pick!==undefined){ROWS[+d.pick].pick=e.target.value;ROWS[+d.pick].exact=true;draw();return;}
+  if(d.pick!==undefined){var r=ROWS[+d.pick];r.pick=e.target.value;r.exact=!!r.pick;r.on=!!r.pick;draw();return;}
   if(d.catid!==undefined){ROWS[+d.catid].catid=e.target.value;draw();return;}
 });
 R.addEventListener('input',function(e){if(e.target.dataset.paste!==undefined){S.paste=e.target.value;save();}});
