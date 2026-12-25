@@ -29,7 +29,7 @@ TARGET_SYN = '''<html><body>IN QUEUE: Supply Cases of vessel CLEAN PLANET <form 
 <tr id="TR-1"><td>&nbsp;</td><td>1</td><td><a>, /A4 COPY PAPER 80G, REAM</a><div><i>Comment: <span>2/O</span></i></div><div></div></td><td><div>0.0</div></td><td><div>24.0</div></td><td></td></tr></tbody></table></div>
 <form id="itemform" method="POST"><select id="item_catid" name="item_catid"><option value="9">Stationary</option><option value="20">Safety</option><option value="23">Anti-Piracy</option></select></form></body></html>'''
 CATALOG = [('5001', 'BALL PEN BLUE', 'PCS'), ('5002', 'BALL PEN BLACK', 'PCS'), ('5003', '63 - Stationery/A4 COPY PAPER 80G', 'REAM'), ('5004', 'COVERALL FR SIZE L', 'PCS'),
-           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL')]
+           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL'), ('5008', 'POUCH FILM A-4 20,S/PKT', 'PKT')]
 LOG, POSTS, ADDED = [], [], []
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -75,6 +75,7 @@ ORDER_SYN = '''Вот заказ:
 9 | BALL PEN BLUE, PCS | 60 |
 9 | A4 COPY PAPER 80G, REAM | 30 |
 9 | HIGHLIGHTER YELLOW, PCS | 6 | low use
+9 | POUCH FILM A-4 20,S/PKT, PKT | 2 |
 9 | НОВОЕ: LABEL PRINTER TAPE 12MM, PCS | 4 |
 ```'''
 ORDER_REAL = '''ЗАКАЗ v1
@@ -106,15 +107,15 @@ with sync_playwright() as p:
     if not REAL:
         ok('уже есть: 24' in t, 'paper already in the case shown')
         ok('нет в каталоге' in t, 'new item not in catalog flagged')
-        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 2, 'only pen and highlighter ticked')
+        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 3, 'pen, highlighter and pouch ticked')
     pg.click('#wor [data-a=write]')
     pg.wait_for_function("()=>!/Пишу/.test(document.querySelector('#wor [data-a=write]').innerText)", timeout=20000)
     t2 = pg.inner_text('#wor table')
-    want = 1 if REAL else 2
+    want = 1 if REAL else 3
     ok(len(POSTS) == want and t2.count('✓ добавлено') == want, 'lines written and checked: %d %s' % (len(POSTS), t2.count('✓')))
     ok(all(b['supcid'] == '-779' and b['xid'] == '416154' for b in POSTS), 'written to the case of this tab')
     if not REAL:
-        ok({b['itemid'] for b in POSTS} == {'5001', '5005'} and POSTS[0]['qty_req'] == '60' and POSTS[0]['no'] == '7', 'catalog ids, qty and line number')
+        ok({b['itemid'] for b in POSTS} == {'5001', '5005', '5008'} and POSTS[0]['qty_req'] == '60' and POSTS[0]['no'] == '7', 'catalog ids, qty and line number')
     else:
         ok('уже есть: 20' in t and POSTS[0]['itemid'] == '5006' and POSTS[0]['catid'] == '23', 'eye wash already in the case skipped; sanitizer with its catalog id and category')
     bad = [x for x in LOG if any(k in x[0] for k in ('sendsupc', 'inqrmitem', 'inqupditem')) or (x[0].startswith('POST') and 'inqadditem' not in x[0]) or (isinstance(x[1], dict) and x[1].get('action') in ('doupdate', 'delete', 'add', 'update') and 'supcadmin' == x[0].split('/')[-1])]

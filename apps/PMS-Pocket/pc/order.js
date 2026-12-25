@@ -51,7 +51,7 @@ function html(t){return new DOMParser().parseFromString(t,'text/html');}
 function parseItem(s){
   s=clean(s);var m=/^([^,\/]*),\s*([^\/]*)\/(.*)$/.exec(s),code='',group='',rest=s;
   if(m){code=m[1].trim();group=m[2].trim();rest=m[3].trim();}
-  var u=/^(.*),\s*([A-Z][A-Z\/'.]{0,5})$/.exec(rest);
+  var u=/^(.*),\s*([A-Za-z][A-Za-z\/'.]{0,5})$/.exec(rest);
   return {code:code,group:group,name:u?u[1].trim():rest,unit:u?u[2]:''};
 }
 function norm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();}
@@ -178,8 +178,8 @@ function parseOrder(t){
     var p=l.split('|').map(function(x){return x.trim();});if(p.length<3)return;
     var q=num(p[2]);if(q==null||q<=0)return;
     var cat=p[0],catid=/^\d+$/.test(cat)?cat:(Object.keys(CATN).find(function(k){return norm(CATN[k])===norm(cat);})||'');
-    var nw=/^НОВОЕ:?/i.test(p[1]),it=parseItem(p[1].replace(/^НОВОЕ:?\s*/i,''));
-    if(!it.unit){var u=/,\s*([A-Z][A-Z\/'.]{0,5})$/.exec(p[1]);if(u)it.unit=u[1];}
+    /* the name is copied from the base (already without code and group), so only the unit is split off: names may hold "/" and "," */
+    var nw=/^НОВОЕ:?/i.test(p[1]),raw=p[1].replace(/^НОВОЕ:?\s*/i,'').trim(),u=/^(.*),\s*([A-Za-z][A-Za-z\/'.]{0,5})$/.exec(raw),it={name:u?u[1].trim():raw,unit:u?u[2]:''};
     out.push({catid:catid,name:it.name,unit:it.unit,qty:q,comment:(p[3]||'').replace(/[^\x20-\x7E]/g,'').slice(0,200),isNew:nw});
   });
   return out;
@@ -194,7 +194,7 @@ async function catalog(letters){
 }
 function score(row,c){
   var p=parseItem(c.item),a=norm(row.name),b=norm(p.name||c.item);
-  if(a===b)return 1+(norm(c.unit)===norm(row.unit)?0.5:0);
+  if(a===b||a===norm(c.item))return 1+(norm(c.unit)===norm(row.unit)?0.5:0);
   var A=a.split(' '),B=b.split(' '),s=0;A.forEach(function(w){if(B.indexOf(w)>=0)s++;});
   return s/Math.max(A.length,B.length)+(norm(c.unit)===norm(row.unit)?0.1:0);
 }
