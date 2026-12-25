@@ -175,10 +175,12 @@ function fmt(v){return Math.round(v*10)/10;}
 
 /* ---------- Claude's answer ---------- */
 function parseOrder(t){
-  var L=String(t||'').split(/\r?\n/),on=false,out=[];
+  var L=String(t||'').split(/\r?\n/),out=[];
+  /* the header line is optional: without «ЗАКАЗ v1» every line «категория | позиция | кол-во | …» counts */
+  var on=!L.some(function(l){return /^\W*ЗАКАЗ\s*v1/i.test(l);});
   L.forEach(function(l){
     l=l.replace(/^\s*[-*•]\s*/,'').replace(/`/g,'').trim();
-    if(/^ЗАКАЗ\s*v1/i.test(l)){on=true;return;}
+    if(/^\W*ЗАКАЗ\s*v1/i.test(l)){on=true;return;}
     if(!on||!l||/^</.test(l))return;
     var p=l.split('|').map(function(x){return x.trim();});if(p.length<3)return;
     var q=num(p[2]);if(q==null||q<=0)return;
@@ -345,7 +347,7 @@ function stateOf(r){if(r.ok)return 'done';if(r.look)return 'look';if(!r.cands||!
 async function check(){
   var ta=R.querySelector('[data-paste]');S.paste=ta?ta.value:S.paste;save();
   var p=parseOrder(S.paste);
-  if(!p.length){alert('Не нашёл блок «ЗАКАЗ v1» со строками вида: catid | НАЗВАНИЕ, ЕД | количество | comment');return;}
+  if(!p.length){alert('Не нашёл строк заказа вида: категория | НАЗВАНИЕ, ЕД | количество | comment');return;}
   var I=agg(),ex=targetLines(),exK={};ex.forEach(function(l){exK[keyOf(l)]=l;});
   ROWS=p.map(function(r){var b=I[keyOf(r)];if(b){if(!r.catid)r.catid=b.catid;r.obd=b.obd;r.code=r.code||b.code;r.base=b;}r.inCase=exK[keyOf(r)]||null;r.on=false;r.look=true;return r;});
   VIEW='check';draw();

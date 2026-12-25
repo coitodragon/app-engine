@@ -122,6 +122,11 @@ with sync_playwright() as p:
         pg.set_viewport_size({'width': 1400, 'height': 900})
         ok(y0 > 0 and abs(y - y0) < 5, 'ticking keeps the place in the list (%d → %d)' % (y0, y))
         y=1
+    if not REAL:
+        n0 = pg.evaluate("()=>document.querySelectorAll('#wor [data-on]').length")
+        pg.click('#wor [data-a=back]'); pg.fill('#wor [data-paste]', ORDER_SYN.split('ЗАКАЗ v1')[1]); pg.click('#wor [data-a=check]')
+        pg.wait_for_function("()=>document.querySelector('#wor table')&&!document.querySelector('#wor tr.s-look')", timeout=20000)
+        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]').length") == n0, 'lines read without the «ЗАКАЗ v1» line too')
     pg.click('#wor [data-a=write]')
     pg.wait_for_function("()=>!/Пишу/.test(document.querySelector('#wor [data-a=write]').innerText)", timeout=20000)
     t2 = pg.inner_text('#wor table')
