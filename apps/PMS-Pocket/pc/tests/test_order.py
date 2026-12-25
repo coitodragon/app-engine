@@ -61,7 +61,7 @@ class H(http.server.BaseHTTPRequestHandler):
         LOG.append(('POST ' + u.path, b))
         if u.path != '/vma/supplies/inqadditem.jsp': self.send_response(403); self.end_headers(); return
         POSTS.append(b); it = next(c for c in CATALOG if c[0] == b['itemid'])
-        ADDED.append((b['catid'], ', /%s, %s' % (it[1].split('/')[-1], it[2]), b['qty_req']))
+        ADDED.append((b['catid'], '%s, %s' % (it[1] if it[1].startswith(',') else ', /' + it[1], it[2]), b['qty_req']))
         body = ''.join('<tbody><tr><td colspan="6"><b>C</b> (1 items)</td></tr></tbody><tbody id="TB%s"><tr><td>&nbsp;</td><td>1</td><td><a>%s</a></td><td><div>0.0</div></td><td><div>%s</div></td><td></td></tr></tbody>' % (c, html.escape(i), qq) for c, i, qq in ADDED)
         self.send('<table id="itemstable">%s</table>' % body)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
