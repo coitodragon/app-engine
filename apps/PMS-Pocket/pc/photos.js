@@ -33,7 +33,10 @@ function isPhoto(n){return !/^_/.test(n)&&/\.(jpe?g|png|gif|bmp|heic|pdf)$/i.tes
 /* "12. Fwd Horizontal rollers (3).jpg" -> "Fwd Horizontal rollers" (for jobs without S/N in the name) */
 function label(n){return clean(n.replace(/\.[^.]+$/,'').replace(/^\s*\d+\s*[.)-]\s*/,'').replace(/\(\d+\)\s*$/,'').replace(/\s+(P|S|C|PORT|STBD|CTR)\s*$/i,''));}
 function title(j){var m=clean(j.machine).replace(/^>+\s*/,''),n=clean(j.name).replace(/^>+\s*/,'');return !n||n===m?m:!m||n.indexOf(m)===0?n:m+' - '+n;}
-var FILES=[];   /* File objects chosen */
+/* how many photos a job needs: «…, 2 pieces» → 2, otherwise 1 */
+function need(j){var m=/(\d+)\s*(pieces|pcs|pc|sets?|nos)\b/i.exec(j.name||'');return m?Math.max(1,+m[1]):1;}
+function lack(p){return need(p.j)-p.files.length;}
+var FILES=[],EX={},FILTER='';   /* File objects chosen; EX: photos taken off a job by hand; FILTER: only jobs with a wrong count */
 function groups(){return String(S.group||'').split(';').map(clean).filter(Boolean);}
 function jobs(){var g=groups();return ROWS.filter(function(j){return g.some(function(x){return (j.machine||'').toLowerCase().indexOf(x.toLowerCase())>=0||(j.name||'').toLowerCase().indexOf(x.toLowerCase())>=0;});});}
 var PLAN=[],LOOSE=[],TICK={};
@@ -42,7 +45,7 @@ function match(){
   PLAN=J.map(function(j){
     var k=keyOf(j),mine=FILES.filter(function(f){return isPhoto(f.name)&&fileHas(k,f.name);});
     mine.forEach(function(f){used[f.name]=1;});
-    return {j:j,key:k,files:mine};
+    return {j:j,key:k,files:mine,out:[]};
   });
   /* files without an S/N key: by the text of the file name against the job name */
   FILES.forEach(function(f){
@@ -52,6 +55,8 @@ function match(){
     if(hit.length===1){hit[0].files.push(f);used[f.name]=1;}
   });
   LOOSE=FILES.filter(function(f){return isPhoto(f.name)&&!used[f.name];});
+  /* photos taken off a job by ✕ stay off (crossed out, ↩ puts them back) */
+  PLAN.forEach(function(p){p.out=p.files.filter(function(f){return EX[p.j.id+'|'+f.name];});p.files=p.files.filter(function(f){return !EX[p.j.id+'|'+f.name];});});
   PLAN.forEach(function(p){var id=p.j.id;if(TICK[id]===undefined||!p.files.length)TICK[id]=!!p.files.length&&p.j.queue!=='1';});
 }
 
@@ -138,7 +143,7 @@ async function runJob(p,test){
   var yes=d.querySelector('input[name="done"][value="yes"]');if(yes&&!yes.checked)yes.click();
   var um=d.querySelector('input[name="um"][value="no"]');if(um&&!um.checked)um.click();
   if(S.comment){var c=d.querySelector('textarea[name="comment"]');if(c)c.value=S.comment;}
-  if(test){frame.style.height='60vh';say(p,'ТЕСТ: '+p.files.length+' фото приложено'+(res.extra.length?' + уже были в VMA: '+res.extra.join(', '):'')+', дата '+S.date+'. Проверьте отчёт ниже и нажмите Submit сами — или Закрыть.','y');return 'test';}
+  if(test){frame.style.height='60vh';say(p,'ТЕСТ: '+p.files.length+' фото приложено'+(res.extra.length?' + уже были в VMA: '+res.extra.join(', '):'')+', дата '+S.date+'. Отчёт — в окне VMA под таблицей, там Submit. Или «Отправить …» — эта работа пойдёт первой, фото второй раз не грузятся.','y');return 'test';}
   var submit=d.querySelector('input[type="submit"][value="Submit"]')||byText(d,'input[type="submit"],button',/Submit/i);
   if(!submit)throw new Error('нет кнопки Submit');
   say(p,'отправляю…');submit.click();
@@ -196,6 +201,13 @@ var css='#wph{position:fixed;inset:0;z-index:2147483646;background:#F4F6F8;color
 '#wph .m{color:#44546F;font-size:12px}'+
 '#wph .st2.g{color:#107C10;font-weight:bold}#wph .st2.r{color:#B00020;font-weight:bold}#wph .st2.y{color:#8A6100;font-weight:bold}'+
 '#wph .lb{display:inline-block;font-size:11px;font-weight:bold;border-radius:999px;padding:1px 7px;background:#E9F2FF;color:#0055CC}'+
+'#wph tr.row-r td{background:#FFF1F0}#wph tr.row-o td{background:#FFF7E0}#wph tr.row-v td{background:#F3EEFF}#wph tr.row-g td:first-child{box-shadow:inset 4px 0 #2E9E4F}'+
+'#wph tr.row-r td:first-child{box-shadow:inset 4px 0 #D93025}#wph tr.row-o td:first-child{box-shadow:inset 4px 0 #E8A100}#wph tr.row-v td:first-child{box-shadow:inset 4px 0 #7B4FD6}'+
+'#wph .cnt{display:inline-block;font-size:12px;font-weight:bold;border-radius:999px;padding:1px 8px;margin:0 6px 3px 0}#wph .cnt.g{background:#E3F4E8;color:#1D6B36}#wph .cnt.o{background:#FEF0C7;color:#93370D}#wph .cnt.r{background:#FDE7E5;color:#8C1D13}#wph .cnt.v{background:#EDE6FF;color:#4B2A9E}'+
+'#wph .ph{display:inline-flex;align-items:center;border:1px solid #C9D2DC;border-radius:14px;padding:1px 2px 1px 9px;margin:2px 4px 2px 0;background:#fff}'+
+'#wph .ph a{color:#16202B;text-decoration:none;cursor:pointer}#wph .ph a:hover{text-decoration:underline}'+
+'#wph .ph button{border:0;background:none;color:#B00020;font-weight:bold;padding:0 6px;font-size:14px;min-height:24px}'+
+'#wph .ph.off{opacity:.55}#wph .ph.off a{text-decoration:line-through}#wph .ph.off button{color:#0055CC}'+
 '#wph iframe{width:100%;height:300px;border:1px solid #CBD5E1;margin-top:10px;display:none;background:#fff}';
 R.innerHTML='<style>'+css+'</style><div class="hd"></div><div class="bar"></div><div class="bd"><div data-tb></div><iframe name="wphFrame" title="VMA"></iframe></div>'+
   '<input type="file" data-dir webkitdirectory multiple style="display:none"><input type="file" data-many multiple accept="image/*,.pdf" style="display:none">';
@@ -211,6 +223,8 @@ function drawTop(){
     '<label>Дата выполнения <input type="date" data-k="date" value="'+esc(S.date)+'"></label>'+
     '<label>Комментарий <input type="text" data-k="comment" value="'+esc(S.comment)+'" style="width:220px"></label>'+
     '<span class="m">Фото: <b>'+FILES.length+'</b> · разложено по работам: <b>'+PLAN.reduce(function(s,p){return s+p.files.length;},0)+'</b> · не нашли работу: <b>'+LOOSE.length+'</b></span>'+
+    (FILES.length?'<span class="m">'+[['r','без фото',PLAN.filter(function(p){return !p.files.length;}).length],['o','не хватает',PLAN.filter(function(p){return p.files.length&&lack(p)>0;}).length],['v','лишние',PLAN.filter(function(p){return lack(p)<0;}).length],['g','ровно',PLAN.filter(function(p){return p.files.length&&!lack(p);}).length]].map(function(x){return '<span class="cnt '+x[0]+'">'+x[1]+': '+x[2]+'</span>';}).join(' ')+'</span>':'')+
+    (FILES.length?'<button class="bt" data-a="ff" style="border:1px solid '+(FILTER?'#12355B':'#C9D2DC')+'">'+(FILTER?'Показать все':'Только с проблемами')+'</button>':'')+
     '<button class="bt" data-a="test" style="border:1px solid #C9D2DC"'+(RUN||!go?' disabled':'')+'>Тест: первая работа без Submit</button>'+
     '<button class="pb" data-a="go"'+(RUN||!go?' disabled':'')+'>Отправить '+go+' отчётов</button>';
 }
@@ -222,10 +236,14 @@ function draw(){
   var h='<table><tr><th></th><th>Работа PMS</th><th>Фитинг (из VMA)</th><th>Фото</th><th>Последний раз</th><th>Статус</th></tr>';
   PLAN.forEach(function(p){
     var j=p.j,s=ST[j.id];
-    h+='<tr><td><input type="checkbox" data-tick="'+j.id+'"'+(TICK[j.id]?' checked':'')+(!p.files.length||RUN?' disabled':'')+' aria-label="Отправить" style="width:18px;height:18px"></td>'+
+    if(FILTER&&FILES.length&&p.files.length&&!lack(p))return;
+    var L=lack(p),cl=!FILES.length?'':!p.files.length?'r':L>0?'o':L<0?'v':'g',
+      cnt=!FILES.length?'':'<div class="cnt '+cl+'">'+p.files.length+' из '+need(j)+(cl==='r'?' — нет фото':L>0?' — не хватает '+L:L<0?' — лишних '+(-L):' ✓')+'</div>';
+    h+='<tr class="row-'+cl+'"><td><input type="checkbox" data-tick="'+j.id+'"'+(TICK[j.id]?' checked':'')+(!p.files.length||RUN?' disabled':'')+' aria-label="Отправить" style="width:18px;height:18px"></td>'+
       '<td><b>'+esc(title(j))+'</b>'+(j.queue==='1'?' <span class="lb">IN QUEUE</span>':'')+'<div class="m">'+esc(j.period)+(j.location?' · '+esc(j.location):'')+'</div></td>'+
       '<td>'+(p.key&&!S.keys['j'+j.id]&&serial(j)?'<b>'+esc(p.key)+'</b>':'<input class="k" data-key="'+j.id+'" value="'+esc(p.key)+'" placeholder="нет S/N" aria-label="Ключ"'+(RUN?' disabled':'')+'>')+'</td>'+
-      '<td>'+(p.files.length?esc(p.files.map(function(f){return f.name;}).join(', ')):'<span class="m">—</span>')+'</td>'+
+      '<td>'+cnt+(p.files.length||p.out.length?p.files.map(function(f){return '<span class="ph"><a data-view="'+esc(f.name)+'" title="Открыть фото">'+esc(f.name)+'</a>'+(RUN?'':'<button data-x="'+esc(j.id+'|'+f.name)+'" title="Убрать из этой работы" aria-label="Убрать '+esc(f.name)+'">✕</button>')+'</span>';}).join('')+
+        p.out.map(function(f){return '<span class="ph off"><a data-view="'+esc(f.name)+'">'+esc(f.name)+'</a>'+(RUN?'':'<button data-x="'+esc(j.id+'|'+f.name)+'" title="Вернуть" aria-label="Вернуть '+esc(f.name)+'">↩</button>')+'</span>';}).join(''):'<span class="m">—</span>')+'</td>'+
       '<td>'+esc(j.lastDone||'')+'</td><td><span class="st2 '+(s?s.c:'')+'" data-st="'+j.id+'">'+esc(s?s.t:(p.files.length?'готово':''))+'</span></td></tr>';
   });
   h+='</table>';
@@ -234,7 +252,11 @@ function draw(){
   TB.innerHTML=h;
 }
 R.addEventListener('click',function(e){
+  var x=e.target.closest('[data-x],[data-view]');
+  if(x&&x.dataset.x!==undefined){if(RUN)return;EX[x.dataset.x]=!EX[x.dataset.x];var tb=R.querySelector('.bd'),y=tb.scrollTop;match();draw();tb.scrollTop=y;return;}
+  if(x&&x.dataset.view!==undefined){var f=FILES.find(function(z){return z.name===x.dataset.view;});if(f){var u=URL.createObjectURL(f),w=window.open(u,'_blank');setTimeout(function(){URL.revokeObjectURL(u);},120000);if(!w)alert('Firefox не дал открыть окно — разрешите всплывающие окна для vma.');}return;}
   var t=e.target.closest('[data-a]');if(!t||t.disabled)return;var a=t.dataset.a;
+  if(a==='ff'){FILTER=FILTER?'':'bad';draw();return;}
   if(a==='close'){if(RUN&&!confirm('Остановить и закрыть?'))return;STOP=true;R.remove();return;}
   if(a==='dir')R.querySelector('[data-dir]').click();
   if(a==='many')R.querySelector('[data-many]').click();

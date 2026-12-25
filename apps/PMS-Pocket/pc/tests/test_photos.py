@@ -4,7 +4,7 @@ import http.server, threading, os, urllib.parse, re, json, html, time
 from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 CODE = open(os.path.join(HERE, '..', 'out-photos.js'), encoding='utf-8').read()
-JOBS = {'11': 'Mooring bitt S/N: MF-A02', '12': 'Fwd Horizontal rollers', '13': 'Panama chock S/N: MF-S20'}
+JOBS = {'11': 'Mooring bitt S/N: MF-A02, 2 pieces', '12': 'Fwd Horizontal rollers', '13': 'Panama chock s/n:MF-S20, 2 pieces'}
 ATT = {k: [] for k in JOBS}; SUB = {}; LOG = []
 def job_page(i):
     q = 'IN QUEUE ' + SUB[i] if i in SUB else ''
@@ -63,13 +63,22 @@ with sync_playwright() as pw:
       document.getElementById('wph').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}''')
     pg.wait_for_selector('#wph table', timeout=5000)
     ok(pg.evaluate("()=>document.querySelectorAll('#wph [data-tick]').length") == 3, 'jobs listed after the drop')
-    ok('16. MF-A02 P.jpg, 16. MF-A02 S.jpg' in pg.inner_text('#wph [data-tb]'), 'dropped photos sorted without renaming')
+    tx = pg.inner_text('#wph [data-tb]'); ok('16. MF-A02 P.jpg' in tx and '16. MF-A02 S.jpg' in tx, 'dropped photos sorted without renaming')
     ok(pg.evaluate("()=>[...document.querySelectorAll('#wph [data-tb] td b')].some(b=>b.textContent==='MF-A02')"), 'S/N shown from VMA, nothing to type')
     pg.set_input_files('#wph [data-many]', paths); pg.wait_for_timeout(300)
     t = pg.inner_text('#wph [data-tb]'); bar = pg.inner_text('#wph .bar')
-    ok('16. MF-A02 P.jpg, 16. MF-A02 S.jpg' in t, 'MF-A02 photos sorted to its job by S/N')
+    ok(('16. MF-A02 P.jpg' in t and '16. MF-A02 S.jpg' in t), 'MF-A02 photos sorted to its job by S/N')
     ok('12. Fwd Horizontal rollers (2).jpg' in t and 'Фото без работы (1)' in t and '99. MF-Z99 P.jpg' in t, 'job without S/N matched by name; unknown photo left over')
     ok(pg.evaluate("()=>document.querySelectorAll('#wph [data-tick]:checked').length") == 3, 'jobs with photos ticked')
+    ok('2 из 2 ✓' in t and '1 из 2 — не хватает 1' in t and '2 из 1 — лишних 1' in t, 'counts: MF-A02 ok, MF-S20 one missing, rollers one extra')
+    ok(pg.evaluate("()=>document.querySelectorAll('#wph tr.row-o').length") == 1 and 'не хватает: 1' in bar and 'лишние: 1' in bar, 'rows and summary highlighted')
+    pg.screenshot(path='/tmp/photos_pre.png')
+    # take the extra rollers photo off with ✕, then put it back, then off again
+    pg.click('#wph [data-x="12|12. Fwd Horizontal rollers.jpg"]'); t2 = pg.inner_text('#wph [data-tb]')
+    ok('1 из 1 ✓' in t2 and pg.evaluate("()=>!!document.querySelector('#wph .ph.off')"), 'extra photo taken off with ✕ (crossed out)')
+    pg.click('#wph [data-x="12|12. Fwd Horizontal rollers.jpg"]'); ok('2 из 1' in pg.inner_text('#wph [data-tb]'), '↩ puts it back')
+    pg.click('#wph [data-x="12|12. Fwd Horizontal rollers.jpg"]')
+    pg.click('#wph [data-a=ff]'); ok(pg.evaluate("()=>document.querySelectorAll('#wph [data-tick]').length") == 1, 'filter: only the job with a wrong count'); pg.click('#wph [data-a=ff]')
     pg.fill('#wph [data-k=comment]', 'Inspected, greased'); pg.dispatch_event('#wph [data-k=comment]', 'change')
     pg.fill('#wph [data-k=date]', '2026-12-20'); pg.dispatch_event('#wph [data-k=date]', 'change')
     # untick the third job, then run
@@ -82,7 +91,7 @@ with sync_playwright() as pw:
     st = pg.inner_text('#wph [data-tb]'); print(st[:600])
     ok(SUB.get('11', '').startswith('2026-12-20 done=yes comment=Inspected, greased') and '12' in SUB and '13' not in SUB, 'two reports submitted with date, Done=yes, comment: %s' % SUB)
     ok(ATT['11'] == ['16. MF-A02 P.jpg', '16. MF-A02 S.jpg'], 'no duplicate upload after the test run: %s' % ATT['11'])
-    ok(sorted(ATT['12']) == ['12. Fwd Horizontal rollers (2).jpg', '12. Fwd Horizontal rollers.jpg'], 'rollers photos attached')
+    ok(ATT['12'] == ['12. Fwd Horizontal rollers (2).jpg'], 'rollers: only the photo left after ✕ attached')
     ok(st.count('✓ отправлено') == 2, 'both confirmed on the job page')
     ok(not errs, 'no page errors %s' % errs)
     pg.screenshot(path='/tmp/photos.png'); br.close()
