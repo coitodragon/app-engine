@@ -56,8 +56,15 @@ with sync_playwright() as pw:
     pg.goto(B + '/vma/index')
     pg.evaluate("""rows=>new Promise(ok=>{var r=indexedDB.open('ppf',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>{var t=r.result.transaction('k','readwrite');t.objectStore('k').put({at:Date.now(),rows:rows},'rows');t.oncomplete=()=>{r.result.close();ok()}}})""", rows)
     pg.evaluate(CODE)
-    pg.wait_for_selector('#wph table', timeout=10000)
-    ok(pg.evaluate("()=>document.querySelectorAll('#wph [data-tick]').length") == 3, 'only Mooring Fittings jobs listed')
+    pg.wait_for_function("()=>/Перетащите сюда фото/.test(document.querySelector('#wph [data-tb]').innerText)", timeout=10000)
+    ok('работ «Mooring Fittings»: 3' in pg.inner_text('#wph .hd'), 'only Mooring Fittings jobs counted')
+    # drop two photos on the window, then add the rest by the picker
+    pg.evaluate('''()=>{var dt=new DataTransfer();['16. MF-A02 P.jpg','16. MF-A02 S.jpg'].forEach(n=>dt.items.add(new File([new Uint8Array([255,216,255,217])],n,{type:'image/jpeg'})));
+      document.getElementById('wph').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}''')
+    pg.wait_for_selector('#wph table', timeout=5000)
+    ok(pg.evaluate("()=>document.querySelectorAll('#wph [data-tick]').length") == 3, 'jobs listed after the drop')
+    ok('16. MF-A02 P.jpg, 16. MF-A02 S.jpg' in pg.inner_text('#wph [data-tb]'), 'dropped photos sorted without renaming')
+    ok(pg.evaluate("()=>[...document.querySelectorAll('#wph [data-tb] td b')].some(b=>b.textContent==='MF-A02')"), 'S/N shown from VMA, nothing to type')
     pg.set_input_files('#wph [data-many]', paths); pg.wait_for_timeout(300)
     t = pg.inner_text('#wph [data-tb]'); bar = pg.inner_text('#wph .bar')
     ok('16. MF-A02 P.jpg, 16. MF-A02 S.jpg' in t, 'MF-A02 photos sorted to its job by S/N')

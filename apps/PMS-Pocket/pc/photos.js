@@ -217,13 +217,14 @@ function drawTop(){
 function draw(){
   if(!document.getElementById(ID))return;
   drawTop();
+  if(ROWS.length&&!FILES.length){TB.innerHTML='<div style="margin:30px auto;max-width:640px;border:3px dashed #9FB0C3;border-radius:14px;padding:40px;text-align:center;font-size:17px;color:#33404F">Перетащите сюда фото с обхода (все сразу)<br><span class="m">или нажмите «Выбрать папку с фото» сверху.<br>Переименовывать ничего не нужно: фото «16. MF-A02 P.jpg» само встанет к работе с s/n MF-A02.</span></div>';return;}
   if(!ROWS.length){TB.innerHTML='<div class="m" style="padding:20px">'+esc(MSG||'Читаю PMS…')+'</div>';return;}
-  var h='<table><tr><th></th><th>Работа PMS</th><th>Ключ в имени фото</th><th>Фото</th><th>Последний раз</th><th>Статус</th></tr>';
+  var h='<table><tr><th></th><th>Работа PMS</th><th>Фитинг (из VMA)</th><th>Фото</th><th>Последний раз</th><th>Статус</th></tr>';
   PLAN.forEach(function(p){
     var j=p.j,s=ST[j.id];
     h+='<tr><td><input type="checkbox" data-tick="'+j.id+'"'+(TICK[j.id]?' checked':'')+(!p.files.length||RUN?' disabled':'')+' aria-label="Отправить" style="width:18px;height:18px"></td>'+
       '<td><b>'+esc(title(j))+'</b>'+(j.queue==='1'?' <span class="lb">IN QUEUE</span>':'')+'<div class="m">'+esc(j.period)+(j.location?' · '+esc(j.location):'')+'</div></td>'+
-      '<td><input class="k" data-key="'+j.id+'" value="'+esc(p.key)+'" placeholder="напр. MF-A02" aria-label="Ключ"'+(RUN?' disabled':'')+'></td>'+
+      '<td>'+(p.key&&!S.keys['j'+j.id]&&serial(j)?'<b>'+esc(p.key)+'</b>':'<input class="k" data-key="'+j.id+'" value="'+esc(p.key)+'" placeholder="нет S/N" aria-label="Ключ"'+(RUN?' disabled':'')+'>')+'</td>'+
       '<td>'+(p.files.length?esc(p.files.map(function(f){return f.name;}).join(', ')):'<span class="m">—</span>')+'</td>'+
       '<td>'+esc(j.lastDone||'')+'</td><td><span class="st2 '+(s?s.c:'')+'" data-st="'+j.id+'">'+esc(s?s.t:(p.files.length?'готово':''))+'</span></td></tr>';
   });
@@ -244,11 +245,15 @@ R.addEventListener('click',function(e){
 });
 R.addEventListener('change',function(e){
   var d=e.target.dataset;
-  if(d.dir!==undefined||d.many!==undefined){FILES=[].slice.call(e.target.files).filter(function(f){return isPhoto(f.name);});TICK={};ST={};match();draw();e.target.value='';return;}
+  if(d.dir!==undefined||d.many!==undefined){FILES=[];take(e.target.files);e.target.value='';return;}
   if(d.tick){TICK[d.tick]=e.target.checked;drawTop();return;}
   if(d.key){S.keys['j'+d.key]=clean(e.target.value);save();match();draw();return;}
   if(d.k){S[d.k]=e.target.value;if(d.k==='date')S.dateSet=NOW.toDateString();save();if(d.k==='group')match();draw();}
 });
+function take(list){FILES=FILES.concat([].slice.call(list).filter(function(f){return isPhoto(f.name)&&!FILES.some(function(x){return x.name===f.name&&x.size===f.size;});}));TICK={};ST={};match();draw();}
+R.addEventListener('dragover',function(e){e.preventDefault();R.style.outline='4px dashed #107C10';});
+R.addEventListener('dragleave',function(e){if(e.target===R)R.style.outline='';});
+R.addEventListener('drop',function(e){e.preventDefault();R.style.outline='';if(!RUN&&e.dataTransfer&&e.dataTransfer.files.length)take(e.dataTransfer.files);});
 document.addEventListener('keydown',function onKey(e){if(!document.getElementById(ID)){document.removeEventListener('keydown',onKey,true);return;}if(R.contains(e.target))e.stopPropagation();},true);
 draw();
 try{await loadJobs(false);}catch(e){MSG='Не прочитал PMS: '+e.message;}
