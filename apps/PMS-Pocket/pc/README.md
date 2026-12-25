@@ -83,3 +83,10 @@
 - Вставка ответа → поиск позиции в каталоге `supplies/ajax-list-items.jsp?getItems=1&letters=` (точное совпадение ✓, иначе выбор из списка) → строки, уже имеющиеся в кейсе, не отмечены.
 - Запись — только в кейс, открытый в этой вкладке (страница с itemform: IN QUEUE → Update или новый кейс), ровно как кнопка Add: `supplies/inqgetNewNoForCat.jsp` (номер) + POST `supplies/inqadditem.jsp` (supcid/xid со страницы). Проверка по ответу VMA, ✓/✗. Никогда: sendsupc, doupdate, inqrmitem, inqupditem.
 - Тест: `tests/test_order.py` (синтетика) и `--real DIR` (сохранённые страницы, не в репо).
+
+## «Фото в PMS» (25.12.2026) — Tool 10
+`parse.js + fetch.js + photos.js` → `out-photos.js`. Перенос Photo reports из VMA Lover (Planner → PMS, `pms_photo_runner.js` v1.2 С. Ткаченко).
+- Работы: PMS из кеша «PMS поиск» (IndexedDB `ppf`, моложе 3 ч) или из VMA; фильтр по слову в механизме/названии (по умолчанию «Mooring Fittings», можно «A;B»).
+- Ключ работы: S/N из названия (`S/N: MF-A02`) или вписанный руками (localStorage `wph1.keys`). Фото попадает к работе, если ключ стоит в имени отдельным словом; без S/N — по тексту имени файла («12. Fwd Horizontal rollers (2).jpg»).
+- Отправка во фрейме этой вкладки: ism_pmsact → Manage Attachments → загрузка по одному с проверкой списка (дубли удаляются) → Back → plastinspdateY/M/D, done=yes, um=no, comment → Submit → проверка на странице работы. «Тест» — без Submit.
+- Тест: `tests/test_photos.py` (синтетика).
