@@ -29,7 +29,7 @@ TARGET_SYN = '''<html><body>IN QUEUE: Supply Cases of vessel CLEAN PLANET <form 
 <tr id="TR-1"><td>&nbsp;</td><td>1</td><td><a>, /A4 COPY PAPER 80G, REAM</a><div><i>Comment: <span>2/O</span></i></div><div></div></td><td><div>0.0</div></td><td><div>24.0</div></td><td></td></tr></tbody></table></div>
 <form id="itemform" method="POST"><select id="item_catid" name="item_catid"><option value="9">Stationary</option><option value="20">Safety</option><option value="23">Anti-Piracy</option></select></form></body></html>'''
 CATALOG = [('5001', 'BALL PEN BLUE', 'PCS'), ('5002', 'BALL PEN BLACK', 'PCS'), ('5003', '63 - Stationery/A4 COPY PAPER 80G', 'REAM'), ('5004', 'COVERALL FR SIZE L', 'PCS'),
-           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL'), ('5008', 'POUCH FILM A-4 20,S/PKT', 'PKT'), ('5009', 'SCISSORS PAPER 155MM', 'PRS'), ('5010', 'MARGARINE 400G', 'PCS'), ('5011', ', STATIONARY OTHER/PILOT PEN, V5, BLACK', 'PC')]
+           ('5005', 'HIGHLIGHTER YELLOW', 'PCS'), ('5006', 'HAND SANITIZER 100ML', 'PC'), ('5007', 'EYE WASH 330ML', 'BTL'), ('5008', 'POUCH FILM A-4 20,S/PKT', 'PKT'), ('5009', 'SCISSORS PAPER 155MM', 'PRS'), ('5010', 'MARGARINE 400G', 'PCS'), ('5011', ', STATIONARY OTHER/PILOT PEN, V5, BLACK', 'PC'), ('5012', '510166, 51 - Brushes/BRUSH RADIATOR ANGLE 40MM', 'PCS')]
 LOG, POSTS, ADDED = [], [], []
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -61,7 +61,7 @@ class H(http.server.BaseHTTPRequestHandler):
         LOG.append(('POST ' + u.path, b))
         if u.path != '/vma/supplies/inqadditem.jsp': self.send_response(403); self.end_headers(); return
         POSTS.append(b); it = next(c for c in CATALOG if c[0] == b['itemid'])
-        ADDED.append((b['catid'], '%s, %s' % (it[1] if it[1].startswith(',') else ', /' + it[1], it[2]), b['qty_req']))
+        ADDED.append((b['catid'], '%s, %s' % (it[1] if it[1].startswith(',') or it[1][:6].isdigit() else ', /' + it[1], it[2]), b['qty_req']))
         body = ''.join('<tbody><tr><td colspan="6"><b>C</b> (1 items)</td></tr></tbody><tbody id="TB%s"><tr><td>&nbsp;</td><td>1</td><td><a>%s</a></td><td><div>0.0</div></td><td><div>%s</div></td><td></td></tr></tbody>' % (c, html.escape(i), qq) for c, i, qq in ADDED)
         self.send('<table id="itemstable">%s</table>' % body)
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -77,6 +77,7 @@ ORDER_SYN = '''Вот заказ:
 9 | HIGHLIGHTER YELLOW, PCS | 6 | low use
 9 | SCISSORS PAPER 185MM, PRS | 2 |
 9 | PILOT PEN, V5, BLACK, PC | 6 |
+Safety | 510166 BRUSH RADIATOR ANGLE, PCS | 12 |
 9 | POUCH FILM A-4 20,S/PKT, PKT | 2 |
 9 | НОВОЕ: LABEL PRINTER TAPE 12MM, PCS | 4 |
 ```'''
@@ -111,7 +112,7 @@ with sync_playwright() as p:
         ok('Нет в каталоге · 1' in t, 'new item not in catalog flagged')
         ok('уже заказано: 24 в V-60/26 (Waiting for Delivery)' in t and 'уже заказано: 80 в V-60/26' in t, 'highlighter and pen still coming in an open case')
         ok('Сверить позицию' in t and pg.evaluate("()=>document.querySelector('#wor [data-pick]') && [...document.querySelectorAll('#wor tr.s-check [data-pick]')].every(s=>s.value==='')"), 'scissors 185 vs 155 not picked by itself')
-        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 2, 'only exact and not ordered yet: pouch and Pilot V5 (group in catalog name) ticked')
+        ok(pg.evaluate("()=>document.querySelectorAll('#wor [data-on]:checked').length") == 3, 'only exact and not ordered yet: pouch and Pilot V5 (group in catalog name) ticked')
         pg.set_viewport_size({'width': 1400, 'height': 420}); pg.wait_for_timeout(200)
         pg.evaluate("()=>{var w=document.querySelector('#wor .tw');w.scrollTop=w.scrollHeight;}")
         y0=pg.evaluate("()=>document.querySelector('#wor .tw').scrollTop")
@@ -124,11 +125,11 @@ with sync_playwright() as p:
     pg.click('#wor [data-a=write]')
     pg.wait_for_function("()=>!/Пишу/.test(document.querySelector('#wor [data-a=write]').innerText)", timeout=20000)
     t2 = pg.inner_text('#wor table')
-    want = 1 if REAL else 2
+    want = 1 if REAL else 3
     ok(len(POSTS) == want and t2.count('✓ добавлено') == want, 'lines written and checked: %d %s' % (len(POSTS), t2.count('✓')))
     ok(all(b['supcid'] == '-779' and b['xid'] == '416154' for b in POSTS), 'written to the case of this tab')
     if not REAL:
-        ok({b['itemid'] for b in POSTS} == {'5008', '5011'} and {b['qty_req'] for b in POSTS} == {'2', '6'} and POSTS[0]['no'] == '7', 'catalog ids, qty and line number')
+        ok({b['itemid'] for b in POSTS} == {'5008', '5011', '5012'} and {b['qty_req'] for b in POSTS} == {'2', '6', '12'} and any(b['itemid'] == '5012' and b['catid'] == '20' for b in POSTS) and POSTS[0]['no'] == '7', 'catalog ids, qty and line number')
     else:
         ok('в этом кейсе уже 20' in t and POSTS[0]['itemid'] == '5006' and POSTS[0]['catid'] == '23', 'eye wash already in the case skipped; sanitizer with its catalog id and category')
     bad = [x for x in LOG if any(k in x[0] for k in ('sendsupc', 'inqrmitem', 'inqupditem')) or (x[0].startswith('POST') and 'inqadditem' not in x[0]) or (isinstance(x[1], dict) and x[1].get('action') in ('doupdate', 'delete', 'add', 'update') and 'supcadmin' == x[0].split('/')[-1])]

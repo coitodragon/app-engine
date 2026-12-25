@@ -184,8 +184,10 @@ function parseOrder(t){
     var q=num(p[2]);if(q==null||q<=0)return;
     var cat=p[0],catid=/^\d+$/.test(cat)?cat:(Object.keys(CATN).find(function(k){return norm(CATN[k])===norm(cat);})||'');
     /* the name is copied from the base (already without code and group), so only the unit is split off: names may hold "/" and "," */
-    var nw=/^НОВОЕ:?/i.test(p[1]),raw=p[1].replace(/^НОВОЕ:?\s*/i,'').trim(),u=/^(.*),\s*([A-Za-z][A-Za-z\/'.]{0,5})$/.exec(raw),it={name:u?u[1].trim():raw,unit:u?u[2]:''};
-    out.push({catid:catid,name:it.name,unit:it.unit,qty:q,comment:(p[3]||'').replace(/[^\x20-\x7E]/g,'').slice(0,200),isNew:nw});
+    var nw=/^НОВОЕ:?/i.test(p[1]),raw=p[1].replace(/^НОВОЕ:?\s*/i,'').trim(),cm=/^(\d{6})\s+(.+)$/.exec(raw),code='';
+    if(cm){code=cm[1];raw=cm[2];}   /* "510166 BRUSH RADIATOR ANGLE 40MM, PCS": catalog code first (from a delivery note) */
+    var u=/^(.*),\s*([A-Za-z][A-Za-z\/'.]{0,5})$/.exec(raw),it={name:u?u[1].trim():raw,unit:u?u[2]:'',code:code};
+    out.push({catid:catid,code:it.code,name:it.name,unit:it.unit,qty:q,comment:(p[3]||'').replace(/[^\x20-\x7E]/g,'').slice(0,200),isNew:nw});
   });
   return out;
 }
@@ -201,6 +203,7 @@ async function catalog(letters){
 /* catalog text is "<code>, <group>/<name>" (code may be empty); the unit comes separately */
 function nameOf(c){return norm(String(c.item).replace(/^\s*\d*\s*,[^\/]*\//,''));}
 function score(row,c){
+  if(row.code&&new RegExp('^\\s*'+row.code+'\\b').test(c.item))return 1.5;   /* same catalog code */
   var a=norm(row.name),b=nameOf(c),bu=norm(c.unit)===norm(row.unit);
   var au=norm(row.name+' '+row.unit),bu2=norm(b+' '+c.unit);
   if(a===b||a===norm(c.item)||au===bu2||au===b)return bu||au===bu2||au===b?1.5:1.2;
@@ -344,7 +347,7 @@ async function check(){
   var p=parseOrder(S.paste);
   if(!p.length){alert('Не нашёл блок «ЗАКАЗ v1» со строками вида: catid | НАЗВАНИЕ, ЕД | количество | comment');return;}
   var I=agg(),ex=targetLines(),exK={};ex.forEach(function(l){exK[keyOf(l)]=l;});
-  ROWS=p.map(function(r){var b=I[keyOf(r)];if(b){if(!r.catid)r.catid=b.catid;r.obd=b.obd;r.code=b.code;r.base=b;}r.inCase=exK[keyOf(r)]||null;r.on=false;r.look=true;return r;});
+  ROWS=p.map(function(r){var b=I[keyOf(r)];if(b){if(!r.catid)r.catid=b.catid;r.obd=b.obd;r.code=r.code||b.code;r.base=b;}r.inCase=exK[keyOf(r)]||null;r.on=false;r.look=true;return r;});
   VIEW='check';draw();
   for(var i=0;i<ROWS.length&&document.getElementById(ID);i++){
     var r=ROWS[i];try{await findItem(r);}catch(e){r.cands=[];if(/войти/.test(e.message)){ERR=e.message;}}
