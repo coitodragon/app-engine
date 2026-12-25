@@ -148,7 +148,8 @@ function agg(){
   return I;
 }
 /* a case not closed yet: the items are still coming (Waiting for Delivery, Pending…) */
-function isOpen(c){return c.st&&!/clos|cancel|reject|deliver(ed)?\s*$|received/i.test(c.st);}
+/* «Waiting for Invoice» = delivered, the office waits for the bill; only these statuses mean the items are still coming */
+function isOpen(c){var st=c.st||'';if(/invoice|clos|cancel|reject|receiv|delivered|complete/i.test(st))return false;return /waiting for delivery|pending|not processed|process|quot|order|approv|sent|new/i.test(st);}
 function catsAvail(I){var n={};for(var k in I){n[I[k].catid]=(n[I[k].catid]||0)+1;}return n;}
 function mmyy(d){return d?d.slice(4,6)+'.'+d.slice(0,4):'?';}
 function baseText(){
@@ -197,10 +198,12 @@ async function catalog(letters){
   CAT[letters]=r;return r;
 }
 /* catalog match: exact name = 1; otherwise word overlap, and sizes/numbers (A4, 18MM, 500) must all be the same */
-function nameOf(c){var p=parseItem(c.item);return norm(p.code&&/^\d*$/.test(p.code)?p.name:c.item);}
+/* catalog text is "<code>, <group>/<name>" (code may be empty); the unit comes separately */
+function nameOf(c){return norm(String(c.item).replace(/^\s*\d*\s*,[^\/]*\//,''));}
 function score(row,c){
   var a=norm(row.name),b=nameOf(c),bu=norm(c.unit)===norm(row.unit);
-  if(a===b||a===norm(c.item))return bu?1.5:1.2;
+  var au=norm(row.name+' '+row.unit),bu2=norm(b+' '+c.unit);
+  if(a===b||a===norm(c.item)||au===bu2||au===b)return bu||au===bu2||au===b?1.5:1.2;
   var A=a.split(' '),B=b.split(' '),inter=0;A.forEach(function(w){if(B.indexOf(w)>=0)inter++;});
   var uni=A.length+B.length-inter,sc=inter/uni+(bu?0.05:0);
   var na=A.filter(function(w){return /\d/.test(w);}),nb=B.filter(function(w){return /\d/.test(w);});
@@ -243,7 +246,7 @@ async function write(){
       var t=await req(ROOT+'/supplies/inqadditem.jsp',{supcid:T.supcid,catid:r.catid,no:no,itemid:r.pick,qty_obd:r.obd==null?'0':String(r.obd),qty_req:String(r.qty),comment:r.comment||'',xid:T.xid,rndval:String(Date.now())});
       var d=html(t),er=d.getElementById('errorpage');
       if(er)throw new Error(clean(er.textContent).slice(0,160)||'VMA вернула ошибку');
-      var want=norm(parseItem(c.item||r.name).name),got=parseLines(d).some(function(l){return norm(l.name)===want&&l.catid===r.catid&&Math.abs((l.req||0)-r.qty)<1e-6;});
+      var want=c.item?nameOf(c):norm(r.name),got=parseLines(d).some(function(l){return norm(l.name)===want&&l.catid===r.catid&&Math.abs((l.req||0)-r.qty)<1e-6;});
       r.ok=got;r.st=got?'✓ добавлено':'✗ VMA не показала строку — проверьте кейс';last=t;
     }catch(e){r.ok=false;r.st='✗ '+e.message;}
     draw();
