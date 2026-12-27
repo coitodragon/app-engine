@@ -226,8 +226,11 @@ function todayN(){return new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate()
 var RUN=false,STOP=false,ERR='',PROG={pages:0,bodies:0},LASTDRAW=0;
 function alive(){return !!document.getElementById(ID)&&!STOP;}
 async function saveFS(){await kPut('fs',FS);}
+/* texts are read by themselves only for the last 6 months (lighter on VMA); older ones after «Тексты старых писем» */
+function txtCut(){if(S.oldTxt)return 0;var d=new Date();d.setMonth(d.getMonth()-6);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
+function oldLeft(){var c=txtCut(),n=0;if(!c)return 0;for(var k in M){var m=M[k];if(m.rd&&m.b===undefined&&(m.e||0)<2&&m.d<c)n++;}return n;}
 function bodyQueue(){
-  var q=[];for(var k in M){var m=M[k];if(m.rd&&m.b===undefined&&(m.e||0)<2)q.push(m);}
+  var q=[],cut=txtCut();for(var k in M){var m=M[k];if(m.rd&&m.b===undefined&&(m.e||0)<2&&m.d>=cut)q.push(m);}
   return q.sort(function(a,b){return b.d-a.d||b.n-a.n;});
 }
 async function readPage(fid,p){
@@ -380,8 +383,8 @@ function status(){
   if(RUN){
     var left=bodyQueue().length,fl=folderIds().filter(function(f){return !(FS[f]&&FS[f].done);}).length;
     h+=' · <b>читаю VMA</b>'+(LISTING?' списки (папок осталось '+fl+')':'')+' · тексты <span class="bar"><i style="width:'+(c.txt+left?Math.round(c.txt*100/(c.txt+left)):0)+'%"></i></span>осталось '+left+' <button class="lk" data-a="stop">Стоп</button>';
-  }else h+=' <button class="lk" data-a="sync" title="Прочитать новые письма и дочитать тексты">↻ Новые письма</button> <button class="lk" data-a="full" title="Перечитать списки всех папок заново">Перечитать все списки</button>';
-  var lt=S.last?new Date(S.last):null;if(lt)h+=' <span class="m">обновлено '+pad(lt.getDate())+'.'+pad(lt.getMonth()+1)+' '+pad(lt.getHours())+':'+pad(lt.getMinutes())+'</span>';
+  }else h+=(oldLeft()?' <button class="lk" data-a="old" title="Тексты писем старше 6 месяцев: VMA отдаёт их по одному, это долго — запускайте в спокойное время">Тексты старых писем ('+oldLeft()+')</button>':'')+' <button class="lk" data-a="sync" title="Прочитать новые письма и дочитать тексты">↻ Новые письма</button> <button class="lk" data-a="full" title="Перечитать списки всех папок заново">Перечитать все списки</button>';
+  var lt=S.last?new Date(S.last):null,od=lt&&Date.now()-S.last>864e5;if(lt)h+=' <span class="m"'+(od?' style="background:#FFE2BD;color:#7F3D00;padding:1px 6px;border-radius:4px"':'')+'>обновлено '+pad(lt.getDate())+'.'+pad(lt.getMonth()+1)+' '+pad(lt.getHours())+':'+pad(lt.getMinutes())+(od?' — старше суток, нажмите ↻ Новые письма':'')+'</span>';
   if(ERR)h+=' <b style="color:#8C1D13">'+esc(ERR)+'</b>';
   if(Q.value.trim())h+='<span style="margin-left:auto">Найдено: <b>'+RES.length+'</b> переписок · <b>'+RES.reduce(function(s,t){return s+t.hits;},0)+'</b> писем'+(RES.alts?' · '+esc(RES.alts):'')+(RES.stale?' <button class="lk" data-a="re">обновить выдачу</button>':'')+'</span>';
   ST.innerHTML=h;
@@ -510,6 +513,7 @@ R.addEventListener('click',function(e){
   if(a==='close')return close();
   if(a==='stop'){STOP=true;status();return;}
   if(a==='sync'){if(!RUN)go(false);return;}
+  if(a==='old'){if(!RUN){S.oldTxt=true;saveS();go(false);}return;}
   if(a==='full'){if(!RUN&&confirm('Перечитать списки всех папок заново? Тексты уже прочитанных писем останутся, это займёт время.'))go(true);return;}
   if(a==='re'){search();return;}
   if(a==='ai')return aiDialog();
@@ -518,6 +522,7 @@ R.addEventListener('click',function(e){
 });
 async function go(full){await sync(full);if(!ERR){S.last=Date.now();saveS();}selects();search();}
 selects();search();
-if(!Object.keys(M).length)TV.innerHTML='<div class="msg">Первый запуск: читаю списки всех папок и тексты прочитанных писем, самые новые первыми. Это долго (тысячи писем), но один раз — дальше только новые. Поиск работает уже по прочитанному. Можно закрыть и открыть позже — продолжу с того места.</div>';
-go(false);
+/* opening reads nothing from VMA: the saved copy is searched; VMA is read only by ↻ Новые письма */
+if(!Object.keys(M).length)TV.innerHTML='<div class="msg">Копии почты на этом ПК ещё нет. Нажмите <b>↻ Новые письма</b> вверху: закладка прочитает списки всех папок и тексты прочитанных писем за последние 6 месяцев, по одному письму, самые новые первыми. Это долго — лучше в спокойное время; можно закрыть и продолжить потом.</div>';
+status();
 })();

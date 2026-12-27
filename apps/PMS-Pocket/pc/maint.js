@@ -168,6 +168,8 @@ if(!M||!M.aa){M=fresh(lsGet(LKEY));}
 function save(){lsSet(KEY,M);}
 function item(t,src){return {t:t,src:src};}
 var DEFS=null,WP=null,TAB='def',DLG=null,BUSY=false,STF={P:1,U:1,R:1},ONLYDD=false,Q='';
+/* defects with Remarks are kept as a copy (wmr1defs): opening reads nothing from VMA, ↻ reads them again */
+var DKEY='wmr1defs',DAT=0,DLOAD=false;
 /* search: every word must be found (number, description, type, whole Remarks for defects) */
 function hit(text){var w=Q.toLowerCase().split(/\s+/).filter(Boolean);if(!w.length)return true;var t=String(text||'').toLowerCase();return w.every(function(x){return t.indexOf(x)>=0;});}
 
@@ -246,7 +248,8 @@ function render(){
   if(TAB==='def'){
     right+='<div class="bt" style="padding-top:8px">'+[['P','Pending'],['U','Underway'],['R','Reopen']].map(function(s){return '<button class="b'+(STF[s[0]]?' on':'')+'" data-stf="'+s[0]+'">'+s[1]+'</button>';}).join('')+
       '<button class="b'+(ONLYDD?' on':'')+'" data-a="onlydd">Только в DD</button><button class="b" data-a="rdef">↻</button><a class="b" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" href="'+esc(location.origin+ROOT+'/dfct/dfmgmt?action=add&vslid='+encodeURIComponent(VSL||''))+'">+ Новый дефект в VMA ↗</a></div>';
-    if(!DEFS)right+='<div class="mut" style="padding:10px 0">читаю…</div>';
+    if(DAT&&!DLOAD){var dd=new Date(DAT),old=Date.now()-DAT>864e5;right+='<div class="mut" style="padding:4px 0;'+(old?'color:#7F3D00;background:#FFE2BD;border-radius:4px;padding:2px 6px':'')+'">дефекты: копия от '+pad(dd.getDate())+'.'+pad(dd.getMonth()+1)+' '+pad(dd.getHours())+':'+pad(dd.getMinutes())+(old?' — старше суток, нажмите ↻':'')+'</div>';}
+    if(!DEFS)right+='<div class="mut" style="padding:10px 0">'+(DLOAD?'читаю…':'Копии дефектов на этом ПК нет — нажмите <b>↻</b>: прочитаю дефекты и их Remarks из VMA, по одному.')+'</div>';
     else right+=DEFS.filter(function(d){var s=d.status[0];return STF[s]&&(!ONLYDD||M.dd_ids[d.no])&&hit([d.no,d.full,d.desc,d.type,d.status,d.remarks].join(' '))&&++cnt;}).map(function(d){
       var p=d.last&&d.last.pr!=null?esc(clean(d.last.pr)):'—',inDD=!!M.dd_ids[d.no];
       return '<div class="row"><div class="l1"><b>'+esc(d.no)+'</b><span class="pl s'+esc(d.status[0])+'">'+esc(d.status)+'</span><span class="mut">'+esc(d.type)+' · до '+esc(d.due)+'</span><b style="margin-left:auto">'+p+'</b></div>'+
@@ -298,14 +301,15 @@ function add(k,t,src){
 }
 
 async function loadDefects(){
-  DEFS=null;render();
+  if(DLOAD)return;DLOAD=true;DEFS=null;render();
   try{
     var L=await readDefects();say('Дефектов в VMA: '+L.length+' — читаю Remarks…');
     var n=0;await pool(L,async function(d){try{await readDefect(d);}catch(e){d.err=e.message;}n++;if(n%4===0)say('Читаю Remarks: '+n+' из '+L.length+'…');},3);
     DEFS=L;var bad=L.filter(function(d){return d.err;}).length;
     say('Дефектов: '+L.length+(bad?', Remarks не прочитаны у '+bad:'')+'. Неделя '+M.week+', письмо от '+M.date+'.',!!bad);
-  }catch(e){DEFS=[];say('Дефекты: '+e.message,true);}
-  render();
+    DAT=Date.now();lsSet(DKEY,{at:DAT,vsl:VSL,list:L});
+  }catch(e){var c=lsGet(DKEY);DEFS=c&&c.list?c.list:[];say('Дефекты: '+e.message+(c&&c.list?' — показываю копию':''),true);}
+  DLOAD=false;render();
 }
 async function loadWP(){
   WP=null;var to=parseDmy(M.date)||FRI,from=new Date(to.getFullYear(),to.getMonth(),to.getDate()-6);
@@ -357,7 +361,7 @@ R.addEventListener('input',function(e){
   if(ds.sf&&DLG){DLG.f[ds.sf]=t.value;var pb=$('[data-blk]');DLG.block='==============================\n- Progress of Work: '+DLG.f.pr+'\n- Reason for Delay or not done as planned: '+DLG.f.reason+'\n- Planning of Job: '+DLG.f.plan+'\n- Expected Completion: '+DLG.f.exp+'\n- Extension required: '+DLG.f.ext;if(pb)pb.textContent=DLG.block;}
 });
 R.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){if(DLG){DLG=null;render();}else R.remove();}},true);
+var DC=lsGet(DKEY);if(DC&&DC.list){DEFS=DC.list;DAT=DC.at||0;if(!VSL&&DC.vsl)VSL=DC.vsl;}
 render();
-if(!M.from)say('Нет прошлого письма — нажмите «Вставить прошлое письмо…» внизу слева (один раз). Читаю дефекты…');
-loadDefects();
+if(!M.from)say('Нет прошлого письма — нажмите «Вставить прошлое письмо…» внизу слева (один раз).'+(DEFS?'':' Дефекты — кнопкой ↻ справа.'));
 })();

@@ -146,7 +146,7 @@ document.body.appendChild(R);
 var Q=R.querySelector('input.q'),CH=R.querySelector('.chips'),ST=R.querySelector('.st'),BD=R.querySelector('.bd');
 Q.value=S.q||'';setTimeout(function(){Q.focus();Q.select();},50);
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-var CASES=[],ITEMS={},ERR={},OPEN={},busy=false,stop=false,done=0,todo=0;
+var CASES=[],ITEMS={},ERR={},OPEN={},busy=false,stop=false,done=0,todo=0,LAST=0;
 function isClosed(c){return /^CLO|^CAN|clos|cancel/i.test(c.st+' '+c.stFull);}
 function chips(){
   var h='';
@@ -157,7 +157,9 @@ function chips(){
 function status(){
   var h='';
   if(busy)h+='Читаю позиции кейсов <span class="bar"><i style="width:'+(todo?Math.round(done*100/todo):0)+'%"></i></span>'+done+' из '+todo+' · поиск уже работает по прочитанным · <a href="#" data-a="stop">стоп</a>';
-  else{var n=CASES.filter(function(c){return ITEMS[c.key];}).length;h+='Кейсов: '+CASES.length+', с позициями: '+n+'.';}
+  else if(!CASES.length)h+='Копии кейсов на этом ПК нет — нажмите <b>↻ Обновить</b>: закладка прочитает их из VMA по одному (первый раз — несколько минут).';
+  else{var n=CASES.filter(function(c){return ITEMS[c.key];}).length,od=LAST&&Date.now()-LAST>864e5,dt=LAST?new Date(LAST):null;
+    h+='Кейсов: '+CASES.length+', с позициями: '+n+'.'+(dt?' <span style="'+(od?'background:#FFE2BD;color:#7F3D00;padding:1px 6px;border-radius:4px':'color:#626F86')+'">копия от '+('0'+dt.getDate()).slice(-2)+'.'+('0'+(dt.getMonth()+1)).slice(-2)+' '+('0'+dt.getHours()).slice(-2)+':'+('0'+dt.getMinutes()).slice(-2)+(od?' — старше суток, нажмите ↻ Обновить':'')+'</span>':'');}
   for(var k in ERR)if(k.indexOf(':')<0)h+=' <b style="color:#AE2E24">'+SRC[k].name+': '+esc(ERR[k])+'</b>';
   if(S.mode==='none')h+=' <b style="color:#A54800">Позиции внутри категорий VMA не раскрыла — ищу по названиям категорий, комментариям и шапке.</b>';
   ST.innerHTML=h;
@@ -232,11 +234,11 @@ async function load(full){
       cases=cases.concat(got);
     }catch(e){ERR[k]=k==='spare'&&!S.lists.spare?'не нашёл список — откройте Spare Cases в VMA и нажмите закладку там':e.message;}
   }
-  CASES=cases;
+  CASES=cases;LAST=Date.now();await dbPut('_list',{at:LAST,cases:CASES});
   for(var i=0;i<CASES.length;i++){var v=await dbGet(CASES[i].key);if(v)ITEMS[CASES[i].key]=v;}
   render();
-  /* what to read: never read, or still open / status changed (closed cases do not change) */
-  var need=CASES.filter(function(c){var v=ITEMS[c.key];return full||!v||v.st!==c.st||(!isClosed(c)&&Date.now()-v.at>3600e3);});
+  /* what to read: never read, status changed, or still open and read more than 12 h ago (closed cases do not change) */
+  var need=CASES.filter(function(c){var v=ITEMS[c.key];return full||!v||v.st!==c.st||(!isClosed(c)&&Date.now()-v.at>12*3600e3);});
   /* open cases first, then newest (list order) */
   need=need.filter(function(c){return !isClosed(c);}).concat(need.filter(isClosed));
   todo=need.length;done=0;status();
@@ -255,5 +257,11 @@ async function load(full){
   Object.keys(ERR).forEach(function(k){if(k.indexOf(':')>0)delete ERR[k];});
   render();
 }
-load(false);
+/* opening reads nothing from VMA: the saved copy (list + items) is shown; VMA is read only by ↻ Обновить / ↻ Всё */
+async function openCopy(){
+  var L=await dbGet('_list');
+  if(L&&L.cases&&L.cases.length){CASES=L.cases;LAST=L.at||0;for(var i=0;i<CASES.length;i++){var v=await dbGet(CASES[i].key);if(v)ITEMS[CASES[i].key]=v;}}
+  render();
+}
+openCopy();
 })();

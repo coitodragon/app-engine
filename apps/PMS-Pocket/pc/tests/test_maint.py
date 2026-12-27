@@ -36,12 +36,13 @@ def saf2_page(k):
                 % (n, cn, n, t, n, ''.join('<option%s>%s</option>' % (' selected' if o in dp else '', o) for o in ['Deck', 'Engine', 'Galley', 'Accommodation'])) for n, (cn, dp, t) in enumerate(ts, 1))
     return '<html><body>%s</body></html>' % h
 LAST = open(os.path.join(HERE, 'maint_last_mail.txt'), encoding='utf-8').read()
-LOG = {'post': 0}
+LOG = {'post': 0, 'df': 0}
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, b):
         e = b.encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(e)
     def do_GET(self):
+        if '/dfct/dfmgmt' in self.path: LOG['df'] += 1
         u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
         if u.path == '/vma/dfct/dfmgmt':
             if q.get('action') == ['update']: return self.send(defect_page(q['id'][0]))
@@ -62,6 +63,9 @@ with sync_playwright() as pw:
     br = pw.chromium.launch(); pg = br.new_page(viewport={'width': 1500, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto('http://127.0.0.1:%d/vma/index' % srv.server_port); pg.evaluate('localStorage.clear()'); pg.add_script_tag(content=CODE)
     msg = lambda: pg.locator('#wmr [data-m]').inner_text()
+    pg.wait_for_timeout(1500)
+    ok(LOG['df'] == 0 and 'Копии дефектов на этом ПК нет' in pg.inner_text('#wmr'), 'first open reads no defects by itself')
+    pg.click('#wmr [data-a=rdef]')
     pg.wait_for_function("/Дефектов:/.test(document.querySelector('#wmr [data-m]').textContent)", timeout=60000)
     ok('Дефектов: 4' in msg() and 'Неделя 51' in msg() and '18/12/2026' in msg(), 'defects read, week 51 / 18.12 | ' + msg())
     pg.click('#wmr [data-a=paste]'); pg.fill('#wmr [data-pastebox]', LAST); pg.click('#wmr [data-a=pasteok]')
@@ -102,8 +106,9 @@ with sync_playwright() as pw:
         ok(h in mail, 'mail has ' + h.split('\n')[0])
     ok('Typed by hand.' in mail, 'typed item in mail')
     # reopen keeps the draft
-    pg.evaluate("document.getElementById('wmr').remove()"); pg.add_script_tag(content=CODE)
-    pg.wait_for_function("/Дефектов:/.test(document.querySelector('#wmr [data-m]').textContent)", timeout=60000)
+    d0 = LOG['df']; pg.evaluate("document.getElementById('wmr').remove()"); pg.add_script_tag(content=CODE)
+    pg.wait_for_timeout(1500)
+    ok(LOG['df'] == d0 and 'Дефекты VMA · 4' in pg.inner_text('#wmr') and 'копия от' in pg.inner_text('#wmr'), 'reopen: defects from the copy, nothing read (%d)' % (LOG['df'] - d0))
     ok(pg.locator('#wmr [data-e=bb]').count() == n_bb + 1 and pg.locator('#wmr [data-e=dd]').count() == 1, 'draft kept after reopening')
     ok(LOG['post'] == 0, 'nothing written to VMA')
     if errs: print('JS errors', errs); fail += 1

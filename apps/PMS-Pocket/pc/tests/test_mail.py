@@ -82,10 +82,23 @@ def ok(c, w):
 def wait_idle(pg, t=30):
     pg.wait_for_function("()=>{var s=document.querySelector('#wml .st');return s&&s.querySelector('[data-a=sync]')}", timeout=t * 1000)
 
+def press(pg, sel, t=300):
+    pg.click(sel)
+    try: pg.wait_for_function("()=>/читаю VMA/.test(document.querySelector('#wml .st').innerText)", timeout=5000)
+    except Exception: pass
+    wait_idle(pg, t)
+
 with sync_playwright() as p:
     br = p.chromium.launch(); pg = br.new_page(viewport={'width': 1400, 'height': 900})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(BASE + '/vma/index'); pg.evaluate(CODE); wait_idle(pg)
+    pg.goto(BASE + '/vma/index'); n0 = len(LOG); pg.evaluate(CODE); wait_idle(pg); pg.wait_for_timeout(1000)
+    ok(len(LOG) == n0 and 'Копии почты на этом ПК ещё нет' in pg.inner_text('#wml'), 'first open reads nothing from VMA by itself (%d)' % (len(LOG) - n0))
+    press(pg, '#wml [data-a=sync]')
+    # texts older than 6 months are not read by themselves (lighter on VMA), only after «Тексты старых писем»
+    old = [q for pth, q in LOG if q.get('action') == 'dets' and q.get('msgno') == '1001']
+    ok(not old and pg.locator('#wml [data-a=old]').count() == 1, 'old texts (March 2026) wait for the button')
+    press(pg, '#wml [data-a=old]')
+    ok(pg.locator('#wml [data-a=old]').count() == 0 and any(q.get('msgno') == '1001' for pth, q in LOG), 'old texts read after the button')
     st = pg.inner_text('#wml .st')
     ok('26 ' in st.replace('\u00a0', ' ') or 'писем' in st, 'status: ' + st[:120])
     dets_req = [q for pth, q in LOG if q.get('action') == 'dets']
@@ -132,7 +145,7 @@ with sync_playwright() as p:
     n0 = len(LOG)
     add(1500, '187', 'Re: CLEAN PLANET // V-112/26 - Fall arrestor replacement (2 pcs)', '21-12-2026', 'Case closed, thanks.')
     MSGS[1202]['read'] = True
-    pg.click('#wml [data-a=sync]'); pg.wait_for_timeout(500); wait_idle(pg)
+    press(pg, '#wml [data-a=sync]')
     new = LOG[n0:]
     lp = [q for pth, q in new if pth == '/vma/mail/msgs' and not q.get('action')]
     ok(all(q.get('pageno', '0') == '0' for q in lp), 'update reads only first pages (%d lists)' % len(lp))
@@ -141,8 +154,8 @@ with sync_playwright() as p:
     ok(any('5 писем' in x for x in r), 'new letter joined thread A')
     # reopen: data kept, no re-reading of texts
     pg.evaluate("document.getElementById('wml').remove()"); n1 = len(LOG)
-    pg.evaluate(CODE); wait_idle(pg)
-    ok(not any(q.get('action') == 'dets' for pth, q in LOG[n1:]), 'reopen: no texts read again')
+    pg.evaluate(CODE); wait_idle(pg); pg.wait_for_timeout(1000)
+    ok(len(LOG) == n1, 'reopen: nothing read from VMA (%d)' % (len(LOG) - n1))
     ok(len(search('co2')) == 1, 'search works after reopen')
     pg.screenshot(path='/tmp/mail_test.png')
     ok(not errs, 'no page errors %s' % errs)
