@@ -196,7 +196,7 @@ async function loadHist(j){
 async function read(){
   MSG='читаю PMS из VMA… (≈4000 работ, до минуты)';filters();if(!ROWS.length)search();
   try{
-    var res=await ppFetch(function(t){MSG=t;filters();});
+    var res=await ppFetch(function(t){MSG=t;filters();},0);
     ROWS=res.rows;READ=new Date();prep();MSG='';
     await kPut('rows',{at:READ.getTime(),rows:res.rows});
   }catch(e){MSG='Не прочитал VMA: '+e.message+(ROWS.length?' — показываю сохранённое':'');}
@@ -225,5 +225,5 @@ var C=await kGet('rows');
 if(C&&C.rows&&C.rows.length){ROWS=C.rows;READ=new Date(C.at);prep();}
 S.ranks=S.ranks.filter(function(r){return ranks().indexOf(r)>=0;});
 filters();search();
-if(!C||Date.now()-C.at>6*3600e3)read();
+if(!C||Date.now()-C.at>12*3600e3)read();
 })();

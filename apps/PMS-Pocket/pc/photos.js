@@ -14,14 +14,11 @@ var NOW=new Date(),S=lsGet('wph1')||{group:'Mooring Fittings',comment:'',keys:{}
 function save(){lsSet('wph1',S);}
 S.date=S.date&&S.dateSet===NOW.toDateString()?S.date:NOW.getFullYear()+'-'+pad(NOW.getMonth()+1)+'-'+pad(NOW.getDate());
 
-/* ---------- PMS jobs: the copy of «PMS поиск» if fresh, else read VMA ---------- */
+/* ---------- PMS jobs: the shared PMS copy if under 3 h old, else read VMA (fetch.js) ---------- */
 var ROWS=[],READ=null,MSG='';
-async function cached(){return new Promise(function(ok){try{var r=indexedDB.open('ppf',1);r.onupgradeneeded=function(){r.result.createObjectStore('k');};r.onsuccess=function(){try{var q=r.result.transaction('k').objectStore('k').get('rows');q.onsuccess=function(){ok(q.result||null);};q.onerror=function(){ok(null);};}catch(e){ok(null);}};r.onerror=function(){ok(null);};}catch(e){ok(null);}});}
 async function loadJobs(force){
-  var c=force?null:await cached();
-  if(c&&c.rows&&Date.now()-c.at<3*3600e3){ROWS=c.rows;READ=new Date(c.at);return;}
-  MSG='читаю PMS из VMA…';draw();
-  var res=await ppFetch(function(t){MSG=t;draw();});ROWS=res.rows;READ=new Date();MSG='';
+  MSG=force?'читаю PMS из VMA…':'открываю PMS (копия или VMA)…';draw();
+  var res=await ppFetch(function(t){MSG=t;draw();},force?0:3*3600e3);ROWS=res.rows;READ=new Date(res.at);MSG='';
 }
 
 /* ---------- key of a job and matching of files (as VMA Lover) ---------- */

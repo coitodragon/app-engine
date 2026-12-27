@@ -113,9 +113,9 @@ h+='</div></div>';
 });
 BD.innerHTML=h;
 }
-async function load(){
-BD.innerHTML='';say('reading PMS from VMA…');
-try{var res=await ppFetch(say);ROWS=res.rows;VSL=res.vslid;READ=new Date();prep();
+async function load(force){
+BD.innerHTML='';say(force?'reading PMS from VMA…':'opening PMS…');
+try{var res=await ppFetch(say,force?0:12*3600e3);ROWS=res.rows;VSL=res.vslid;READ=new Date(res.at);prep();
 var rl=rankList();S.ranks=S.ranks.filter(function(r){return rl.indexOf(r)>=0;});draw();}
 catch(e){HD.innerHTML='<b class="t">PMS board</b><span class="msg" style="padding:0;font-size:14px;color:#FFB3AB">'+esc(e.message||e)+'</span><button class="x" data-a="close">Close ✕</button>';}
 }
@@ -125,7 +125,7 @@ var b=e.target.closest('button,a.cd');if(!b)return;
 if(b.tagName==='A'){var id=b.getAttribute('data-id');if(id){S.opened[id]=fd(new Date());save();b.classList.add('op');}return;}
 var d=b.dataset;
 if(d.a==='close'){R.remove();return;}
-if(d.a==='reload'){load();return;}
+if(d.a==='reload'){load(true);return;}
 if(d.a==='tsv'){ppDownload(ROWS,VSL);return;}
 if(d.a==='queue'){S.queue=!S.queue;save();draw();return;}
 if(d.rank){var i=S.ranks.indexOf(d.rank);if(i<0)S.ranks.push(d.rank);else S.ranks.splice(i,1);save();draw();return;}
