@@ -39,6 +39,7 @@ def day_page(pid, day, n):
             '<table><tr>%s</tr></table><span id="date_entry">%s</span><span id="hasData">%s</span></body></html>') % (pid, grid, day, has)
 
 N = [34]
+WE = [0]
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -47,6 +48,7 @@ class H(http.server.BaseHTTPRequestHandler):
             day = q['when'][0]
             body = re.sub(r'(name="when"[^>]*value=")\d{8}', r'\g<1>' + day, REAL['crew']) if REAL else crew_page(day, N[0])
         elif u.path == '/vma/wrktme/work_entry':
+            WE[0] += 1
             pid, day = q['marinerid'][0], q['date_entry'][0]
             if REAL:
                 body = re.sub(r'(id="marinerid"[^>]*value=")\d+', r'\g<1>' + pid, REAL['day'])
@@ -85,6 +87,16 @@ with sync_playwright() as pw:
             pg.click('#wrz [data-a=next]'); pg.wait_for_function("/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
             print('    next day:', pg.locator('#wrz [data-m]').inner_text())
         pg.click('#wrz [data-a=close]'); assert pg.locator('#wrz').count() == 0
+    if not REAL:
+        # copy of days (28.12.2026): reopening the same day reads yesterday from the copy, ↻ reads everything again
+        N[0] = 34; wait = "/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)&&!/Читаю/.test(document.querySelector('#wrz [data-m]').textContent)"
+        pg.goto(url); pg.evaluate("localStorage.removeItem('wrd1')"); WE[0] = 0; pg.add_script_tag(content=CODE)
+        pg.wait_for_function(wait, timeout=60000); a1 = WE[0]; pg.click('#wrz [data-a=close]')
+        WE[0] = 0; pg.add_script_tag(content=CODE); pg.wait_for_function(wait, timeout=60000); a2 = WE[0]; m2 = pg.locator('#wrz [data-m]').inner_text()
+        WE[0] = 0; pg.click('#wrz [data-a=reload]'); pg.wait_for_timeout(300); pg.wait_for_function(wait, timeout=60000); a3 = WE[0]
+        ok = a1 == 68 and a2 == 34 and 'вчера из копии у 34' in m2 and a3 == 68
+        print(('OK  ' if ok else 'FAIL'), 'day pages: first open', a1, '| reopen', a2, '|', m2, '| ↻', a3); fail += not ok
+        pg.click('#wrz [data-a=close]')
     if errs: print('JS errors:', errs); fail += 1
     br.close()
 srv.shutdown()

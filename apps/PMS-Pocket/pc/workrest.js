@@ -105,6 +105,17 @@ async function readDay(id,day,wt){
   }
   throw lastErr;
 }
+/* copy of days read (28.12.2026): every day read is kept for 6 h (localStorage wrd1, last 7 days only). The day shown is always
+   read fresh; «yesterday» (needed for the 24 h rest check) comes from the copy if under 6 h old, so a second opening the same
+   day reads about half as many pages. ↻ reads everything fresh. Writes are checked by a fresh read, which also updates the copy. */
+var DCK='wrd1',FRESH=false;
+function dcGet(){try{return JSON.parse(localStorage.getItem(DCK)||'{}')||{};}catch(e){return {};}}
+function dcPut(id,day,wt,d){try{var c=dcGet(),now=Date.now(),lim=addDays(DAY,-7);for(var k in c)if(now-c[k].at>6*3600e3||k.split('|')[1]<lim)delete c[k];c[id+'|'+day+'|'+wt]={at:now,d:d};localStorage.setItem(DCK,JSON.stringify(c));}catch(e){}}
+async function readDayC(id,day,wt){
+  var k=id+'|'+day+'|'+(wt||S.mode),c=FRESH?null:dcGet()[k];
+  if(c&&Date.now()-c.at<6*3600e3){c.d.copy=true;return c.d;}
+  var d=await readDay(id,day,wt);dcPut(id,day,wt||S.mode,d);return d;
+}
 async function pool(items,fn,par){
   var next=0,run=STOP;
   async function w(){while(next<items.length&&run===STOP){var it=items[next++];await fn(it);}}
@@ -330,14 +341,15 @@ async function load(){
     DATA={day:DAY,people:people};render();
     var done=0,t0=Date.now(),yd=addDays(DAY,-1);
     var full=await pool(people,async function(p){
-      try{p.day=await readDay(p.id,DAY);}catch(e){p.err=e.message;}
-      try{if(!p.err&&!ONLYADM)p.prevDay=await readDay(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
+      try{p.day=await readDay(p.id,DAY);dcPut(p.id,DAY,p.day.type||S.mode,p.day);}catch(e){p.err=e.message;}
+      try{if(!p.err&&!ONLYADM)p.prevDay=await readDayC(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
       if(p.day&&dr[p.id]&&editable(p)){if(dr[p.id].h&&dr[p.id].h.length===48)setDraft(p,dr[p.id].h);if(dr[p.id].t==='s'||dr[p.id].t==='p')p.dwt=dr[p.id].t;}
       done++;say('Читаю часы (день и вчера): '+done+' из '+people.length+'…');render();
     },3);
+    FRESH=false;
     if(!full)return;
-    var bad=people.filter(function(p){return p.err;}).length,empty=people.filter(function(p){return p.day&&!p.day.has;}).length,pe=people.filter(function(p){return p.prevErr;}).length,nd=people.filter(changed).length;
-    say(nice(DAY)+': '+people.length+' чел., не заполнено '+empty+(nd?', черновик у '+nd:'')+(bad?', ошибок чтения '+bad+' (↻ — прочитать снова)':'')+(pe?', вчерашний день не прочитан у '+pe:'')+' · '+Math.round((Date.now()-t0)/1000)+' с',!!bad);
+    var bad=people.filter(function(p){return p.err;}).length,empty=people.filter(function(p){return p.day&&!p.day.has;}).length,pe=people.filter(function(p){return p.prevErr;}).length,cp=people.filter(function(p){return p.prevDay&&p.prevDay.copy;}).length,nd=people.filter(changed).length;
+    say(nice(DAY)+': '+people.length+' чел., не заполнено '+empty+(nd?', черновик у '+nd:'')+(bad?', ошибок чтения '+bad+' (↻ — прочитать снова)':'')+(pe?', вчерашний день не прочитан у '+pe:'')+(cp?', вчера из копии у '+cp+' (↻ — всё заново)':'')+' · '+Math.round((Date.now()-t0)/1000)+' с',!!bad);
   }catch(e){say(e.message,true);}
   BUSY=false;render();
   if(ONLYADM&&DATA&&!BUSY){ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}
@@ -471,7 +483,7 @@ async function openCheck(){
 }
 function match(p,d){return d.has&&same(d.h,p.want)&&normC(d.comment)===normC(p.cm)&&(!d.type||!p.wantT||d.type===p.wantT);}
 async function verify(p){
-  var d=await readDay(p.id,DAY,p.wantT||wtOf(p));
+  var d=await readDay(p.id,DAY,p.wantT||wtOf(p));dcPut(p.id,DAY,p.wantT||wtOf(p),d);
   if(match(p,d)){p.day=d;p.draft=null;p.dwt=null;p.res={ok:true};return true;}
   return d;
 }
@@ -675,7 +687,7 @@ R.addEventListener('click',function(e){
   else if(a==='next'){DAY=addDays(DAY,1);load();}
   else if(a==='mode'){S.mode=S.mode==='s'?'p':'s';save();load();}
   else if(a==='opa'){S.opa=!S.opa;save();render();}
-  else if(a==='reload'){if(ADM){DATA.people.forEach(function(p){p.tpl=null;});aLoadAll(AM);}else load();}
+  else if(a==='reload'){if(ADM){DATA.people.forEach(function(p){p.tpl=null;});aLoadAll(AM);}else{FRESH=true;load();}}
   else if(a==='week')week();
   else if(a==='fill'){
     var f=+$('[data-t=from]').value,t=+$('[data-t=to]').value;TOOL.from=f;TOOL.to=t;
