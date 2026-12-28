@@ -52,6 +52,12 @@ body{display:flex;flex-direction:column}
 .pbar{display:none;flex:none;gap:10px;padding:10px 16px 14px;background:#fff}.choosing .pbar{display:flex}.pbar .btn{min-height:56px}.pbar .btn.pri{flex:1.6}.pbar .btn:not(.pri){background:var(--bg)}
 .btn:disabled{opacity:.45}
 .prog{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:16px 0 4px}.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.tk{flex:none;width:48px;height:52px;margin:-4px -8px -4px -6px;display:flex;align-items:center;justify-content:center}
+.tk i{width:28px;height:28px;border-radius:50%;border:2px solid #7D7A8C;display:flex;align-items:center;justify-content:center;color:#fff}.tk svg{width:18px;height:18px;visibility:hidden}
+.card.on{outline:3px solid var(--acc);outline-offset:-3px}.card.on .tk i{background:var(--acc);border-color:var(--acc)}.card.on .tk svg{visibility:visible}
+.h2r{display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 0 8px}.h2r h2{margin:0;flex:1;min-width:0}
+.hd.selh{display:none}.choosing .hd.selh{display:flex}.choosing .hd.selh+.hd{display:none}
+.pbar .btn small{display:block;font-size:13px;font-weight:500}
 body #eng-toast{bottom:154px;width:max-content}
 .top{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
 .top h1{margin:0;font-size:24px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -479,9 +485,9 @@ function feed(scroller, box, rows, make, first) {
     io.observe(end);
   }
 }
-function rowHtml(f, i, day) {
-  return '<button class="card" data-a="ff" data-i="' + i + '">' + pic(f, 192, 'sm') + '<div class="t"><div class="n one">' + esc(titleOf(f, !day)) + '</div><div class="m">' +
-    (day ? hm(f.mod) : dayName(f.mod) + ', ' + hm(f.mod)) + ' · <b>' + esc(f.p.label) + '</b></div></div></button>';
+function rowHtml(f, i, day, o) {
+  return '<button class="card' + (o && o.sel && o.sel.has(f.id) ? ' on' : '') + '" data-a="ff" data-i="' + i + '">' + pic(f, 192, 'sm') + '<div class="t"><div class="n one">' + esc(titleOf(f, !day)) + '</div><div class="m">' +
+    (titleOf(f, !day) !== f.name ? (f.size ? size(f.size) + ' · ' : '') : (day ? hm(f.mod) : dayName(f.mod) + ', ' + hm(f.mod)) + ' · ') + '<b>' + esc(f.p.label) + '</b></div></div>' + (o ? '<span class="tk" data-a="tick" aria-hidden="true"><i>' + ic('check') + '</i></span>' : '') + '</button>';
 }
 
 /* ---------- screens of the "find" tab: a stack, so "back" returns to the same place ---------- */
@@ -543,11 +549,39 @@ function openHome() {
   push(o);
 }
 /* where: {kind, dl, dir, label} narrows the search. */
+/* Choosing several files: shared by the search and the photo screens. */
+var SELH = '<div class="hd selh"><button class="hb" data-a="pend" aria-label="Закончить выбор">✕</button><h1 role="status"></h1></div>';
+var PBAR = '<div class="pbar"><button class="btn" data-a="pshare">Отправить</button><button class="btn pri" data-a="psq"><span>Сжать и отправить<small>фото до 200 КБ</small></span></button></div>';
+function chooser(o) {
+  o.sel = null;
+  o.bar = function () {
+    var l = o.sel ? Array.from(o.sel.values()) : [];
+    o.el.classList.toggle('choosing', !!o.sel);
+    o.el.querySelector('.selh h1').textContent = l.length ? 'Выбрано: ' + l.length + ' · ' + size(l.reduce(function (a, f) { return a + f.size; }, 0)) : 'Отметьте файлы';
+    o.el.querySelector('[data-a=pshare]').disabled = !l.length;
+    o.el.querySelector('[data-a=psq]').disabled = !l.some(function (f) { return f.k === 'photo'; });
+  };
+  o.pick = function (f, el) {
+    if (!o.sel) o.sel = new Map();
+    var on = !o.sel.has(f.id); if (on) o.sel.set(f.id, f); else o.sel.delete(f.id);
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); o.bar();
+  };
+  o.all = function () {
+    var rows = o.el.querySelector('.feed')._rows, full = o.sel && rows.every(function (f) { return o.sel.has(f.id); });
+    if (!o.sel) o.sel = new Map();
+    rows.forEach(function (f) { if (full) o.sel.delete(f.id); else o.sel.set(f.id, f); });
+    o.el.querySelectorAll('.feed [data-a=ff]').forEach(function (e) { e.classList.toggle('on', !full); e.setAttribute('aria-pressed', !full); }); o.bar();
+  };
+  o.done = function () {
+    if (!o.sel) return false;
+    o.sel = null; o.el.querySelectorAll('.feed .on').forEach(function (e) { e.classList.remove('on'); e.removeAttribute('aria-pressed'); }); o.bar(); return true;
+  };
+}
 function openFind(w) {
   w = w || {};
   var o = {type: 'find', q: '', kind: w.kind || '', draw: function () {
-    o.el.innerHTML = '<div class="hd"><button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><input id="fq' + S.nav.length + '" type="search" enterkeyhint="search" autocomplete="off" aria-label="Что найти" placeholder="' + esc(w.label ? 'Искать в «' + w.label + '»' : 'Имя, папка или дата') + '"></div>' +
-      '<div class="chs">' + [['', 'Всё'], ['photo', 'Фото'], ['doc', 'Бумаги'], ['video', 'Видео'], ['audio', 'Звук']].map(function (k) { return '<button class="chip" data-a="fk" data-id="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><div class="body"></div>';
+    o.el.innerHTML = SELH + '<div class="hd"><button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><input id="fq' + S.nav.length + '" type="search" enterkeyhint="search" autocomplete="off" aria-label="Что найти" placeholder="' + esc(w.label ? 'Искать в «' + w.label + '»' : 'Имя, папка или дата') + '"></div>' +
+      '<div class="chs">' + [['', 'Всё'], ['photo', 'Фото'], ['doc', 'Бумаги'], ['video', 'Видео'], ['audio', 'Звук']].map(function (k) { return '<button class="chip" data-a="fk" data-id="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><div class="body"></div>' + PBAR; o.bar();
     var inp = o.el.querySelector('input'), t = 0;
     inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { o.q = inp.value; o.update(true); }, 90); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); });
@@ -559,28 +593,15 @@ function openFind(w) {
     if (!S.idx) { b.innerHTML = '<div class="empty">Читаю список файлов…</div>'; return; }
     var q = o.q.trim(), ok = q ? finder(q) : null;
     var rows = S.idx.filter(function (f) { return (!o.kind || f.k === o.kind) && (!w.dl || f.p.dl) && (!w.dir || f.p.dir === w.dir) && (ok ? ok(f) : w.dir || useful(f)); });
-    b.innerHTML = '<h2 role="status">' + (q ? 'Найдено: ' : (w.label ? esc(w.label) + ': ' : 'Файлов: ')) + rows.length + (S.full ? '' : ' (ещё читаю…)') + '</h2><div class="lst"></div>' + (rows.length ? '' : '<div class="empty" style="font-size:16px">Ничего нет. Попробуйте часть слова или месяц, например «декабрь».</div>');
-    feed(b, b.querySelector('.lst'), rows, function (f, p, i) { return rowHtml(f, i, false); }, n);
+    b.innerHTML = '<div class="h2r"><h2 role="status">' + (q ? 'Найдено: ' : (w.label ? esc(w.label) + ': ' : 'Файлов: ')) + rows.length + (S.full ? '' : ' (ещё читаю…)') + '</h2>' + (rows.length && rows.length <= 200 ? '<button class="chip lt" data-a="pall">Выбрать все</button>' : rows.length ? '<button class="chip lt" data-a="pstart">Выбрать</button>' : '') + '</div><div class="lst"></div>' + (rows.length ? '' : '<div class="empty" style="font-size:16px">Ничего нет. Попробуйте часть слова или месяц, например «декабрь».</div>');
+    feed(b, b.querySelector('.lst'), rows, function (f, p, i) { return rowHtml(f, i, false, o); }, n);
     b.scrollTop = y;
   }};
-  push(o);
+  chooser(o); push(o);
 }
 function openPhotos() {
-  var o = {type: 'photos', src: '', sel: null, bar: function () {
-    var h = o.el.querySelector('.hd'), l = o.sel ? Array.from(o.sel.values()) : [];
-    o.el.classList.toggle('choosing', !!o.sel);
-    h.innerHTML = o.sel ? '<button class="hb" data-a="pend" aria-label="Закончить выбор">✕</button><h1 role="status">' + (l.length ? 'Выбрано: ' + l.length + ' · ' + size(l.reduce(function (a, f) { return a + f.size; }, 0)) : 'Отметьте фото') + '</h1>'
-      : '<button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><h1>Фото</h1><button class="hbt" data-a="pstart">Выбрать</button>';
-    o.el.querySelectorAll('.pbar .btn').forEach(function (b) { b.disabled = !l.length; });
-  }, pick: function (f, el) {
-    if (!o.sel) o.sel = new Map();
-    var on = !o.sel.has(f.id); if (on) o.sel.set(f.id, f); else o.sel.delete(f.id);
-    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); o.bar();
-  }, done: function () {
-    if (!o.sel) return false;
-    o.sel = null; o.el.querySelectorAll('.ph.on').forEach(function (e) { e.classList.remove('on'); }); o.bar(); return true;
-  }, draw: function () {
-    o.el.innerHTML = '<div class="hd"></div><div class="chs"></div><div class="body"></div><div class="pbar"><button class="btn" data-a="pshare">Отправить</button><button class="btn pri" data-a="psq">Сжать до 200 КБ</button></div>'; o.bar(); o.update(true);
+  var o = {type: 'photos', src: '', draw: function () {
+    o.el.innerHTML = SELH + '<div class="hd"><button class="hb" data-a="pop" aria-label="Назад">' + ic('back') + '</button><h1>Фото</h1><button class="hbt" data-a="pstart">Выбрать</button></div><div class="chs"></div><div class="body"></div>' + PBAR; o.bar(); o.update(true);
   }, update: function (fresh) {
     var b = o.el.querySelector('.body'), y = fresh ? 0 : b.scrollTop, old = b.querySelector('.feed'), n = old && y ? old._n : 0;
     var all = (S.idx || []).filter(function (f) { return f.k === 'photo' && !f.p.noise; }), has = {};
@@ -593,7 +614,7 @@ function openPhotos() {
     }, n);
     b.scrollTop = y;
   }};
-  push(o);
+  chooser(o); push(o);
 }
 function openFile(f) {
   var o = {type: 'file', f: f, draw: function () {
@@ -625,7 +646,10 @@ function nameFile(f) {
   });
 }
 /* ---------- smaller copies of photos, to save traffic ---------- */
-function squeeze(files) {
+/* Files that are not photos cannot be squeezed: they are sent together with the copies as they are. */
+function squeeze(files, send) {
+  S.sqRest = files.filter(function (f) { return f.k !== 'photo'; }); S.sqSend = !!send;
+  files = files.filter(function (f) { return f.k === 'photo'; });
   if (!files.length) return;
   if (!call('squeeze', JSON.stringify(files.map(function (f) { return f.id; })))) { toast('Не получилось начать. Подождите немного и попробуйте снова'); return; }
   sheet('<h2>Сжимаю фото</h2><div class="prog"><i id="sqI"></i></div><div class="sub" id="sqT" role="status">1 из ' + files.length + '</div><div class="bar" style="padding:16px 0 0"><button class="btn" data-a="sqstop" style="background:var(--bg)">Остановить</button></div>');
@@ -640,21 +664,26 @@ window.onSqueezed = function (items, bad, made, stopped) {
   if (!items.length) { toast(stopped ? 'Остановлено' : 'Не удалось сжать фото'); return; }
   var was = 0, now = 0; items.forEach(function (x) { was += x.was; now += x.now; });
   S.sq = items;
+  if (S.sqSend && !bad && !stopped && !document.hidden) { toast('Фото сжаты: ' + size(was) + ' → ' + size(now)); sendSqueezed(); return; }
   sheet('<h2>Готово: ' + size(was) + ' → ' + size(now) + '</h2><div class="sub" style="font-size:15px;margin-top:8px">' + items.length + ' ' + plural(items.length, 'фото', 'фото', 'фото') + ', каждое не больше 200 КБ. ' +
     (made ? 'Копии лежат в «Сжатые», оригиналы не изменились.' : 'Они и так были маленькими, копии не нужны.') + (bad ? ' Не удалось сжать: ' + bad + '.' : '') + (stopped ? ' Остальные не сжаты: вы остановили.' : '') + '</div>' +
     '<div class="bar" style="padding:16px 0 0"><button class="btn" data-a="x" style="background:var(--bg)">Закрыть</button><button class="btn pri" data-a="sqsend">Отправить</button></div>');
 };
-function sendAll(ids) { call('shareMany', JSON.stringify(ids.map(function (id) { return {id: id, mime: /\.jpe?g$/i.test(id) ? 'image/jpeg' : 'image/*'}; }))); }
+function sendAll(fs) { call('shareMany', JSON.stringify(fs.map(function (f) { return {id: f.id, mime: /\.jpe?g$/i.test(f.id) ? 'image/jpeg' : f.k === 'photo' ? 'image/*' : f.k === 'video' ? 'video/*' : /\.pdf$/i.test(f.id) ? 'application/pdf' : ''}; }))); }
+function sendSqueezed() {
+  var top = S.nav[S.nav.length - 1]; if (top.done) top.done();
+  sendAll(S.sq.map(function (x) { return {id: x.id, k: 'photo'}; }).concat(S.sqRest));
+}
 /* A long press on a photo starts choosing. */
 var phT = 0, phXY = null;
 document.addEventListener('touchstart', function (e) {
-  var el = e.target.closest && e.target.closest('.ph'), top = S.nav[S.nav.length - 1]; clearTimeout(phT);
-  if (!el || S.tab !== 'find' || top.type !== 'photos' || top.sel) return;
+  var el = e.target.closest && e.target.closest('.ph, .lst .card'), top = S.nav[S.nav.length - 1]; clearTimeout(phT);
+  if (!el || S.tab !== 'find' || !top.pick || top.sel) return;
   phXY = [e.touches[0].clientX, e.touches[0].clientY];
   phT = setTimeout(function () { top.pick(el.closest('.feed')._rows[+el.getAttribute('data-i')], el); suppress = true; if (navigator.vibrate) navigator.vibrate(15); }, 450);
 }, {passive: true});
 document.addEventListener('touchmove', function (e) { if (phXY && Math.hypot(e.touches[0].clientX - phXY[0], e.touches[0].clientY - phXY[1]) > 10) clearTimeout(phT); }, {passive: true});
-['touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(phT); phXY = null; if (S.nav.length && S.nav[S.nav.length - 1].type === 'photos' && suppress) setTimeout(function () { suppress = false; }, 400); }, {passive: true}); });
+['touchend', 'touchcancel'].forEach(function (n) { document.addEventListener(n, function () { clearTimeout(phT); phXY = null; if (S.nav.length && S.tab === 'find' && S.nav[S.nav.length - 1].pick && suppress) setTimeout(function () { suppress = false; }, 400); }, {passive: true}); });
 document.addEventListener('contextmenu', function (e) { if (e.target.closest('.ph')) e.preventDefault(); });
 
 function deleteFile(f) {
@@ -711,13 +740,15 @@ function findAct(a, el, id) {
     case 'fopen': call('open', top.f.id, ''); return true;
     case 'fshare': call('share', top.f.id, ''); return true;
     case 'fname': nameFile(top.f); return true;
+    case 'tick': { var c = el.closest('[data-i]'), tf = c.closest('.feed')._rows[+c.getAttribute('data-i')]; if (document.activeElement) document.activeElement.blur(); if (tf) top.pick(tf, c); return true; }
+    case 'pall': top.all(); return true;
     case 'pstart': top.sel = new Map(); top.bar(); return true;
     case 'pend': top.done(); return true;
-    case 'pshare': sendAll(Array.from(top.sel.keys())); return true;
-    case 'psq': squeeze(Array.from(top.sel.values())); return true;
+    case 'pshare': sendAll(Array.from(top.sel.values())); return true;
+    case 'psq': squeeze(Array.from(top.sel.values()), true); return true;
     case 'fsq': squeeze([top.f]); return true;
     case 'sqstop': call('squeezeCancel'); el.disabled = true; return true;
-    case 'sqsend': closeSheet(); if (top.done) top.done(); sendAll(S.sq.map(function (x) { return x.id; })); return true;
+    case 'sqsend': closeSheet(); sendSqueezed(); return true;
     case 'fdel': deleteFile(top.f); return true;
     case 'fmine': mineFile(top.f); return true;
     case 'fshow': openFind({dir: top.f.p.dir, label: top.f.p.label}); return true;
