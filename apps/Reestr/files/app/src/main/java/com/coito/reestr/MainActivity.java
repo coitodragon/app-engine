@@ -779,6 +779,20 @@ public class MainActivity extends EngineActivity {
             return nid;
         }
 
+        /** Opens a book in the built-in reader; an empty id opens the reader's library. */
+        @JavascriptInterface
+        public void read(String id, String name) {
+            Intent i = new Intent(MainActivity.this, BookActivity.class);
+            if (!id.isEmpty()) {
+                File f = isF(id) ? fileOf(id) : allFiles() ? pathOfDoc(id) : null;
+                if (f != null && f.canRead()) i.putExtra(BookActivity.PATH, f.getAbsolutePath()); else i.setData(uriOf(id));
+                i.putExtra(BookActivity.NAME, name);
+            }
+            runOnUiThread(() -> {
+                try { startActivity(i); } catch (Exception e) { toast("Не удалось открыть книгу"); }
+            });
+        }
+
         @JavascriptInterface
         public void open(String id, String mime) {
             if ((mime == null || mime.isEmpty()) && isF(id)) mime = mimeOf(fileOf(id).getName());

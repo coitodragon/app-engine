@@ -271,6 +271,9 @@ def build_yml(cfg, files):
                 '        with:\n          path: _repo\n\n'
                 '      - name: Copy data files from the repository\n        run: |\n')
         for x in ra:
+            if x['from'].endswith('/'):  # a whole folder
+                step += IND + 'mkdir -p "%s" && cp -r "_repo/%s." "%s" && ls "%s" | wc -l\n' % (x['to'], x['from'], x['to'], x['to'])
+                continue
             step += IND + 'mkdir -p "$(dirname %s)" && cp "_repo/%s" "%s" && ls -l "%s"\n' % (x['to'], x['from'], x['to'], x['to'])
         step += IND + 'rm -rf _repo\n'
     y = y.replace('{{REPO_ASSETS}}', step)
