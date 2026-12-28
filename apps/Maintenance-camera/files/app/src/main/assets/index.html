@@ -885,6 +885,21 @@ function importBackupAsk() {
     '<p style="color:var(--mute);font-size:14px">Photos and jobs are added to this phone. Photos that are already here are skipped. Nothing is deleted.<br>Tip: you can also just open the .zip in WhatsApp / Telegram / Files and choose <b>Maintenance Camera</b>.</p>' +
     '<div class="btns"><button class="btn pri" data-a="backup-pick" onclick="closeModal();if(HAS&&Android.importBackup)Android.importBackup();else toast(\'Works only in the Android app\')">Choose file</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
 }
+/* restore photos from a report PDF made by this app: they come back dated today, so they count as this week */
+let pdfMode = false;
+function importPdfAsk() {
+  const cur = view.area !== 'All' ? view.area : (S.areas[0] || 'Deck');
+  modal('<h2>Restore from a report PDF</h2><p>Choose a <b>Maintenance report … .pdf</b> made by this app. Its jobs and photos come back into the app, row by row, dated <b>today</b> (this week).</p>' +
+    '<label>Area for the jobs</label><select id="pa">' + (S.areas.length ? S.areas : ['Deck']).map(a => '<option' + (a === cur ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select>' +
+    '<p style="color:var(--mute);font-size:14px">A report with several areas puts each job back in its own area. Photos keep the size they have in the PDF. Jobs that still have photos here get the PDF rows added below them; nothing is deleted.</p>' +
+    '<div class="btns"><button class="btn pri" data-a="pdf-pick" onclick="pickPdf()">Choose PDF</button><button class="btn" onclick="closeModal()">Cancel</button></div>');
+}
+function pickPdf() {
+  const a = $('pa') ? $('pa').value : '';
+  closeModal();
+  if (!HAS || !Android.importReportPdf) return toast('Works only in the Android app');
+  pdfMode = true; Android.importReportPdf(a);
+}
 function mergeBackup(b) {
   const st = b && b.state; if (!st || !Array.isArray(st.items)) return 0;
   const same = (x, y) => clean(x).toLowerCase() === clean(y).toLowerCase();
@@ -909,7 +924,7 @@ function mergeBackup(b) {
 function importModal(text) {
   const el = $('impmsg');
   if (el) { el.textContent = text; return; }
-  modal('<h2>Importing backup…</h2><p id="impmsg" style="font-size:17px">' + esc(text) + '</p><p style="color:var(--mute);font-size:14px">Keep the app open. Photos already on this phone are skipped.</p>');
+  modal('<h2>' + (pdfMode ? 'Restoring from PDF…' : 'Importing backup…') + '</h2><p id="impmsg" style="font-size:17px">' + esc(text) + '</p><p style="color:var(--mute);font-size:14px">Keep the app open. Photos already on this phone are skipped.</p>');
 }
 window.onImportStart = function () { importModal('Reading the file…'); };
 window.onImportProgress2 = function (k, n) { importModal(k + ' / ' + n + ' photos'); };
@@ -926,13 +941,16 @@ function checkImport() {
   scan();
   let jobs = 0;
   try { if (state) jobs = mergeBackup(state); } catch (e) {}
+  const fromPdf = pdfMode || !!(state && state.fromPdf); pdfMode = false;
+  if (fromPdf && st.added) { view.filter = 'week'; }
   render();
   if (!st.ok && !st.added) {
-    modal('<h2>Import failed</h2><p>' + esc(st.msg || 'Unknown error') + '</p><p style="color:var(--mute);font-size:14px">Make sure you chose the <b>Maintenance-backup … .zip</b> from the other phone.</p><div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
+    modal('<h2>Import failed</h2><p>' + esc(st.msg || 'Unknown error') + '</p><p style="color:var(--mute);font-size:14px">' + (fromPdf ? 'Choose the <b>Maintenance report … .pdf</b> exactly as the app made it.' : 'Make sure you chose the <b>Maintenance-backup … .zip</b> from the other phone.') + '</p><div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
     return;
   }
   modal('<h2>Imported ✓</h2><p><b>' + st.added + '</b> photo' + (st.added === 1 ? '' : 's') + ' added' +
     (st.skipped ? ', ' + st.skipped + ' already on this phone' : '') + (jobs ? ', ' + jobs + ' new job' + (jobs === 1 ? '' : 's') : '') + '.</p>' +
+    (fromPdf ? '<p style="color:var(--mute);font-size:14px">Dated today, so they are in <b>This week</b> and in the next report.</p>' : '') +
     (st.failed ? '<p style="color:var(--Before)">' + st.failed + ' photo' + (st.failed === 1 ? '' : 's') + ' could not be saved' + (st.msg ? ': ' + esc(st.msg) : '') + '.</p>' : '') +
     '<div class="btns"><button class="btn pri" onclick="closeModal()">OK</button></div>');
 }
@@ -946,6 +964,7 @@ function showAreas() {
     '<button class="btn" data-a="review-toggle" onclick="S.review=!reviewOn();save();showAreas()">Review & crop after each photo: <b>' + (reviewOn() ? 'ON' : 'OFF') + '</b></button>' +
     '<button class="btn" data-a="backup-export" onclick="exportBackup()">⬆ Export backup (all jobs + photos)</button>' +
     '<button class="btn" data-a="backup-import" onclick="importBackupAsk()">⬇ Import backup from another phone</button>' +
+    '<button class="btn" data-a="pdf-import" onclick="importPdfAsk()">📄 Restore photos from a report PDF</button>' +
     '<button class="btn pri" onclick="closeModal()">Close</button></div>');
 }
 function moveArea(i, d) { const j = i + d; if (j < 0) return; const t = S.areas[i]; S.areas[i] = S.areas[j]; S.areas[j] = t; save(); showAreas(); renderList(); }

@@ -60,7 +60,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends EngineActivity {
-    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6, REQ_WRITE_EDIT = 7, REQ_BACKUP = 8;
+    static final int REQ_CAMERA = 1, REQ_DELETE = 2, REQ_PERM = 3, REQ_PICK = 4, REQ_WRITE = 5, REQ_DELETE_MANY = 6, REQ_WRITE_EDIT = 7, REQ_BACKUP = 8, REQ_PDF = 9;
+    String pdfArea = "";
     static final String ROOT = "Pictures/Maintenance/";
     static final Uri EXT = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
@@ -347,6 +348,9 @@ public class MainActivity extends EngineActivity {
         } else if (req == REQ_BACKUP) {
             final Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
             if (src != null) receiveBackup(src);
+        } else if (req == REQ_PDF) {
+            final Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
+            if (src != null) receivePdf(src, pdfArea);
         } else if (req == REQ_DELETE_MANY) {
             js("window.onDeletedMany&&onDeletedMany(" + (res == RESULT_OK) + ")");
         } else if (req == REQ_DELETE) {
@@ -548,6 +552,177 @@ public class MainActivity extends EngineActivity {
             if (out != null) deleteQuiet(out);
             js("window.onBackupDone&&onBackupDone(false,'" + jsq(t.getMessage()) + "','',0)");
         }
+    }
+
+    /* ---------- restore photos from a report PDF made by this app ---------- */
+    void startImportPdf(String area) {
+        pdfArea = area == null ? "" : area;
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("application/pdf");
+            startActivityForResult(i, REQ_PDF);
+        } catch (Exception e) {
+            js("window.toast&&toast('No file app found')");
+        }
+    }
+
+    static String cleanName(String s) {
+        String t = String.valueOf(s).replaceAll("[\\\\/:*?\"<>|#%]+", "-").replaceAll("\\s+", " ").trim();
+        return t.replaceAll("[. ]+$", "");
+    }
+
+    static class PdfJob { String area = "", caption = ""; List<String[]> rows = new ArrayList<>(); }   // row: [before, work, after, result] image object numbers
+
+    /** Reads a report PDF written by writePdf(): photos are the JPEGs as they are, caption = grey bar text, area = blue bar. */
+    static List<PdfJob> parseReportPdf(byte[] b, java.util.Map<String, byte[]> imgs) {
+        String all = new String(b, StandardCharsets.ISO_8859_1);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+) 0 obj\n<< /Type /XObject /Subtype /Image [^>]*?/Length (\\d+) >>\nstream\n").matcher(all);
+        while (m.find()) {
+            int st = m.end(), len = Integer.parseInt(m.group(2));
+            if (st + len <= b.length) imgs.put(m.group(1), java.util.Arrays.copyOfRange(b, st, st + len));
+        }
+        java.util.Map<String, String> streams = new java.util.HashMap<>();
+        m = java.util.regex.Pattern.compile("(\\d+) 0 obj\n<< /Length (\\d+) >>\nstream\n").matcher(all);
+        while (m.find()) {
+            int st = m.end(), len = Integer.parseInt(m.group(2));
+            if (st + len <= all.length()) streams.put(m.group(1), all.substring(st, st + len));
+        }
+        java.util.Map<String, String> pageContent = new java.util.HashMap<>();
+        m = java.util.regex.Pattern.compile("(\\d+) 0 obj\n<< /Type /Page /Parent [^\\n]*?/Contents (\\d+) 0 R >>").matcher(all);
+        while (m.find()) pageContent.put(m.group(1), m.group(2));
+        List<String> order = new ArrayList<>();
+        m = java.util.regex.Pattern.compile("/Type /Pages /Kids \\[([^\\]]*)\\]").matcher(all);
+        if (m.find()) { java.util.regex.Matcher k = java.util.regex.Pattern.compile("(\\d+) 0 R").matcher(m.group(1)); while (k.find()) order.add(k.group(1)); }
+        java.util.regex.Pattern IMG = java.util.regex.Pattern.compile("^q ([\\d.]+) 0 0 ([\\d.]+) ([\\d.]+) ([\\d.]+) cm /Im(\\d+) Do Q$");
+        java.util.regex.Pattern TXT = java.util.regex.Pattern.compile("^BT /F(\\d) ([\\d.]+) Tf [\\d.]+ [\\d.]+ Td \\((.*)\\) Tj ET$");
+        final float M = Pdf.M, CW = Pdf.CW;
+        List<PdfJob> jobs = new ArrayList<>();
+        PdfJob cur = null;
+        String pendingArea = "";
+        for (String pg : order) {
+            String c = streams.get(pageContent.get(pg));
+            if (c == null) continue;
+            String[] lines = c.split("\n");
+            String prev = "";
+            boolean lastCap = false;
+            String[] row = null; float rowMid = -1;
+            for (String ln : lines) {
+                java.util.regex.Matcher t = TXT.matcher(ln);
+                java.util.regex.Matcher im = IMG.matcher(ln);
+                if (t.matches()) {
+                    String txt = unescPdf(t.group(3));
+                    boolean bold = "2".equals(t.group(1));
+                    float size = Float.parseFloat(t.group(2));
+                    if (bold && Math.abs(size - 10) < 0.01 && "1 g".equals(prev)) { pendingArea = txt; lastCap = false; }
+                    else if (bold && Math.abs(size - 9) < 0.01) {
+                        if (lastCap && cur != null) cur.caption = (cur.caption + " " + txt).trim();
+                        else { cur = new PdfJob(); cur.caption = txt.trim(); cur.area = pendingArea; pendingArea = ""; jobs.add(cur); row = null; }
+                        lastCap = true;
+                    } else lastCap = false;
+                } else if (im.matches()) {
+                    lastCap = false;
+                    if (cur == null) { cur = new PdfJob(); jobs.add(cur); }
+                    float dw = Float.parseFloat(im.group(1)), dh = Float.parseFloat(im.group(2)), ix = Float.parseFloat(im.group(3)), iy = Float.parseFloat(im.group(4));
+                    String id = im.group(5);
+                    if (dw > CW - 6) { cur.rows.add(new String[]{null, null, null, id}); row = null; }
+                    else {
+                        int col = Math.max(0, Math.min(2, (int) ((ix + dw / 2f - M) / CW)));
+                        float mid = iy + dh / 2f;
+                        if (row == null || Math.abs(mid - rowMid) > 1.5f || row[col] != null) { row = new String[4]; cur.rows.add(row); rowMid = mid; }
+                        row[col] = id;
+                    }
+                } else if (!ln.isEmpty()) lastCap = false;
+                if (!ln.isEmpty()) prev = ln.trim();
+            }
+        }
+        List<PdfJob> out = new ArrayList<>();
+        for (PdfJob j : jobs) if (!j.rows.isEmpty()) out.add(j);
+        return out;
+    }
+
+    static String unescPdf(String s) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\\' && i + 1 < s.length()) ch = s.charAt(++i);
+            o.write(ch & 0xff);
+        }
+        return new String(o.toByteArray(), java.nio.charset.Charset.forName("windows-1252"));
+    }
+
+    /** Turns the PDF into a backup .zip (dated now = this week) and runs the normal backup import on it. */
+    void receivePdf(final Uri src, final String area0) {
+        if (importing) { js("window.toast&&toast('An import is already running')"); return; }
+        importing = true; impK = 0; impN = 0;
+        prefs.edit().putString("imp", "{\"running\":true}").commit();
+        js("window.onImportStart&&onImportStart()");
+        pool.execute(() -> {
+            try {
+                byte[] b;
+                try (InputStream in = getContentResolver().openInputStream(src)) {
+                    if (in == null) throw new IllegalStateException("empty file");
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[65536]; int r;
+                    while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                    b = bo.toByteArray();
+                }
+                java.util.Map<String, byte[]> imgs = new java.util.HashMap<>();
+                List<PdfJob> jobs = parseReportPdf(b, imgs);
+                if (jobs.isEmpty()) throw new IllegalStateException("No photos found. Use a PDF report made by Maintenance Camera (not one saved again by another app).");
+                // rows already used on the phone: imported rows go after them, so nothing on the phone is hidden or skipped
+                java.util.Map<String, Integer> maxRow = new java.util.HashMap<>();
+                java.util.regex.Pattern RX = java.util.regex.Pattern.compile("^(.*) - (Before|Work|After|Result) (\\d+)(?: ?\\(\\d+\\))?\\.jpe?g$", java.util.regex.Pattern.CASE_INSENSITIVE);
+                try (Cursor c = getContentResolver().query(EXT, new String[]{MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.DISPLAY_NAME},
+                        MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?", new String[]{ROOT + "%"}, null)) {
+                    while (c != null && c.moveToNext()) {
+                        java.util.regex.Matcher mm = RX.matcher(c.getString(1) == null ? "" : c.getString(1));
+                        if (!mm.matches()) continue;
+                        String key = (c.getString(0) + mm.group(1)).toLowerCase(java.util.Locale.ROOT);
+                        maxRow.put(key, Math.max(maxRow.getOrDefault(key, 0), Integer.parseInt(mm.group(3))));
+                    }
+                } catch (Throwable ignored) { }
+                JSONArray items = new JSONArray(), areas = new JSONArray();
+                java.util.Map<String, JSONObject> itemBy = new java.util.HashMap<>();
+                long now = System.currentTimeMillis();
+                String stages[] = {"Before", "Work", "After", "Result"};
+                try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(impZip()))) {
+                    for (PdfJob j : jobs) {
+                        String area = !j.area.isEmpty() ? j.area : (area0.isEmpty() ? "Deck" : area0);
+                        String folder = cleanName(area), cap = j.caption.isEmpty() ? "Restored job" : j.caption, base = cleanName(cap);
+                        if (folder.isEmpty() || base.isEmpty()) continue;
+                        String key = (ROOT + folder + "/" + base).toLowerCase(java.util.Locale.ROOT);
+                        int off = maxRow.getOrDefault(key, 0);
+                        JSONObject it = itemBy.get(key);
+                        if (it == null) {
+                            it = new JSONObject(); it.put("area", area); it.put("base", base); it.put("title", cap); it.put("created", now);
+                            it.put("wide", new JSONArray()); itemBy.put(key, it); items.put(it);
+                            boolean have = false; for (int a = 0; a < areas.length(); a++) if (areas.getString(a).equals(area)) have = true;
+                            if (!have) areas.put(area);
+                        }
+                        for (String[] row : j.rows) {
+                            int n = ++off;
+                            for (int c = 0; c < 4; c++) {
+                                if (row[c] == null || !imgs.containsKey(row[c])) continue;
+                                ZipEntry z = new ZipEntry("photos/" + folder + "/" + base + " - " + stages[c] + " " + (n < 10 ? "0" : "") + n + ".jpg");
+                                z.setTime(now);
+                                zip.putNextEntry(z); zip.write(imgs.get(row[c])); zip.closeEntry();
+                                if (c == 3) it.getJSONArray("wide").put(n);
+                            }
+                        }
+                        maxRow.put(key, off);
+                        it.put("rows", off);
+                    }
+                    JSONObject st = new JSONObject(); st.put("items", items); st.put("areas", areas);
+                    JSONObject bk = new JSONObject(); bk.put("app", "MaintenanceCamera"); bk.put("v", 1); bk.put("made", now); bk.put("state", st); bk.put("fromPdf", true);
+                    zip.putNextEntry(new ZipEntry("backup.json")); zip.write(bk.toString().getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
+                }
+            } catch (Throwable t) {
+                finishImport(false, 0, 0, 0, t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                return;
+            }
+            runImport();
+        });
     }
 
     void startImportBackup() {
@@ -1345,6 +1520,9 @@ public class MainActivity extends EngineActivity {
 
         @JavascriptInterface
         public void importBackup() { ui.post(() -> startImportBackup()); }
+
+        @JavascriptInterface
+        public void importReportPdf(final String area) { ui.post(() -> startImportPdf(area)); }
 
         @JavascriptInterface
         public String importStatus() { return importStatusJson(); }
