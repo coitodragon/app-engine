@@ -23,8 +23,8 @@ function nice(s){return s.slice(6,8)+'.'+s.slice(4,6)+'.'+s.slice(0,4);}
 function slot(i){return pad(Math.floor(i/2))+':'+(i%2?'30':'00');}
 function num(x){return String(Math.round(x*10)/10).replace('.',',');}
 function same(a,b){if(!a||!b||a.length!==b.length)return false;for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}
-function normC(s){return String(s||'').replace(/\r\n?/g,'\n').trim();}
-var DAY=ymd(new Date()),DATA=null,BUSY=false,STOP=0,TOOL={code:1,from:16,to:24},UNDO=[],PAINT=null,DLG=false;
+function normC(s){return String(s||'').replace(/\r\n?/g,'\n').split('\n').map(function(l){return l.replace(/[ \t]+/g,' ').trim();}).filter(Boolean).join('\n');}
+var DAY=ymd(new Date()),DATA=null,BUSY=false,STOP=0,TOOL={code:1,from:16,to:24},UNDO=[],PAINT=null,DLG=false,ONLY=null,CM=false,CMAUTO=false,CMR=[],CMPASTE=false;
 
 /* ---------- VMA requests ---------- */
 function decode(r,b){
@@ -127,7 +127,7 @@ async function pool(items,fn,par){
 function loadDrafts(){try{return JSON.parse(localStorage.getItem(DKEY)||'{}')||{};}catch(e){return {};}}
 function storeDrafts(){
   if(!DATA)return;var all=loadDrafts(),d={};
-  DATA.people.forEach(function(p){if(p.draft||p.dwt)d[p.id]={h:p.draft||null,t:p.dwt||null};});
+  DATA.people.forEach(function(p){if(p.draft||p.dwt||p.cmd!=null)d[p.id]={h:p.draft||null,t:p.dwt||null,c:p.cmd!=null?p.cmd:null};});
   if(Object.keys(d).length)all[DATA.day]=d;else delete all[DATA.day];
   Object.keys(all).sort().slice(0,-14).forEach(function(k){delete all[k];});
   try{localStorage.setItem(DKEY,JSON.stringify(all));}catch(e){}
@@ -140,9 +140,10 @@ function keepType(p){if(!p.day)return S.mode;if(p.day.has&&p.day.type)return p.d
 function wtOf(p){return p.dwt||keepType(p);}
 function wtName(t){return t==='p'?'Port':'Sea';}
 function typeChanged(p){return !!(p.dwt&&p.day&&p.day.has&&p.dwt!==p.day.type);}
-function changed(p){return !!(p.day&&((p.draft&&(!p.day.has||!same(p.draft,p.day.h)))||typeChanged(p)));}
+function cmChanged(p){return !!(p.day&&p.cmd!=null&&(p.day.has||p.draft)&&normC(p.cmd)!==normC(p.day.has?p.day.comment:''));}
+function changed(p){return !!(p.day&&((p.draft&&(!p.day.has||!same(p.draft,p.day.h)))||typeChanged(p)||cmChanged(p)));}
 function setDraft(p,h){p.draft=h;if(p.day&&p.day.has&&same(h,p.day.h))p.draft=null;p.res=null;}
-function pushUndo(){if(!DATA)return;if(ADM){AUNDO.push({m:AM,l:DATA.people.map(function(p){return p.tplD&&p.tplD[AM]?p.tplD[AM].slice():null;})});if(AUNDO.length>60)AUNDO.shift();return;}UNDO.push(DATA.people.map(function(p){return {d:p.draft?p.draft.slice():null,t:p.dwt||null};}));if(UNDO.length>60)UNDO.shift();}
+function pushUndo(){if(!DATA)return;if(ADM){AUNDO.push({m:AM,l:DATA.people.map(function(p){return p.tplD&&p.tplD[AM]?p.tplD[AM].slice():null;})});if(AUNDO.length>60)AUNDO.shift();return;}UNDO.push(DATA.people.map(function(p){return {d:p.draft?p.draft.slice():null,t:p.dwt||null,c:p.cmd!=null?p.cmd:null};}));if(UNDO.length>60)UNDO.shift();}
 
 /* ---------- rules, as VMA checks them (photos of VMA check 17.12.2026):
    every 24-hour window that ends at a half-hour mark of the day (00:30 … 24:00), with yesterday's tail,
@@ -254,11 +255,11 @@ R.innerHTML='<style>'+css+'</style>'+
 '<div class="tb"><span class="lb">Отделы:</span><span data-dp="1"></span><span class="lb">Ранги:</span><span data-rk="1" style="display:flex;flex-wrap:wrap;gap:6px"></span></div>'+
 '<div class="tb"><span class="lb">1. Кому:</span><button class="b" data-s="all">Все</button><button class="b" data-s="watch">Вахтенные</button><button class="b" data-s="day">Дейворкеры</button><button class="b" data-s="empty">Не заполненные</button><button class="b" data-s="none">Снять</button><span data-n="1" style="color:#4A5868"></span>'+
 '<span class="lb">2. Что:</span><span data-w="1"></span></div>'+
-'<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button>'+
+'<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button><input data-fc="1" style="height:34px;width:230px;border:1px solid #C9D2DC;border-radius:6px;padding:0 8px" placeholder="+ комментарий (Учения — из таблицы)" title="Что дописать в комментарий тем, кому протягиваете. Пусто и «Учения» — запись из таблицы учений по этому времени">'+
 '<span data-dx="1" style="display:contents"><span class="lb">Расписание VMA:</span><button class="b" data-a="schS" title="Расписание «в море»; тип дня Sea/Port у людей не меняется">Как в море</button><button class="b" data-a="schP" title="Расписание «в порту»; тип дня Sea/Port у людей не меняется">Как в порту</button>'+
 '<button class="b" data-a="schP2" title="Расписание «в порту» и тип дня Port">В порту + Port</button><button class="b" data-a="schS2" title="Расписание «в море» и тип дня Sea">В море + Sea</button>'+
 '<span class="lb">Или:</span><button class="b" data-a="yday">Как вчера</button><button class="b" data-a="allrest">Весь день отдых</button><button class="b" data-a="undo">↶ Отменить</button><button class="b" data-a="drop">Сбросить черновик</button>'+
-'<button class="b go" data-a="check" style="margin-left:auto">Проверить и записать…</button></span>'+
+'<button class="b" data-a="cm" title="Комментарии к учениям по оранжевым клеткам и таблице учений. VMA дополнительно не читает">Комментарии</button><button class="b go" data-a="check" style="margin-left:auto">Проверить и записать…</button></span>'+
 '<span data-ax="1" style="display:none"><span class="lb">Шаблон:</span><button class="b" data-a="amS">Sea</button> <button class="b" data-a="amP">Port</button>'+
 '<span class="lb">Или:</span><button class="b" data-a="aday" title="Часы выбранного дня (UMS-вызовы и учения — как отдых)">Взять часы дня</button> <button class="b" data-a="acopy">Port → Sea</button> '+
 '<select data-al="1" title="Шаблон как у другого человека" style="max-width:230px"><option value="">Как у…</option></select> <button class="b" data-a="aclear">Всё Rest</button> <button class="b" data-a="aundo">↶ Отменить</button> '+
@@ -277,7 +278,7 @@ function render(){
   $('[data-a=mode]').textContent=S.mode==='s'?'Sea':'Port';
   $('[data-a=opa]').className='b'+(S.opa?' on':'');
   var P=DATA?DATA.people:[],st=P.map(stats);
-  R.querySelectorAll('.hd .b,.tb .b,.tb select').forEach(function(b){if(b.dataset.a!=='close')b.disabled=BUSY||(!DATA&&!b.dataset.a)||(ADM&&/^(prev|next|mode|week|opa)$/.test(b.dataset.a||''));});
+  R.querySelectorAll('.hd .b,.tb .b,.tb select,.tb input[data-fc]').forEach(function(b){if(b.dataset.a!=='close')b.disabled=BUSY||(!DATA&&!b.dataset.a)||(ADM&&/^(prev|next|mode|week|opa)$/.test(b.dataset.a||''));});
   $('[data-a=date]').disabled=BUSY||ADM;
   $('[data-a=adm]').textContent=ADM?'← Часы за день':'Администратор: шаблоны';$('[data-a=adm]').disabled=BUSY||!DATA;
   $('[data-dx]').style.display=ADM?'none':'contents';$('[data-ax]').style.display=ADM?'contents':'none';$('[data-a=awrite]').style.display=ADM?'':'none';
@@ -324,11 +325,11 @@ function render(){
     '<div class="lg">'+CODES.map(function(k){return '<span><i style="background:'+COL[k]+'"></i>'+NAME[k]+'</span>';}).join('')+
     '<span>Бледная строка — день в VMA не заполнен (что VMA подставит). Оранжевая рамка — черновик, в VMA ещё не записан.</span>'+
     '<span>Замечания — как проверяет VMA: в каждых 24 ч (со вчерашним днём) отдых ≥ 10 ч, 10 ч в ≤ 2 периода, один ≥ 6 ч, между отдыхами ≤ 14 ч; 7 дней ≥ 77 ч. Окончательно решает проверка VMA перед записью.</span></div>';
-  if(DLG)renderDlg();
+  if(DLG)renderDlg();else if(CM)renderCm();
 }
 
 async function load(){
-  STOP++;BUSY=true;DATA=null;UNDO=[];AUNDO=[];DLG=false;ADM=ONLYADM;ADLG=false;$('[data-d]').innerHTML='';render();
+  STOP++;BUSY=true;DATA=null;UNDO=[];AUNDO=[];DLG=false;ONLY=null;CM=false;ADM=ONLYADM;ADLG=false;$('[data-d]').innerHTML='';render();
   try{
     say('Читаю список экипажа за '+nice(DAY)+'…');
     var people=await readRoster(DAY),asked=DAY;
@@ -343,7 +344,7 @@ async function load(){
     var full=await pool(people,async function(p){
       try{p.day=await readDay(p.id,DAY);dcPut(p.id,DAY,p.day.type||S.mode,p.day);}catch(e){p.err=e.message;}
       try{if(!p.err&&!ONLYADM)p.prevDay=await readDayC(p.id,yd,p.day.type||S.mode);}catch(e){p.prevErr=e.message;}
-      if(p.day&&dr[p.id]&&editable(p)){if(dr[p.id].h&&dr[p.id].h.length===48)setDraft(p,dr[p.id].h);if(dr[p.id].t==='s'||dr[p.id].t==='p')p.dwt=dr[p.id].t;}
+      if(p.day&&dr[p.id]&&editable(p)){if(dr[p.id].h&&dr[p.id].h.length===48)setDraft(p,dr[p.id].h);if(dr[p.id].t==='s'||dr[p.id].t==='p')p.dwt=dr[p.id].t;if(typeof dr[p.id].c==='string'&&(p.day.has||p.draft))p.cmd=dr[p.id].c;}
       done++;say('Читаю часы (день и вчера): '+done+' из '+people.length+'…');render();
     },3);
     FRESH=false;
@@ -352,6 +353,7 @@ async function load(){
     say(nice(DAY)+': '+people.length+' чел., не заполнено '+empty+(nd?', черновик у '+nd:'')+(bad?', ошибок чтения '+bad+' (↻ — прочитать снова)':'')+(pe?', вчерашний день не прочитан у '+pe:'')+(cp?', вчера из копии у '+cp+' (↻ — всё заново)':'')+' · '+Math.round((Date.now()-t0)/1000)+' с',!!bad);
   }catch(e){say(e.message,true);}
   BUSY=false;render();
+  if(CMAUTO){CMAUTO=false;if(DATA&&!ADM)cmOpen();}
   if(ONLYADM&&DATA&&!BUSY){ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}
 }
 async function week(){
@@ -441,7 +443,7 @@ function needs(p){
   if(s.ot&&!p.otok)miss.push('подтвердить overtime');
   return miss;
 }
-function list(){return DATA?DATA.people.filter(function(p){return changed(p)||(p.res&&p.dlg);}):[];}
+function list(){return DATA?DATA.people.filter(function(p){return (ONLY?ONLY[p.id]&&(changed(p)||p.res):changed(p))||(p.res&&p.dlg);}):[];}
 function renderDlg(){
   var L=list(),busy=BUSY;
   var rows=L.map(function(p){
@@ -474,9 +476,10 @@ async function checkOne(p){
   p.chk={};
   try{var r=await post(vars(p,'check'));p.chk={done:true,viol:r.viol,lines:r.lines};}catch(e){p.chk={err:e.message};}
 }
-async function openCheck(){
-  var L=DATA.people.filter(changed);if(!L.length)return;
-  L.forEach(function(p){p.dlg=true;p.res=null;if(p.cm==null)p.cm=p.day.has?p.day.comment:'';});
+async function openCheck(only){
+  var L=only||DATA.people.filter(changed);if(!L.length)return;
+  ONLY=null;if(only){ONLY={};only.forEach(function(p){ONLY[p.id]=1;});}
+  L.forEach(function(p){p.dlg=true;p.res=null;if(p.cmd!=null)p.cm=p.cmd;else if(p.cm==null)p.cm=p.day.has?p.day.comment:'';});
   DLG=true;BUSY=true;render();
   var n=0;await pool(L,async function(p){await checkOne(p);n++;say('Проверка VMA: '+n+' из '+L.length+'…');render();},2);
   BUSY=false;say('Проверено '+L.length+'. Заполните, что просит VMA, и нажмите «Записать в VMA».');render();
@@ -484,7 +487,7 @@ async function openCheck(){
 function match(p,d){return d.has&&same(d.h,p.want)&&normC(d.comment)===normC(p.cm)&&(!d.type||!p.wantT||d.type===p.wantT);}
 async function verify(p){
   var d=await readDay(p.id,DAY,p.wantT||wtOf(p));dcPut(p.id,DAY,p.wantT||wtOf(p),d);
-  if(match(p,d)){p.day=d;p.draft=null;p.dwt=null;p.res={ok:true};return true;}
+  if(match(p,d)){p.day=d;p.draft=null;p.dwt=null;p.cmd=null;p.res={ok:true};return true;}
   return d;
 }
 async function writeOne(p){
@@ -516,6 +519,176 @@ async function writeAll(retry){
   say('Записано и сверено: '+ok+' из '+L.length+(bad?'. ✗ '+bad+' — «Повторить для ✗» сначала перечитает день, вслепую не пишет':''),!!bad);render();
 }
 
+
+/* ---------- comments for drills (02.01.2027) ----------
+   Drill table (Drill Timings xls) is pasted once: column «ENTRY TO BE MADE IN COMMENTS BOX» gives the exact comment line
+   (e.g. «1500-1530 TS»), the date column carries down (merged cells), «All crew» and «Debriefed on dd/mm/yyyy hh:mm-hh:mm»
+   are noted. Kept in localStorage 'wrcm1'. Nothing extra is read from VMA: the orange cells (Drills/SCM) of the day already
+   shown are matched to the table of that date. An entry counts when ≥ half of its time is orange; orange left over is a
+   debriefing: «hhmm-hhmm Debrief» with the orange time. Lines already in the comment (same time) are not added twice.
+   Writing goes through the usual check → save → read back, only for the people ticked here. */
+var CMK='wrcm1';
+function cmAll(){try{return JSON.parse(localStorage.getItem(CMK)||'{}')||{};}catch(e){return {};}}
+function cmDays(){return cmAll().days||{};}
+function hm(m){return pad(Math.floor(m/60))+pad(m%60);}
+function tsv(s){
+  var rows=[],row=[],f='',q=false;s=String(s||'');
+  for(var i=0;i<s.length;i++){var c=s[i];
+    if(q){if(c==='"'){if(s[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+    else if(c==='"'&&f==='')q=true;
+    else if(c==='\t'){row.push(f);f='';}
+    else if(c==='\n'){row.push(f);rows.push(row);row=[];f='';}
+    else if(c!=='\r')f+=c;}
+  row.push(f);rows.push(row);return rows;
+}
+var MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function cellDate(v){
+  v=clean(v);var m,d,mo,y;
+  if((m=v.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/))){d=+m[1];mo=+m[2];y=+m[3];}
+  else if((m=v.match(/^(\d{1,2})[-\s]([A-Za-z]{3})[a-z]*[-\s,]+(\d{2,4})$/))&&MON[m[2].toLowerCase()]){d=+m[1];mo=MON[m[2].toLowerCase()];y=+m[3];}
+  else if((m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/))){y=+m[1];mo=+m[2];d=+m[3];}
+  else if((m=v.match(/^(4\d{4})(?:[.,]0+)?$/))){var x=new Date(1899,11,30+(+m[1]));return ymd(x);}
+  else return null;
+  if(y<100)y+=2000;if(mo<1||mo>12||d<1||d>31||y<2020||y>2100)return null;
+  return ''+y+pad(mo)+pad(d);
+}
+var TRX=/^(\d{2})[:.]?(\d{2})\s*-\s*(\d{2})[:.]?(\d{2})(?!\d)/;
+function toMin(a,b){return +a*60+(+b);}
+function cmParse(text){
+  var out={},day=null,last=null,skip=0,n=0;
+  tsv(text).forEach(function(row){
+    var ei=-1;
+    for(var i=0;i<row.length;i++){var c=clean(row[i]);if(!c)continue;
+      if(ei<0&&!/^debrief/i.test(c)&&TRX.test(c)){ei=i;break;}}
+    for(var j=0;j<(ei<0?row.length:ei);j++){var dd=cellDate(row[j]);if(dd){day=dd;break;}}
+    if(ei>=0){
+      var c2=clean(row[ei]),m=c2.match(TRX),a=toMin(m[1],m[2]),b=toMin(m[3],m[4]);
+      if(b<=a)b=1440;
+      if(!day||a>=1440||(+m[2])>59||(+m[4])>59){skip++;return;}
+      last={a:a,b:Math.min(b,1440),t:c2,all:false,db:[]};(out[day]=out[day]||[]).push(last);n++;
+    }
+    if(!last)return;
+    row.forEach(function(c){
+      c=String(c||'');if(/all\s*crew/i.test(c))last.all=true;
+      var re=/debrief\w*\s+on\s+[\d\/.\-]+\s+(\d{1,2})[:.]?(\d{2})\s*-\s*(\d{1,2})[:.]?(\d{2})/gi,x;
+      while((x=re.exec(c)))last.db.push([toMin(x[1],x[2]),toMin(x[3],x[4])]);
+    });
+  });
+  return {days:out,n:n,skip:skip};
+}
+function cmSave(){
+  var ta=R.querySelector('[data-cmtext]'),r=cmParse(ta?ta.value:''),k=Object.keys(r.days).sort();
+  if(!k.length){say('В вставленном не нашёл ни одной строки «время + запись» с датой. Скопируйте лист целиком (Ctrl+A, Ctrl+C) и вставьте сюда',true);return;}
+  var all=cmAll(),d=all.days||{};k.forEach(function(x){d[x]=r.days[x];});
+  var lim=addDays(ymd(new Date()),-400);Object.keys(d).forEach(function(x){if(x<lim)delete d[x];});
+  try{localStorage.setItem(CMK,JSON.stringify({days:d,at:Date.now()}));}catch(e){say('Не удалось сохранить таблицу: '+e.message,true);return;}
+  CMPASTE=false;cmBuild();
+  say('Таблица учений: '+k.length+' дн. ('+nice(k[0])+' – '+nice(k[k.length-1])+'), записей '+r.n+(r.skip?', без даты пропущено '+r.skip:'')+'. Хранится на этом ПК.');render();
+}
+function cmNav(dir){
+  var k=Object.keys(cmDays()).sort();
+  if(dir>0){for(var i=0;i<k.length;i++)if(k[i]>DAY)return k[i];}
+  else{for(var j=k.length-1;j>=0;j--)if(k[j]<DAY)return k[j];}
+  return null;
+}
+function orMin(h,a,b){var m=0;for(var i=Math.floor(a/30);i<48&&i*30<b;i++)if(h[i]===8)m+=Math.max(0,Math.min(b,i*30+30)-Math.max(a,i*30));return m;}
+/* lines for one person: [{a, t, db, far}] */
+function cmLines(h,E){
+  if(h.indexOf(8)<0)return null;
+  var inc=E.filter(function(e){return orMin(h,e.a,e.b)*2>=(e.b-e.a);}),cov={};
+  inc.forEach(function(e){for(var i=Math.floor(e.a/30);i<48&&i*30<e.b;i++)cov[i]=1;});
+  var L=inc.map(function(e){return {a:e.a,t:e.t};}),i=0;
+  while(i<48){
+    if(h[i]===8&&!cov[i]){var s=i;while(i<48&&h[i]===8&&!cov[i])i++;
+      var a=s*30,b=i*30,far=!E.some(function(e){return e.db.some(function(d){return d[0]<b&&d[1]>a;});});
+      L.push({a:a,t:hm(a)+'-'+hm(b)+' Debrief',tm:hm(a)+'-'+hm(b),db:true,far:far});}
+    else i++;
+  }
+  L.sort(function(x,y){return x.a-y.a;});return L;
+}
+function lineKey(l){var m=clean(l).match(TRX);return m?m[1]+m[2]+'-'+m[3]+m[4]:clean(l).toUpperCase();}
+/* base comment + lines not yet there (same time = already there) */
+function cmMerge(base,lines){
+  var have={};normC(base).split('\n').forEach(function(l){if(l)have[lineKey(l)]=1;});
+  var add=lines.filter(function(l){var k=lineKey(l);if(have[k])return false;have[k]=1;return true;});
+  return {add:add,txt:normC(base)?normC(base)+(add.length?'\n'+add.join('\n'):''):add.join('\n')};
+}
+function baseC(p){return p.cmd!=null?p.cmd:(p.day&&p.day.has?p.day.comment:'');}
+function cmBuild(){
+  var E=cmDays()[DAY]||[];CMR=[];
+  DATA.people.forEach(function(p){
+    if(!shown(p)||!p.day||p.err||(!p.day.has&&!p.draft))return;
+    var L=cmLines(cur(p),E);if(!L)return;
+    var grp=!E.length?'none':L.some(function(l){return l.db;})?'db':'sch';
+    var lines=grp==='none'?L.map(function(l){return l.tm;}):L.map(function(l){return l.t;});
+    var mg=cmMerge(baseC(p),lines);
+    var ed=editable(p);
+    CMR.push({p:p,grp:grp,add:mg.add,txt:mg.txt,on:ed&&grp!=='none'&&mg.add.length>0,ed:false,far:L.some(function(l){return l.far;}),ro:!ed,
+      orange:L.map(function(l){return l.tm||lineKey(l.t);}).join(', ')});
+  });
+  var W=[];E.forEach(function(e){if(!e.all)return;
+    var miss=DATA.people.filter(function(p){return shown(p)&&p.day&&!p.err&&(p.day.has||p.draft)&&!orMin(cur(p),e.a,e.b);});
+    if(miss.length)W.push(e.t+' (All crew): нет оранжевого у '+miss.map(function(p){return p.rank+' '+p.name;}).join(', '));});
+  CMR.warn=W;
+}
+function cmOpen(){if(!DATA||BUSY)return;CM=true;if(!Object.keys(cmDays()).length)CMPASTE=true;cmBuild();render();}
+function cmPick(){return CMR.filter(function(r){return r.on&&!r.ro&&normC(r.txt)!==normC(r.p.day.has?r.p.day.comment:'');});}
+function cmGoLabel(){return 'Проставить отмеченным ('+cmPick().length+')';}
+async function cmGo(){
+  var L=cmPick();if(!L.length){say('Отметьте, кому проставить',true);return;}
+  var P=L.map(function(r){r.p.cmd=normC(r.txt);r.p.cm=r.p.cmd;return r.p;}).filter(changed);
+  storeDrafts();CM=false;CMPASTE=false;$('[data-d]').innerHTML='';
+  if(!P.length){say('Комментарии уже такие — записывать нечего');render();return;}
+  DLG=true;await openCheck(P);
+  if(!DLG)return;
+  var ready=list().filter(function(p){return !(p.res&&p.res.ok)&&!needs(p).length;}).length;
+  if(ready)await writeAll(false);
+  var left=list().filter(function(p){return !(p.res&&p.res.ok);}).length;
+  if(left)say('Записано не всем: у '+left+' VMA просит подтверждение или была ошибка — смотрите в окне',true);
+}
+function renderCm(){
+  var E=cmDays()[DAY]||[],k=Object.keys(cmDays()).sort(),pv=cmNav(-1),nx=cmNav(1);
+  var G={sch:'По расписанию',db:'Debriefing (оранжевое вне расписания)',none:'Дня нет в таблице — впишите сами'};
+  var sec=['sch','db','none'].map(function(g){
+    var rs=CMR.filter(function(r){return r.grp===g;});if(!rs.length)return '';
+    return '<tr><td colspan="4" style="background:#F4F6F8"><b>'+G[g]+' — '+rs.length+'</b></td></tr>'+rs.map(function(r){
+      var p=r.p,note=[];
+      if(r.ro)note.push('день закрыт в VMA');
+      if(!r.add.length)note.push('уже есть');
+      if(p.draft)note.push('есть черновик часов — запишутся и часы');
+      if(g==='db'&&r.far)note.push('в таблице debrief в другое время');
+      return '<tr><td><input type="checkbox" class="ck" data-cx="'+esc(p.id)+'"'+(r.on?' checked':'')+(r.ro||BUSY?' disabled':'')+'></td>'+
+        '<td><b>'+esc(p.rank)+'</b> '+esc(p.name)+'<div style="font-size:12px;color:#B54708">оранжевое: '+esc(r.orange)+'</div></td>'+
+        '<td><textarea data-cp="'+esc(p.id)+'" style="width:300px;height:'+(36+16*Math.min(6,r.txt.split('\n').length))+'px"'+(r.ro||BUSY?' disabled':'')+'>'+esc(r.txt)+'</textarea></td>'+
+        '<td style="font-size:12px;color:#4A5868">'+(r.add.length?'<span class="pl ch">+ '+esc(r.add.join(' · '))+'</span><br>':'')+esc(note.join(' · '))+'</td></tr>';
+    }).join('');
+  }).join('');
+  var paste=CMPASTE?'<div style="margin:8px 0;padding:10px;border:1px solid #DCE3EA;border-radius:8px;background:#F9FAFB">'+
+    '<b>Таблица учений.</b> В Excel откройте лист месяца, Ctrl+A, Ctrl+C, вставьте сюда и нажмите «Сохранить». Берётся колонка «ENTRY TO BE MADE IN COMMENTS BOX» и дата. Вставить заново можно в любой момент — дни заменятся.'+
+    '<textarea data-cmtext="1" style="width:100%;height:120px;margin-top:6px"></textarea><div class="ft"><button class="b go" data-a="cmsave">Сохранить таблицу</button></div></div>':'';
+  $('[data-d]').innerHTML='<div class="dlg"><div><h3>Комментарии к учениям — '+nice(DAY)+'</h3>'+
+    '<div style="color:#4A5868;font-size:13px">Из оранжевых клеток (Учения) этого дня и таблицы учений. VMA дополнительно не читается. Что уже написано — остаётся, новое дописывается с новой строки. Текст можно поправить.</div>'+
+    '<div style="margin-top:6px;font-size:13px"><b>В таблице на '+nice(DAY)+':</b> '+(E.length?esc(E.map(function(e){return e.t+(e.all?' (All crew)':'');}).join(' · ')):'<span class="red">нет записей</span>')+
+    ' <span style="color:#4A5868">· в таблице '+k.length+' дн.</span> <button class="b" data-a="cmp" style="height:26px">'+(CMPASTE?'Скрыть':'Вставить таблицу')+'</button></div>'+paste+
+    (CMR.warn&&CMR.warn.length?'<div class="vl" style="max-width:none;margin-top:6px">'+CMR.warn.map(esc).join('<br>')+'</div>':'')+
+    '<table style="width:100%"><tbody>'+(sec||'<tr><td style="padding:14px;color:#4A5868">Ни у кого нет оранжевых клеток в этот день.</td></tr>')+'</tbody></table>'+
+    '<div class="ft"><button class="b go" data-a="cmgo"'+(BUSY?' disabled':'')+'>'+cmGoLabel()+'</button>'+
+    '<button class="b" data-a="cmprev"'+(pv&&!BUSY?'':' disabled')+'>‹ '+(pv?nice(pv).slice(0,5):'')+' день учений</button>'+
+    '<button class="b" data-a="cmnext"'+(nx&&!BUSY?'':' disabled')+'>день учений '+(nx?nice(nx).slice(0,5):'')+' ›</button>'+
+    '<span style="font-size:12px;color:#4A5868">«Проставить»: VMA проверяет и записывает только отмеченных, потом день перечитывается ✓/✗</span>'+
+    '<button class="b" data-a="cmclose" style="margin-left:auto">Закрыть</button></div></div></div>';
+}
+/* «Протянуть отмеченным» + comment: typed text, or for Drills the table entries inside the filled time */
+function fillComment(T,f,t){
+  var txt=clean(($('[data-fc]')||{}).value||''),lines=[];
+  if(txt)lines=[txt];
+  else if(TOOL.code===8){var E=cmDays()[DAY]||[];lines=E.filter(function(e){var o=Math.max(0,Math.min(e.b,t*30)-Math.max(e.a,f*30));return o*2>=(e.b-e.a);}).map(function(e){return e.t;});}
+  if(!lines.length)return;
+  var n=0;T.forEach(function(p){if(!p.day||(!p.day.has&&!p.draft))return;var mg=cmMerge(baseC(p),lines);if(mg.add.length){p.cmd=mg.txt;p.cm=null;n++;}});
+  storeDrafts();
+  if(n)say($('[data-m]').textContent+' Комментарий «'+lines.join(' / ')+'» добавлен у '+n+' — запишется через «Проверить и записать».');
+  render();
+}
 
 /* ---------- Администратор: шаблоны расписаний моряков (admin в VMA) ----------
    Page: wrktme/work_schedule?msid=&work_type=s|p (#marinerid, #msid, #vslid, #work_type, workhour[0..47] = 0/1/2).
@@ -692,7 +865,9 @@ R.addEventListener('click',function(e){
   else if(a==='fill'){
     var f=+$('[data-t=from]').value,t=+$('[data-t=to]').value;TOOL.from=f;TOOL.to=t;
     if(t<=f){say('«до» должно быть позже «с»',true);return;}
+    var T0=ADM?[]:targets();
     apply(function(p){var h=rowCur(p).slice();for(var i=f;i<t;i++)h[i]=TOOL.code;return h;},RU[TOOL.code]+' '+slot(f)+'–'+(t===48?'24:00':slot(t)));
+    if(T0.length)fillComment(T0,f,t);
   }
   else if(a==='schS')schedule('s',false);
   else if(a==='schP')schedule('p',false);
@@ -700,9 +875,15 @@ R.addEventListener('click',function(e){
   else if(a==='schS2')schedule('s',true);
   else if(a==='yday')apply(function(p){return p.prevDay&&p.prevDay.has?p.prevDay.h.slice():null;},'Как вчера (без записанного вчера — пропуск)');
   else if(a==='allrest')apply(function(){return ZERO.slice();},'Весь день отдых');
-  else if(a==='undo'){var u=UNDO.pop();if(u&&DATA){DATA.people.forEach(function(p,i){p.draft=u[i].d;p.dwt=u[i].t;p.res=null;});storeDrafts();say('Отменено');render();}}
-  else if(a==='drop'){var T=targets();if(!T.length){say('Отметьте, у кого сбросить черновик',true);return;}pushUndo();T.forEach(function(p){p.draft=null;p.dwt=null;p.res=null;});storeDrafts();say('Черновик сброшен у '+T.length+' чел.');render();}
+  else if(a==='undo'){var u=UNDO.pop();if(u&&DATA){DATA.people.forEach(function(p,i){p.draft=u[i].d;p.dwt=u[i].t;p.cmd=u[i].c==null?null:u[i].c;p.res=null;});storeDrafts();say('Отменено');render();}}
+  else if(a==='drop'){var T=targets();if(!T.length){say('Отметьте, у кого сбросить черновик',true);return;}pushUndo();T.forEach(function(p){p.draft=null;p.dwt=null;p.cmd=null;p.cm=null;p.res=null;});storeDrafts();say('Черновик сброшен у '+T.length+' чел.');render();}
   else if(a==='check')openCheck();
+  else if(a==='cm')cmOpen();
+  else if(a==='cmclose'){CM=false;CMPASTE=false;$('[data-d]').innerHTML='';render();}
+  else if(a==='cmp'){CMPASTE=!CMPASTE;render();}
+  else if(a==='cmsave')cmSave();
+  else if(a==='cmprev'||a==='cmnext'){var dd=cmNav(a==='cmnext'?1:-1);if(dd){CMAUTO=true;DAY=dd;load();}}
+  else if(a==='cmgo')cmGo();
   else if(a==='adm'){if(ADM){ADM=false;ADLG=false;$('[data-d]').innerHTML='';say('Часы за '+nice(DAY));render();}else{ADM=true;if([0,1,2].indexOf(TOOL.code)<0)TOOL.code=1;render();aLoadAll(AM);}}
   else if(a==='amS'||a==='amP'){AM=a==='amS'?'s':'p';render();aLoadAll(AM);}
   else if(a==='aday')apply(function(p){return p.day?cur(p).map(function(v){return v===1||v===2?v:0;}):null;},'Шаблон '+wtName(AM)+' из часов дня '+nice(DAY));
@@ -716,11 +897,12 @@ R.addEventListener('click',function(e){
   else if(a==='recheck'){var L=list().filter(function(p){return !(p.res&&p.res.ok);});BUSY=true;render();pool(L,checkOne,2).then(function(){BUSY=false;say('Проверено снова');render();});}
   else if(a==='write')writeAll(false);
   else if(a==='retry')writeAll(true);
-  else if(a==='dlgclose'){DLG=false;$('[data-d]').innerHTML='';DATA.people.forEach(function(p){if(p.res&&p.res.ok){p.dlg=false;}});render();}
+  else if(a==='dlgclose'){DLG=false;ONLY=null;$('[data-d]').innerHTML='';DATA.people.forEach(function(p){if(p.res&&p.res.ok){p.dlg=false;}});render();}
 });
 R.addEventListener('change',function(e){
   var t=e.target,P=DATA?DATA.people:[],f=function(id){return P.find(function(p){return p.id===id;});};
   if(t.dataset.dept){S.dept[t.dataset.dept]=t.checked?1:0;save();P.forEach(function(p){if(!shown(p))p.sel=false;});render();return;}
+  if(t.dataset.cx){var rr=CMR.find(function(r){return r.p.id===t.dataset.cx;});if(rr){rr.on=t.checked;render();}return;}
   if(t.dataset.ck){var p=f(t.dataset.ck);if(p){p.sel=t.checked;render();}}
   else if(t.dataset.cs){var q=f(t.dataset.cs);if(q){q.consent=t.checked;render();}}
   else if(t.dataset.ot){var o=f(t.dataset.ot);if(o){o.otok=t.checked;render();}}
@@ -729,11 +911,13 @@ R.addEventListener('change',function(e){
   else if(t.dataset.a==='date'){var v=t.value.replace(/-/g,'');if(/^\d{8}$/.test(v)){DAY=v;load();}}
 });
 R.addEventListener('input',function(e){
-  var t=e.target;if(!t.dataset.cm||!DATA)return;
+  var t=e.target;
+  if(t.dataset.cp){var rr=CMR.find(function(r){return r.p.id===t.dataset.cp;});if(rr){rr.txt=t.value;rr.ed=true;var c=R.querySelector('[data-a=cmgo]');if(c)c.textContent=cmGoLabel();}return;}
+  if(!t.dataset.cm||!DATA)return;
   var p=DATA.people.find(function(x){return x.id===t.dataset.cm;});if(!p)return;p.cm=t.value;
   /* refresh only buttons/statuses, keep the cursor in the textarea */
   var pos=t.selectionStart,id=t.dataset.cm;renderDlg();var n=R.querySelector('[data-cm="'+id.replace(/"/g,'')+'"]');if(n){n.focus();n.setSelectionRange(pos,pos);}
 });
-R.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(ADLG){ADLG=false;$('[data-d]').innerHTML='';render();}else if(DLG){if(!BUSY){DLG=false;$('[data-d]').innerHTML='';render();}}else{STOP++;R.remove();}}},true);
+R.addEventListener('keydown',function(e){e.stopPropagation();if(e.key==='Escape'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(ADLG){ADLG=false;$('[data-d]').innerHTML='';render();}else if(CM&&!DLG){CM=false;$('[data-d]').innerHTML='';render();}else if(DLG){if(!BUSY){DLG=false;$('[data-d]').innerHTML='';render();}}else{STOP++;R.remove();}}},true);
 load();
 })();

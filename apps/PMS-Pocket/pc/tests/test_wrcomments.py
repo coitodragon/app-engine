@@ -1,0 +1,114 @@
+"""Work/Rest «Комментарии» (02.01.2027) on a fake VMA: drill table pasted, orange cells → comment lines,
+«Проставить отмеченным» writes only the ticked people (check → save → read back), no extra day reads.
+Also «Протянуть отмеченным» with Drills adds the table lines of that time. Synthetic crew."""
+import http.server, threading, sys, os, re, urllib.parse, json
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CODE = open(os.path.join(HERE, '..', 'out-workrest.js'), encoding='utf-8').read()
+# synthetic table in the layout Excel puts on the clipboard: merged date cell only on the first row, multi-line cells quoted
+TSV = '\r\n'.join(['NOTE: OTHER TIMINGS ARE FOR REFERENCE\t\t\t\t', '\tDATE\tENTRY TO BE MADE IN COMMENTS BOX\tDRILLS\tBRIEFING',
+    '\t3-Dec-2026\t1300-1330 SCM\tTopic A\t"Debriefed on 03/12/2026 15:00-15:15\nCrew Member"',
+    '\t\t1330-1400 DR\tTopic B\tAll crew',
+    '\t24-Dec-2026\t1500-1530 TS\tTopic C\t"Debriefed on 24/12/2026 18:00-18:15\nCrew Member"',
+    '\t\t1530-1600 TS\tTopic D\t"Debriefed on 24/12/2026 18:15-18:30\nCrew Member"',
+    '\t\t1600-1630 DR\tTopic E\tAll crew', '\t\t1630-1700 DR\tTopic F\tAll crew',
+    '\t28-Dec-2026\t1530-1630 SCM\tTopic G\t"Debriefed on 28/12/2026 17:00-17:15\nCrew Member"']) + '\r\n'
+
+DAY = '20261224'
+def H(*spans):
+    h = [0] * 48
+    for f, t, c in spans:
+        for k in range(int(f * 2), int(t * 2)): h[k] = c
+    return h
+base = [(8, 12, 1), (13, 15, 1)]
+CREW = [('C/O', H(*base, (15, 17, 8)), ''),
+        ('2/O', H((0, 4, 2), (12, 16, 2), (16, 17, 8), (18, 18.5, 8)), ''),
+        ('3/O', H((4, 8, 2), (16, 17.5, 2), (18, 18.5, 8)), 'Holiday OT: none'),
+        ('BSN', H(*base, (15, 17, 1)), ''),
+        ('AB', H(*base, (15, 17, 8)), '1500-1530 TS\n1530-1600 TS\n1600-1630 DR\n1630-1700 DR'),
+        ('OS', H(), '')]
+ST = {}
+for i, (r, h, c) in enumerate(CREW): ST[str(30000 + i)] = {'rank': r, 'h': h, 'c': c, 'has': r != 'OS'}
+READS = [0]; POSTS = []
+
+def crew_page(day):
+    rows = ''.join('<tr><td>%s</td><td><a href="http://vma/vma/wrktme/work_entry?marinerid=%s&amp;date_entry=%s">Sailor %s</a></td></tr>' % (v['rank'], k, day, k) for k, v in ST.items())
+    return '<html><body><form><input name="when" value="%s"></form><table>%s</table></body></html>' % (day, rows)
+def day_page(pid, day):
+    v = ST[pid] if day == DAY else {'h': H((8, 12, 1), (13, 17, 1)), 'c': '', 'has': True}
+    grid = ''.join('<script>workhour[%d]=%d;</script>' % (i, x) for i, x in enumerate(v['h']))
+    c = v['c'].replace('&', '&amp;').replace('<', '&lt;')
+    return ('<html><body><input type="hidden" id="marinerid" value="%s"><input type="hidden" id="msid" value="1"><input type="hidden" id="vslid" value="622">'
+            '<select id="work_type"><option value="s" selected="selected">Sea</option></select><textarea id="comment">%s</textarea>'
+            '<script>var workhour=new Array(48);var workTypeSelection = 100\nvar maximumNormalWorkingHours=320;var lowerLimitOfNormalWorkingHours=270;var middleLimitOfNormalWorkingHours=300;</script>%s'
+            '<span id="date_entry">%s</span><span id="hasData">%s</span><span id="minimumDateStr">20261101</span><span id="maximumDateStr">20270131</span></body></html>') % (pid, c, grid, day, 'true' if v['has'] else 'false')
+
+class S(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, body):
+        b = body.encode('utf-8'); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
+        if u.path == '/vma/wrktme/crew_work_entries': self.send(crew_page(q['when'][0]))
+        elif u.path == '/vma/wrktme/work_entry': READS[0] += 1; self.send(day_page(q['marinerid'][0], q['date_entry'][0]))
+        elif u.path == '/vma/index': self.send('<html><body>VMA</body></html>')
+        else: self.send_response(404); self.end_headers()
+    def do_POST(self):
+        q = urllib.parse.parse_qs(self.rfile.read(int(self.headers['Content-Length'])).decode(), keep_blank_values=True)
+        g = {k: v[0] for k, v in q.items()}; POSTS.append((g['action'], g['marinerid']))
+        if g['action'] == 'save' and g['date_entry'] == DAY:
+            v = ST[g['marinerid']]; v['h'] = [int(x) for x in g['hours'].split(',')]; v['c'] = g['comment'].replace('\n', '\r\n'); v['has'] = True
+        self.send('')
+
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), S); threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = 'http://127.0.0.1:%d/vma/index' % srv.server_port
+fail = 0
+def check(ok, *m):
+    global fail; print('OK  ' if ok else 'FAIL', *m); fail += not ok
+wait = "/чел\\./.test(document.querySelector('#wrz [data-m]').textContent)&&!/Читаю/.test(document.querySelector('#wrz [data-m]').textContent)"
+with sync_playwright() as pw:
+    br = pw.chromium.launch(); pg = br.new_page(viewport={'width': 1440, 'height': 900})
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(url); pg.evaluate("localStorage.clear()"); pg.add_script_tag(content=CODE)
+    pg.wait_for_function(wait, timeout=60000)
+    pg.fill('#wrz [data-a=date]', '2026-12-24'); pg.wait_for_timeout(200); pg.wait_for_function(wait, timeout=60000)
+    READS[0] = 0
+    pg.click('#wrz [data-a=cm]')
+    pg.fill('#wrz [data-cmtext]', TSV); pg.click('#wrz [data-a=cmsave]')
+    msg = pg.locator('#wrz [data-m]').inner_text()
+    check('3 дн. (03.12.2026 – 28.12.2026), записей 7' in msg, 'table pasted:', msg)
+    dlg = pg.locator('#wrz .dlg').inner_text()
+    check('1600-1630 DR (All crew)' in dlg, 'entries of 24.12 shown')
+    tx = {pg.locator('#wrz [data-cp]').nth(i).get_attribute('data-cp'): pg.locator('#wrz [data-cp]').nth(i).input_value() for i in range(pg.locator('#wrz [data-cp]').count())}
+    print('    proposals:', json.dumps(tx, ensure_ascii=False))
+    check(tx.get('30000') == '1500-1530 TS\n1530-1600 TS\n1600-1630 DR\n1630-1700 DR', 'C/O by schedule')
+    check(tx.get('30001') == '1600-1630 DR\n1630-1700 DR\n1800-1830 Debrief', '2/O drills + debrief')
+    check(tx.get('30002') == 'Holiday OT: none\n1800-1830 Debrief', '3/O keeps comment, debrief added')
+    check('30003' not in tx and re.search(r'1600-1630 DR \(All crew\): нет оранжевого у [^\n]*BSN Sailor 30003', dlg) is not None, 'BSN no orange → warning only')
+    check(not pg.locator('#wrz [data-cx="30004"]').is_checked() and 'уже есть' in dlg, 'AB already has it, not ticked')
+    check('Проставить отмеченным (3)' in dlg, 'three to write')
+    pg.screenshot(path=os.path.join(HERE, 'wrcomments.png'))
+    pg.click('#wrz [data-a=cmgo]')
+    pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    msg = pg.locator('#wrz [data-m]').inner_text()
+    check('3 из 3' in msg, 'written:', msg)
+    check(sorted(POSTS) == sorted([(a, i) for i in ('30000', '30001', '30002') for a in ('check', 'save')]), 'posts only for ticked:', POSTS)
+    check(READS[0] == 3, 'day pages read = 3 (read-backs only):', READS[0])
+    check(ST['30001']['c'] == '1600-1630 DR\r\n1630-1700 DR\r\n1800-1830 Debrief' and ST['30001']['h'] == CREW[1][1], 'VMA got comment, hours unchanged')
+    pg.click('#wrz [data-a=dlgclose]')
+    # fill + comment from the table: BSN 15:00–16:00 drills
+    POSTS.clear()
+    pg.check('#wrz [data-ck="30003"]'); pg.click('#wrz [data-c="8"]')
+    pg.select_option('#wrz [data-t=from]', '30'); pg.select_option('#wrz [data-t=to]', '32'); pg.click('#wrz [data-a=fill]')
+    msg = pg.locator('#wrz [data-m]').inner_text()
+    check('1500-1530 TS / 1530-1600 TS' in msg, 'fill adds table lines:', msg)
+    pg.click('#wrz [data-a=check]'); pg.wait_for_function("/Проверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    ta = pg.locator('#wrz [data-cm="30003"]').input_value()
+    check(ta == '1500-1530 TS\n1530-1600 TS', 'check dialog comment:', repr(ta))
+    pg.click('#wrz [data-a=write]'); pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    check(ST['30003']['c'] == '1500-1530 TS\r\n1530-1600 TS' and ST['30003']['h'][30] == 8, 'BSN written with hours + comment')
+    if errs: print('JS errors:', errs); fail += 1
+    br.close()
+srv.shutdown()
+print('FAILED' if fail else 'ALL OK'); sys.exit(1 if fail else 0)
