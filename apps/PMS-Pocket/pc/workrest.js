@@ -9,9 +9,9 @@ var ID='wrz',old=document.getElementById(ID);if(old){old.remove();return;}
 var ONLYADM=false;
 var FIRST=true;
 var ROOT='/'+(location.pathname.split('/')[1]||'vma'),BASE=location.origin+ROOT+'/wrktme/',POST=ROOT+'/worktime/handle_work_time.jsp';
-var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false,dept:{deck:1,eng:1,gal:1}};
+var KEY='wrz1',DKEY='wrz1d',S={mode:'s',filter:'all',opa:false,cmc:false,dept:{deck:1,eng:1,gal:1}};
 try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv)for(var k in sv)S[k]=sv[k];}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({mode:S.mode,filter:S.filter,opa:S.opa,dept:S.dept}));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({mode:S.mode,filter:S.filter,opa:S.opa,cmc:S.cmc,dept:S.dept}));}catch(e){}}
 var COL={0:'#FFFFFF',1:'#008000',2:'#808080',4:'#FFFF00',8:'#FFA500'},NAME={0:'Rest',1:'Regular work',2:'Watch keeping',4:'UMS alarm',8:'Drills / SCM'},CODES=[0,1,2,4,8];
 var RU={0:'Отдых',1:'Работа',2:'Вахта',4:'UMS-вызов',8:'Учения'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -223,11 +223,14 @@ var css='#wrz{position:fixed;inset:0;z-index:2147483646;background:#F4F6F8;color
 '#wrz td.r{text-align:right}'+
 '#wrz input.ck{width:18px;height:18px;cursor:pointer}'+
 '#wrz .g{display:flex;gap:1px;user-select:none}'+
-'#wrz .g i{display:block;width:14px;height:24px;border:1px solid #9AA6B2;border-radius:2px}'+
+'#wrz .g i{display:block;flex:none;width:14px;height:24px;border:1px solid #9AA6B2;border-radius:2px}'+
 '#wrz .g.ed i{cursor:crosshair}'+
 '#wrz .g.em i{opacity:.35}'+
 '#wrz .g.dr i{border-color:#B54708}'+
-'#wrz .hr{display:flex;gap:1px}#wrz .hr span{width:30px;flex:none;font-size:11px;color:#4A5868}'+
+/* one hour label = two cells + the gap between them (14+1+14), labels 1px apart like the cells: the scale matches the grid to the end */
+'#wrz .hr{display:flex;gap:1px}#wrz .hr span{width:29px;flex:none;font-size:11px;color:#4A5868;text-align:left;border-radius:3px;overflow:visible;white-space:nowrap}'+
+'#wrz .hr span.on{background:#00007F;color:#fff;font-weight:bold;text-align:center}'+
+'#wrz .g i.hv{box-shadow:inset 0 0 0 2px #00007F}'+
 '#wrz .nm a{color:#16202B;text-decoration:none}#wrz .nm a:hover{text-decoration:underline}'+
 '#wrz .fl{font-size:12px;color:#B42318;font-weight:bold;white-space:normal;max-width:280px}'+
 '#wrz .pl{display:inline-block;font-size:12px;font-weight:bold;border-radius:999px;padding:3px 9px}'+
@@ -251,6 +254,7 @@ R.innerHTML='<style>'+css+'</style>'+
 '<button class="b" data-a="mode" title="Sea/Port для пустых дней: что VMA подставит, если тип человеку не выбран">Sea</button>'+
 '<button class="b" data-a="reload">↻ Обновить</button><button class="b" data-a="week">7 дней</button>'+
 '<button class="b" data-a="opa" title="Воды США: работа ≤ 15 ч за 24 ч">OPA 90</button>'+
+'<button class="b" data-a="cmcol" title="Показать / скрыть колонку комментариев в таблице">Комментарии в таблице</button>'+
 '<button class="b" data-a="adm" title="Шаблоны расписаний моряков (admin в VMA): создать или поправить">Администратор: шаблоны</button>'+
 '<button class="b x" data-a="close">Закрыть ✕</button></div>'+
 '<div class="tb"><span class="lb">Отделы:</span><span data-dp="1"></span><span class="lb">Ранги:</span><span data-rk="1" style="display:flex;flex-wrap:wrap;gap:6px"></span></div>'+
@@ -277,7 +281,7 @@ $('[data-t=from]').value=TOOL.from;$('[data-t=to]').value=TOOL.to;
 function render(){
   $('[data-a=date]').value=DAY.slice(0,4)+'-'+DAY.slice(4,6)+'-'+DAY.slice(6,8);
   $('[data-a=mode]').textContent=S.mode==='s'?'Sea':'Port';
-  $('[data-a=opa]').className='b'+(S.opa?' on':'');
+  $('[data-a=opa]').className='b'+(S.opa?' on':'');$('[data-a=cmcol]').className='b'+(S.cmc?' on':'');$('[data-a=cmcol]').style.display=ADM?'none':'';
   var P=DATA?DATA.people:[],st=P.map(stats);
   R.querySelectorAll('.hd .b,.tb .b,.tb select,.tb input[data-fc]').forEach(function(b){if(b.dataset.a!=='close')b.disabled=BUSY||(!DATA&&!b.dataset.a)||(ADM&&/^(prev|next|mode|week|opa)$/.test(b.dataset.a||''));});
   $('[data-a=date]').disabled=BUSY||ADM;
@@ -295,12 +299,12 @@ function render(){
   var ranks=[],rn={};P.forEach(function(p){if(!rowEd(p))return;if(!rn[p.rank]){rn[p.rank]=[];ranks.push(p.rank);}rn[p.rank].push(p);});
   $('[data-rk]').innerHTML=ranks.map(function(r){var on=rn[r].every(function(p){return p.sel;});
     return '<button class="b'+(on?' on':'')+'" data-rank="'+esc(r)+'" style="height:28px;padding:0 9px;font-size:13px" title="Отметить / снять всех '+esc(r)+'">'+esc(r)+' '+rn[r].length+'</button>';}).join('')||'<span style="color:#4A5868">—</span>';
-  if(ADM){if(DATA)renderAdm(P);else $('[data-b]').innerHTML='';return;}
+  if(ADM){if(DATA)renderAdm(P);else $('[data-b]').innerHTML='';if(HV!=null)hvApply();return;}
   var nEmpty=P.filter(function(p){return p.day&&!p.day.has;}).length,nFlag=st.filter(function(s){return s&&s.flags.length;}).length,nErr=P.filter(function(p){return p.err;}).length;
   var F=[['all','Все '+P.length],['empty','Не заполнены '+nEmpty],['flag','С замечаниями '+nFlag],['changed','Изменено '+nCh]];if(nErr)F.push(['err','Ошибки '+nErr]);
   var fl='<div class="lg" style="padding:10px 0 0"><b>Показать:</b>'+F.map(function(f){return '<button class="b'+(S.filter===f[0]?' on':'')+'" data-flt="'+f[0]+'">'+esc(f[1])+'</button>';}).join(' ')+'</div>';
   if(!DATA){$('[data-b]').innerHTML='';return;}
-  var hr='';for(var i=0;i<24;i++)hr+='<span>'+pad(i)+'</span>';
+  var hr='';for(var i=0;i<24;i++)hr+='<span data-h="'+pad(i)+'">'+pad(i)+'</span>';
   var rows=P.map(function(p,ix){
     var s=st[ix];if(!shown(p))return '';
     if(S.filter==='empty'&&!(p.day&&!p.day.has))return '';
@@ -310,8 +314,8 @@ function render(){
     var link=BASE+'work_entry?marinerid='+encodeURIComponent(p.id)+'&date_entry='+DAY;
     var ck='<td><input class="ck" type="checkbox" data-ck="'+esc(p.id)+'"'+(p.sel?' checked':'')+(editable(p)?'':' disabled')+' aria-label="Отметить"></td>';
     var nm='<td class="nm"><a href="'+esc(link)+'" target="_blank" title="Открыть в VMA"><b>'+esc(p.rank)+'</b> '+esc(p.name)+'</a>'+(s&&s.flags.length?'<div class="fl">'+esc(s.flags.join(' · '))+'</div>':'')+'</td>';
-    if(p.err)return '<tr>'+ck+nm+'<td colspan="7"><span class="pl er">✗ '+esc(p.err)+'</span></td></tr>';
-    if(!p.day)return '<tr>'+ck+nm+'<td colspan="7" style="color:#4A5868">читаю…</td></tr>';
+    if(p.err)return '<tr>'+ck+nm+'<td colspan="'+(S.cmc?7:6)+'"><span class="pl er">✗ '+esc(p.err)+'</span></td></tr>';
+    if(!p.day)return '<tr>'+ck+nm+'<td colspan="'+(S.cmc?7:6)+'" style="color:#4A5868">читаю…</td></tr>';
     var h=cur(p),ed=editable(p),ch=changed(p);
     var g='<div class="g'+(ed?' ed':'')+(p.day.has||p.draft?'':' em')+(ch?' dr':'')+'" data-g="'+esc(p.id)+'">'+h.map(function(v,i){return '<i data-i="'+i+'" style="background:'+COL[v]+'" title="'+slot(i)+' '+NAME[v]+'"></i>';}).join('')+'</div>';
     var stt=p.res&&p.res.ok?'<span class="pl ok">✓ записано и сверено</span>':p.res&&p.res.bad?'<span class="pl er">✗ '+esc(p.res.bad)+'</span>':ch?'<span class="pl ch">изменено</span>':p.day.has?'<span class="pl ok">записано</span>':'<span class="pl em2">не заполнено</span>';
@@ -319,14 +323,15 @@ function render(){
     var tp='<button class="b tp'+(tc?' on':'')+'" data-wt="'+esc(p.id)+'"'+(ed&&!BUSY?'':' disabled')+' title="Тип дня в VMA (Sea/Port). Нажмите — сменить у этого человека">'+(typeChanged(p)?wtName(p.day.type)+' → ':'')+wtName(wtOf(p))+'</button> ';
     stt=tp+stt;
     return '<tr class="'+(p.sel?'sel':'')+'">'+ck+nm+'<td>'+g+'</td><td class="r">'+(show?num(s.work):'—')+'</td><td class="r'+(show&&s.rest<10?' red':'')+'">'+(show?num(s.rest):'—')+'</td>'+
-      '<td class="r'+(show&&s.rest7!=null&&s.rest7<77?' red':'')+'">'+(!show||s.rest7==null?'—':num(s.rest7))+'</td><td class="r">'+(s.month==null?'—':num(s.month))+'</td><td>'+rowCm(p,ed&&show)+'</td><td>'+stt+'</td></tr>';
+      '<td class="r'+(show&&s.rest7!=null&&s.rest7<77?' red':'')+'">'+(!show||s.rest7==null?'—':num(s.rest7))+'</td><td class="r">'+(s.month==null?'—':num(s.month))+'</td>'+(S.cmc?'<td>'+rowCm(p,ed&&show)+'</td>':'')+'<td>'+stt+'</td></tr>';
   }).join('');
-  $('[data-b]').innerHTML=fl+'<table><thead><tr><th></th><th>Ранг · имя</th><th><div class="hr">'+hr+'</div></th><th>Работа</th><th>Отдых 24 ч</th><th>Отдых 7 дн</th><th>Месяц</th><th>Комментарий</th><th>В VMA</th></tr></thead><tbody>'+
-    (rows||'<tr><td colspan="9" style="padding:16px;color:#4A5868">Никого по этому фильтру.</td></tr>')+'</tbody></table>'+
+  $('[data-b]').innerHTML=fl+'<table><thead><tr><th></th><th>Ранг · имя</th><th><div class="hr">'+hr+'</div></th><th>Работа</th><th>Отдых 24 ч</th><th>Отдых 7 дн</th><th>Месяц</th>'+(S.cmc?'<th>Комментарий</th>':'')+'<th>В VMA</th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="'+(S.cmc?9:8)+'" style="padding:16px;color:#4A5868">Никого по этому фильтру.</td></tr>')+'</tbody></table>'+
     '<div class="lg">'+CODES.map(function(k){return '<span><i style="background:'+COL[k]+'"></i>'+NAME[k]+'</span>';}).join('')+
     '<span>Бледная строка — день в VMA не заполнен (что VMA подставит). Оранжевая рамка — черновик, в VMA ещё не записан.</span>'+
     '<span>Замечания — как проверяет VMA: в каждых 24 ч (со вчерашним днём) отдых ≥ 10 ч, 10 ч в ≤ 2 периода, один ≥ 6 ч, между отдыхами ≤ 14 ч; 7 дней ≥ 77 ч. Окончательно решает проверка VMA перед записью.</span></div>';
   if(DLG)renderDlg();else if(CM)renderCm();
+  if(HV!=null)hvApply();
 }
 
 async function load(){
@@ -399,6 +404,21 @@ R.addEventListener('mouseover',function(e){
   var i=+c.dataset.i;PAINT.list.forEach(function(x){paintCell(x,i);});render();
 });
 document.addEventListener('mouseup',function(){if(PAINT){PAINT=null;keep();render();}});
+/* hover over a cell: its half hour lights up in the hour scale (e.g. «15:30») and in every row */
+var HV=null;
+function hvApply(){
+  R.querySelectorAll('.g i.hv').forEach(function(x){x.classList.remove('hv');});
+  R.querySelectorAll('.hr span.on').forEach(function(x){x.classList.remove('on');x.textContent=x.dataset.h;});
+  if(HV==null)return;
+  R.querySelectorAll('.g i[data-i="'+HV+'"]').forEach(function(x){x.classList.add('hv');});
+  R.querySelectorAll('.hr span[data-h="'+pad(Math.floor(HV/2))+'"]').forEach(function(x){x.classList.add('on');x.textContent=slot(HV);});
+}
+R.addEventListener('mouseover',function(e){
+  var c=e.target.closest('.g i'),i=c?+c.dataset.i:null;
+  if(!c&&e.target.closest('.hr'))return;
+  if(i!==HV){HV=i;hvApply();}
+});
+R.addEventListener('mouseleave',function(){if(HV!=null){HV=null;hvApply();}});
 
 /* VMA fills a day from the schedule only while the day is empty (Sea/Port → postWorkType); after CLEAR on a day
    already written it does not. So the schedule is read directly, as VMA Lover does: wrktme/work_schedule?msid=&work_type=
@@ -712,7 +732,7 @@ function cmSel(){
     p.cmd=t2;p.cm=null;p.res=null;n++;
   });
   storeDrafts();
-  say('Комментарий '+(txt?'«'+txt+'»':'из таблицы учений')+': '+n+' чел.'+(same?', уже было у '+same:'')+(skip.length?', пропущено: '+skip.join(', '):'')+'. Видно в колонке «Комментарий»; в VMA — через «Проверить и записать».',!!skip.length&&!n);
+  say('Комментарий '+(txt?'«'+txt+'»':'из таблицы учений')+': '+n+' чел.'+(same?', уже было у '+same:'')+(skip.length?', пропущено: '+skip.join(', '):'')+'. '+(S.cmc?'Видно в колонке «Комментарий»;':'Колонка — кнопка «Комментарии в таблице»;')+' в VMA — через «Проверить и записать».',!!skip.length&&!n);
   render();
 }
 /* «Протянуть отмеченным» + comment: typed text, or for Drills the table entries inside the filled time */
@@ -842,7 +862,7 @@ function renderAdm(P){
   var F=[['all','Все '+P.length],['none','Без шаблона '+P.filter(function(p){return t(p)&&t(p).none;}).length],['changed','Изменено '+P.filter(function(p){return aChanged(p,AM);}).length]];
   if(!F.some(function(f){return f[0]===AF;}))AF='all';
   var fl='<div class="lg" style="padding:10px 0 0"><b>Показать:</b>'+F.map(function(f){return '<button class="b'+(AF===f[0]?' on':'')+'" data-flt="'+f[0]+'">'+esc(f[1])+'</button>';}).join(' ')+'</div>';
-  var hr='';for(var i=0;i<24;i++)hr+='<span>'+pad(i)+'</span>';
+  var hr='';for(var i=0;i<24;i++)hr+='<span data-h="'+pad(i)+'">'+pad(i)+'</span>';
   var rows=P.map(function(p){
     var T=t(p),ch=aChanged(p,AM),res=p.tplR&&p.tplR[AM];
     if(AF==='none'&&!(T&&T.none))return '';if(AF==='changed'&&!ch)return '';
@@ -897,6 +917,7 @@ R.addEventListener('click',function(e){
   else if(a==='next'){DAY=addDays(DAY,1);load();}
   else if(a==='mode'){S.mode=S.mode==='s'?'p':'s';save();load();}
   else if(a==='opa'){S.opa=!S.opa;save();render();}
+  else if(a==='cmcol'){S.cmc=!S.cmc;save();render();}
   else if(a==='reload'){if(ADM){DATA.people.forEach(function(p){p.tpl=null;});aLoadAll(AM);}else{FRESH=true;load();}}
   else if(a==='week')week();
   else if(a==='fill'){

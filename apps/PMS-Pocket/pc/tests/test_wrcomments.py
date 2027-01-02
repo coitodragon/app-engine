@@ -114,6 +114,8 @@ with sync_playwright() as pw:
     check(ST['30003']['c'] == '1500-1530 TS\r\n1530-1600 TS' and ST['30003']['h'][30] == 8, 'BSN written with hours + comment')
     # comment column + «Комментарий отмеченным» (typed text), from the day already loaded
     pg.click('#wrz [data-a=dlgclose]'); POSTS.clear(); READS[0] = 0
+    check(pg.locator('#wrz [data-rc]').count() == 0, 'comment column hidden by default')
+    pg.click('#wrz [data-a=cmcol]')
     check(pg.locator('#wrz [data-rc="30004"]').input_value().startswith('1500-1530 TS'), 'comment column shows what VMA has')
     pg.check('#wrz [data-ck="30000"]'); pg.check('#wrz [data-ck="30004"]')
     pg.uncheck('#wrz [data-ck="30003"]') if pg.locator('#wrz [data-ck="30003"]').is_checked() else None
@@ -125,7 +127,21 @@ with sync_playwright() as pw:
     pg.click('#wrz [data-a=check]'); pg.wait_for_function("/Проверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     pg.click('#wrz [data-a=write]'); pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     check(ST['30004']['c'].endswith('\r\n1900-1930 Extra TS') and sorted(set(i for _, i in POSTS)) == ['30000', '30004'], 'written for the two ticked only')
-    pg.screenshot(path=os.path.join(HERE, 'wrcomments-column.png'))
+    pg.click('#wrz [data-a=dlgclose]'); pg.click('#wrz [data-a=cmcol]')
+    check(pg.locator('#wrz [data-rc]').count() == 0 and pg.locator('#wrz thead th').count() == 8, 'column hidden again')
+    pg.click('#wrz [data-a=close]'); pg.add_script_tag(content=CODE); pg.wait_for_function(wait, timeout=60000)
+    check(pg.locator('#wrz [data-rc]').count() == 0, 'hidden stays hidden after reopening')
+    # hour scale matches the grid to the end; hover shows the half hour
+    for zoom in ('1', '0.9', '1.1'):
+        pg.evaluate("z => document.body.style.zoom = z", zoom); pg.wait_for_timeout(100)
+        d = pg.evaluate('''() => { const s=[...document.querySelectorAll('#wrz .hr span')], c=[...document.querySelector('#wrz .g').children];
+            return s.map((x,k)=>Math.abs(x.getBoundingClientRect().left-c[2*k].getBoundingClientRect().left)).reduce((a,b)=>Math.max(a,b),0); }''')
+        check(d < 1.5, 'zoom', zoom, 'hour labels vs cells, max shift px:', round(d, 2))
+    pg.evaluate("document.body.style.zoom = '1'")
+    pg.hover('#wrz .g >> nth=0 >> i >> nth=31')
+    on = pg.locator('#wrz .hr span.on').inner_text(); hv = pg.locator('#wrz .g i.hv').count()
+    check(on == '15:30' and hv == pg.locator('#wrz .g').count(), 'hover: scale shows', on, '| column lit in rows:', hv)
+    pg.screenshot(path=os.path.join(HERE, 'wr-hover.png'), clip={'x': 0, 'y': 280, 'width': 1100, 'height': 250})
     if errs: print('JS errors:', errs); fail += 1
     br.close()
 srv.shutdown()
