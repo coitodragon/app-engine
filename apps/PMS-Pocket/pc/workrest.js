@@ -242,6 +242,7 @@ var css='#wrz{position:fixed;inset:0;z-index:2147483646;background:#F4F6F8;color
 '#wrz .dlg textarea{width:260px;height:54px;border:1px solid #C9D2DC;border-radius:6px;padding:4px 6px;resize:vertical}'+
 '#wrz .dlg .vl{font-size:12px;color:#B42318;max-width:420px}'+
 '#wrz .dlg .ft{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}'+
+'#wrz textarea.rc{width:190px;min-height:26px;font-size:12px;border:1px solid #C9D2DC;border-radius:6px;padding:3px 5px;resize:vertical;line-height:1.3}#wrz textarea.rc.dr{border-color:#B54708;background:#FEF6EC}'+
 '#wrz .dlg label{display:block;font-size:13px;margin-top:4px;cursor:pointer}';
 var opt='';for(var i=0;i<=48;i++)opt+='<option value="'+i+'">'+(i===48?'24:00':slot(i))+'</option>';
 R.innerHTML='<style>'+css+'</style>'+
@@ -255,7 +256,7 @@ R.innerHTML='<style>'+css+'</style>'+
 '<div class="tb"><span class="lb">Отделы:</span><span data-dp="1"></span><span class="lb">Ранги:</span><span data-rk="1" style="display:flex;flex-wrap:wrap;gap:6px"></span></div>'+
 '<div class="tb"><span class="lb">1. Кому:</span><button class="b" data-s="all">Все</button><button class="b" data-s="watch">Вахтенные</button><button class="b" data-s="day">Дейворкеры</button><button class="b" data-s="empty">Не заполненные</button><button class="b" data-s="none">Снять</button><span data-n="1" style="color:#4A5868"></span>'+
 '<span class="lb">2. Что:</span><span data-w="1"></span></div>'+
-'<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button><input data-fc="1" style="height:34px;width:230px;border:1px solid #C9D2DC;border-radius:6px;padding:0 8px" placeholder="+ комментарий (Учения — из таблицы)" title="Что дописать в комментарий тем, кому протягиваете. Пусто и «Учения» — запись из таблицы учений по этому времени">'+
+'<div class="tb"><span class="lb">3. Когда:</span>с <select data-t="from">'+opt+'</select> до <select data-t="to">'+opt+'</select><button class="b" data-a="fill">Протянуть отмеченным</button><input data-fc="1" style="height:34px;width:230px;border:1px solid #C9D2DC;border-radius:6px;padding:0 8px" placeholder="комментарий (пусто — из таблицы учений)" title="Что дописать в комментарий тем, кому протягиваете. Пусто и «Учения» — запись из таблицы учений по этому времени"><button class="b" data-a="cmsel" title="Дописать комментарий отмеченным, часы не трогать. Поле пустое — записи из таблицы учений по их оранжевым клеткам">Комментарий отмеченным</button>'+
 '<span data-dx="1" style="display:contents"><span class="lb">Расписание VMA:</span><button class="b" data-a="schS" title="Расписание «в море»; тип дня Sea/Port у людей не меняется">Как в море</button><button class="b" data-a="schP" title="Расписание «в порту»; тип дня Sea/Port у людей не меняется">Как в порту</button>'+
 '<button class="b" data-a="schP2" title="Расписание «в порту» и тип дня Port">В порту + Port</button><button class="b" data-a="schS2" title="Расписание «в море» и тип дня Sea">В море + Sea</button>'+
 '<span class="lb">Или:</span><button class="b" data-a="yday">Как вчера</button><button class="b" data-a="allrest">Весь день отдых</button><button class="b" data-a="undo">↶ Отменить</button><button class="b" data-a="drop">Сбросить черновик</button>'+
@@ -309,8 +310,8 @@ function render(){
     var link=BASE+'work_entry?marinerid='+encodeURIComponent(p.id)+'&date_entry='+DAY;
     var ck='<td><input class="ck" type="checkbox" data-ck="'+esc(p.id)+'"'+(p.sel?' checked':'')+(editable(p)?'':' disabled')+' aria-label="Отметить"></td>';
     var nm='<td class="nm"><a href="'+esc(link)+'" target="_blank" title="Открыть в VMA"><b>'+esc(p.rank)+'</b> '+esc(p.name)+'</a>'+(s&&s.flags.length?'<div class="fl">'+esc(s.flags.join(' · '))+'</div>':'')+'</td>';
-    if(p.err)return '<tr>'+ck+nm+'<td colspan="6"><span class="pl er">✗ '+esc(p.err)+'</span></td></tr>';
-    if(!p.day)return '<tr>'+ck+nm+'<td colspan="6" style="color:#4A5868">читаю…</td></tr>';
+    if(p.err)return '<tr>'+ck+nm+'<td colspan="7"><span class="pl er">✗ '+esc(p.err)+'</span></td></tr>';
+    if(!p.day)return '<tr>'+ck+nm+'<td colspan="7" style="color:#4A5868">читаю…</td></tr>';
     var h=cur(p),ed=editable(p),ch=changed(p);
     var g='<div class="g'+(ed?' ed':'')+(p.day.has||p.draft?'':' em')+(ch?' dr':'')+'" data-g="'+esc(p.id)+'">'+h.map(function(v,i){return '<i data-i="'+i+'" style="background:'+COL[v]+'" title="'+slot(i)+' '+NAME[v]+'"></i>';}).join('')+'</div>';
     var stt=p.res&&p.res.ok?'<span class="pl ok">✓ записано и сверено</span>':p.res&&p.res.bad?'<span class="pl er">✗ '+esc(p.res.bad)+'</span>':ch?'<span class="pl ch">изменено</span>':p.day.has?'<span class="pl ok">записано</span>':'<span class="pl em2">не заполнено</span>';
@@ -318,10 +319,10 @@ function render(){
     var tp='<button class="b tp'+(tc?' on':'')+'" data-wt="'+esc(p.id)+'"'+(ed&&!BUSY?'':' disabled')+' title="Тип дня в VMA (Sea/Port). Нажмите — сменить у этого человека">'+(typeChanged(p)?wtName(p.day.type)+' → ':'')+wtName(wtOf(p))+'</button> ';
     stt=tp+stt;
     return '<tr class="'+(p.sel?'sel':'')+'">'+ck+nm+'<td>'+g+'</td><td class="r">'+(show?num(s.work):'—')+'</td><td class="r'+(show&&s.rest<10?' red':'')+'">'+(show?num(s.rest):'—')+'</td>'+
-      '<td class="r'+(show&&s.rest7!=null&&s.rest7<77?' red':'')+'">'+(!show||s.rest7==null?'—':num(s.rest7))+'</td><td class="r">'+(s.month==null?'—':num(s.month))+'</td><td>'+stt+'</td></tr>';
+      '<td class="r'+(show&&s.rest7!=null&&s.rest7<77?' red':'')+'">'+(!show||s.rest7==null?'—':num(s.rest7))+'</td><td class="r">'+(s.month==null?'—':num(s.month))+'</td><td>'+rowCm(p,ed&&show)+'</td><td>'+stt+'</td></tr>';
   }).join('');
-  $('[data-b]').innerHTML=fl+'<table><thead><tr><th></th><th>Ранг · имя</th><th><div class="hr">'+hr+'</div></th><th>Работа</th><th>Отдых 24 ч</th><th>Отдых 7 дн</th><th>Месяц</th><th>В VMA</th></tr></thead><tbody>'+
-    (rows||'<tr><td colspan="8" style="padding:16px;color:#4A5868">Никого по этому фильтру.</td></tr>')+'</tbody></table>'+
+  $('[data-b]').innerHTML=fl+'<table><thead><tr><th></th><th>Ранг · имя</th><th><div class="hr">'+hr+'</div></th><th>Работа</th><th>Отдых 24 ч</th><th>Отдых 7 дн</th><th>Месяц</th><th>Комментарий</th><th>В VMA</th></tr></thead><tbody>'+
+    (rows||'<tr><td colspan="9" style="padding:16px;color:#4A5868">Никого по этому фильтру.</td></tr>')+'</tbody></table>'+
     '<div class="lg">'+CODES.map(function(k){return '<span><i style="background:'+COL[k]+'"></i>'+NAME[k]+'</span>';}).join('')+
     '<span>Бледная строка — день в VMA не заполнен (что VMA подставит). Оранжевая рамка — черновик, в VMA ещё не записан.</span>'+
     '<span>Замечания — как проверяет VMA: в каждых 24 ч (со вчерашним днём) отдых ≥ 10 ч, 10 ч в ≤ 2 периода, один ≥ 6 ч, между отдыхами ≤ 14 ч; 7 дней ≥ 77 ч. Окончательно решает проверка VMA перед записью.</span></div>';
@@ -689,6 +690,31 @@ function renderCm(){
     '<span style="font-size:12px;color:#4A5868">«Проставить»: VMA проверяет и записывает только отмеченных, потом день перечитывается ✓/✗</span>'+
     '<button class="b" data-a="cmclose" style="margin-left:auto">Закрыть</button></div></div></div>';
 }
+/* comment of a row, from the day already read (or the draft): editable right in the table */
+function rowCm(p,ed){
+  var v=baseC(p)||'',n=Math.min(5,Math.max(1,normC(v).split('\n').length)),was=p.day.has?normC(p.day.comment):'';
+  return '<textarea class="rc'+(cmChanged(p)?' dr':'')+'" data-rc="'+esc(p.id)+'" rows="'+n+'"'+(ed&&!BUSY?'':' disabled')+(cmChanged(p)?' title="В VMA сейчас: '+esc(was||'пусто')+'"':'')+' placeholder="—">'+esc(v)+'</textarea>';
+}
+/* «Комментарий отмеченным»: typed text to all ticked; empty field — the drill table lines by each one's orange cells */
+function cmSel(){
+  var T=targets();if(!T.length){say('Сначала отметьте людей (1. Кому)',true);return;}
+  var txt=clean(($('[data-fc]')||{}).value||''),n=0,same=0,skip=[];
+  if(!txt&&!(cmDays()[DAY]||[]).length){say('Поле комментария пустое, а в таблице учений на '+nice(DAY)+' ничего нет — впишите текст или вставьте таблицу («Комментарии»)',true);return;}
+  pushUndo();if(!txt)cmBuild();
+  T.forEach(function(p){
+    if(!p.day||(!p.day.has&&!p.draft)){skip.push(p.rank+' (день пуст)');return;}
+    var t2;
+    if(txt){var mg=cmMerge(baseC(p),[txt]);if(!mg.add.length){same++;return;}t2=mg.txt;}
+    else{var r=CMR.find(function(x){return x.p===p;});
+      if(!r){skip.push(p.rank+' (нет оранжевого)');return;}
+      if(r.grp==='unk'){skip.push(p.rank+' (оранжевое вне расписания)');return;}
+      if(!r.add.length){same++;return;}t2=normC(r.txt);}
+    p.cmd=t2;p.cm=null;p.res=null;n++;
+  });
+  storeDrafts();
+  say('Комментарий '+(txt?'«'+txt+'»':'из таблицы учений')+': '+n+' чел.'+(same?', уже было у '+same:'')+(skip.length?', пропущено: '+skip.join(', '):'')+'. Видно в колонке «Комментарий»; в VMA — через «Проверить и записать».',!!skip.length&&!n);
+  render();
+}
 /* «Протянуть отмеченным» + comment: typed text, or for Drills the table entries inside the filled time */
 function fillComment(T,f,t){
   var txt=clean(($('[data-fc]')||{}).value||''),lines=[];
@@ -890,6 +916,7 @@ R.addEventListener('click',function(e){
   else if(a==='drop'){var T=targets();if(!T.length){say('Отметьте, у кого сбросить черновик',true);return;}pushUndo();T.forEach(function(p){p.draft=null;p.dwt=null;p.cmd=null;p.cm=null;p.res=null;});storeDrafts();say('Черновик сброшен у '+T.length+' чел.');render();}
   else if(a==='check')openCheck();
   else if(a==='cm')cmOpen();
+  else if(a==='cmsel')cmSel();
   else if(a==='cmclose'){CM=false;CMPASTE=false;$('[data-d]').innerHTML='';render();}
   else if(a==='cmp'){CMPASTE=!CMPASTE;render();}
   else if(a==='cmsave')cmSave();
@@ -913,6 +940,7 @@ R.addEventListener('click',function(e){
 R.addEventListener('change',function(e){
   var t=e.target,P=DATA?DATA.people:[],f=function(id){return P.find(function(p){return p.id===id;});};
   if(t.dataset.dept){S.dept[t.dataset.dept]=t.checked?1:0;save();P.forEach(function(p){if(!shown(p))p.sel=false;});render();return;}
+  if(t.dataset.rc){storeDrafts();render();return;}
   if(t.dataset.cx){var rr=CMR.find(function(r){return r.p.id===t.dataset.cx;});if(rr){rr.on=t.checked;render();}return;}
   if(t.dataset.ck){var p=f(t.dataset.ck);if(p){p.sel=t.checked;render();}}
   else if(t.dataset.cs){var q=f(t.dataset.cs);if(q){q.consent=t.checked;render();}}
@@ -923,6 +951,7 @@ R.addEventListener('change',function(e){
 });
 R.addEventListener('input',function(e){
   var t=e.target;
+  if(t.dataset.rc){var rp=DATA&&DATA.people.find(function(x){return x.id===t.dataset.rc;});if(rp){rp.cmd=normC(t.value)===normC(rp.day.has?rp.day.comment:'')?null:t.value;rp.cm=null;rp.res=null;t.className='rc'+(cmChanged(rp)?' dr':'');}return;}
   if(t.dataset.cp){var rr=CMR.find(function(r){return r.p.id===t.dataset.cp;});if(rr){rr.txt=t.value;rr.ed=true;var c=R.querySelector('[data-a=cmgo]');if(c)c.textContent=cmGoLabel();}return;}
   if(!t.dataset.cm||!DATA)return;
   var p=DATA.people.find(function(x){return x.id===t.dataset.cm;});if(!p)return;p.cm=t.value;

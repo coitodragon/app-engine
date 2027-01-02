@@ -112,6 +112,20 @@ with sync_playwright() as pw:
     check(ta == '1500-1530 TS\n1530-1600 TS', 'check dialog comment:', repr(ta))
     pg.click('#wrz [data-a=write]'); pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
     check(ST['30003']['c'] == '1500-1530 TS\r\n1530-1600 TS' and ST['30003']['h'][30] == 8, 'BSN written with hours + comment')
+    # comment column + «Комментарий отмеченным» (typed text), from the day already loaded
+    pg.click('#wrz [data-a=dlgclose]'); POSTS.clear(); READS[0] = 0
+    check(pg.locator('#wrz [data-rc="30004"]').input_value().startswith('1500-1530 TS'), 'comment column shows what VMA has')
+    pg.check('#wrz [data-ck="30000"]'); pg.check('#wrz [data-ck="30004"]')
+    pg.uncheck('#wrz [data-ck="30003"]') if pg.locator('#wrz [data-ck="30003"]').is_checked() else None
+    pg.fill('#wrz [data-fc]', '1900-1930 Extra TS'); pg.click('#wrz [data-a=cmsel]')
+    msg = pg.locator('#wrz [data-m]').inner_text()
+    v0 = pg.locator('#wrz [data-rc="30000"]').input_value()
+    check('2 чел.' in msg and v0.endswith('\n1900-1930 Extra TS') and 'dr' in pg.locator('#wrz [data-rc="30000"]').get_attribute('class'), 'typed comment to ticked, visible at once:', msg)
+    check(READS[0] == 0 and not POSTS, 'nothing read or sent before «Проверить и записать»')
+    pg.click('#wrz [data-a=check]'); pg.wait_for_function("/Проверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    pg.click('#wrz [data-a=write]'); pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)
+    check(ST['30004']['c'].endswith('\r\n1900-1930 Extra TS') and sorted(set(i for _, i in POSTS)) == ['30000', '30004'], 'written for the two ticked only')
+    pg.screenshot(path=os.path.join(HERE, 'wrcomments-column.png'))
     if errs: print('JS errors:', errs); fail += 1
     br.close()
 srv.shutdown()
