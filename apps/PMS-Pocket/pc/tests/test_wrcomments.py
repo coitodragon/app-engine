@@ -10,8 +10,8 @@ CODE = open(os.path.join(HERE, '..', 'out-workrest.js'), encoding='utf-8').read(
 TSV = '\r\n'.join(['NOTE: OTHER TIMINGS ARE FOR REFERENCE\t\t\t\t', '\tDATE\tENTRY TO BE MADE IN COMMENTS BOX\tDRILLS\tBRIEFING',
     '\t3-Dec-2026\t1300-1330 SCM\tTopic A\t"Debriefed on 03/12/2026 15:00-15:15\nCrew Member"',
     '\t\t1330-1400 DR\tTopic B\tAll crew',
-    '\t24-Dec-2026\t1500-1530 TS\tTopic C\t"Debriefed on 24/12/2026 18:00-18:15\nCrew Member"',
-    '\t\t1530-1600 TS\tTopic D\t"Debriefed on 24/12/2026 18:15-18:30\nCrew Member"',
+    '\t24-Dec-2026\t1500-1530 TS\tTopic C\t"Debriefed on 24/12/2026 18:00-18:15\n2/O Garcia Jose"',
+    '\t\t1530-1600 TS\tTopic D\t"Debriefed on 24/12/2026 18:15-18:30\n3/O Lopez Mark / 2/O Garcia Jose"',
     '\t\t1600-1630 DR\tTopic E\tAll crew', '\t\t1630-1700 DR\tTopic F\tAll crew',
     '\t28-Dec-2026\t1530-1630 SCM\tTopic G\t"Debriefed on 28/12/2026 17:00-17:15\nCrew Member"']) + '\r\n'
 
@@ -27,13 +27,15 @@ CREW = [('C/O', H(*base, (15, 17, 8)), ''),
         ('3/O', H((4, 8, 2), (16, 17.5, 2), (18, 18.5, 8)), 'Holiday OT: none'),
         ('BSN', H(*base, (15, 17, 1)), ''),
         ('AB', H(*base, (15, 17, 8)), '1500-1530 TS\n1530-1600 TS\n1600-1630 DR\n1630-1700 DR'),
-        ('OS', H(), '')]
+        ('OS', H(), ''),
+        ('CPTN', H(*base, (15, 17.5, 8)), '')]
+NAMES = ['Ivanov Petr', 'Garcia Jose', 'Lopez Mark', 'Smith John', 'Brown Adam', 'Novak Ian', 'Keller Hans']
 ST = {}
-for i, (r, h, c) in enumerate(CREW): ST[str(30000 + i)] = {'rank': r, 'h': h, 'c': c, 'has': r != 'OS'}
+for i, (r, h, c) in enumerate(CREW): ST[str(30000 + i)] = {'rank': r, 'h': h, 'c': c, 'has': r != 'OS', 'name': NAMES[i]}
 READS = [0]; POSTS = []
 
 def crew_page(day):
-    rows = ''.join('<tr><td>%s</td><td><a href="http://vma/vma/wrktme/work_entry?marinerid=%s&amp;date_entry=%s">Sailor %s</a></td></tr>' % (v['rank'], k, day, k) for k, v in ST.items())
+    rows = ''.join('<tr><td>%s</td><td><a href="http://vma/vma/wrktme/work_entry?marinerid=%s&amp;date_entry=%s">%s</a></td></tr>' % (v['rank'], k, day, v['name']) for k, v in ST.items())
     return '<html><body><form><input name="when" value="%s"></form><table>%s</table></body></html>' % (day, rows)
 def day_page(pid, day):
     v = ST[pid] if day == DAY else {'h': H((8, 12, 1), (13, 17, 1)), 'c': '', 'has': True}
@@ -85,9 +87,11 @@ with sync_playwright() as pw:
     check(tx.get('30000') == '1500-1530 TS\n1530-1600 TS\n1600-1630 DR\n1630-1700 DR', 'C/O by schedule')
     check(tx.get('30001') == '1600-1630 DR\n1630-1700 DR\n1800-1830 Debrief', '2/O drills + debrief')
     check(tx.get('30002') == 'Holiday OT: none\n1800-1830 Debrief', '3/O keeps comment, debrief added')
-    check('30003' not in tx and re.search(r'1600-1630 DR \(All crew\): нет оранжевого у [^\n]*BSN Sailor 30003', dlg) is not None, 'BSN no orange → warning only')
+    check('30003' not in tx and re.search(r'1600-1630 DR \(All crew\): нет оранжевого у [^\n]*BSN Smith John', dlg) is not None, 'BSN no orange → warning only')
     check(not pg.locator('#wrz [data-cx="30004"]').is_checked() and 'уже есть' in dlg, 'AB already has it, not ticked')
-    check('Проставить отмеченным (3)' in dlg, 'three to write')
+    check(tx.get('30006') == '1500-1530 TS\n1530-1600 TS\n1600-1630 DR\n1630-1700 DR' and 'вне расписания 1700-1730 — не вписано' in dlg, 'CPTN: extra orange, not in debrief → no Debrief line')
+    pg.uncheck('#wrz [data-cx="30006"]')
+    check('Проставить отмеченным (3)' in pg.locator('#wrz .dlg').inner_text(), 'three to write')
     pg.screenshot(path=os.path.join(HERE, 'wrcomments.png'))
     pg.click('#wrz [data-a=cmgo]')
     pg.wait_for_function("/Записано и сверено/.test(document.querySelector('#wrz [data-m]').textContent)", timeout=60000)

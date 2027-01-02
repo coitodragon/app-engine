@@ -565,13 +565,14 @@ function cmParse(text){
       var c2=clean(row[ei]),m=c2.match(TRX),a=toMin(m[1],m[2]),b=toMin(m[3],m[4]);
       if(b<=a)b=1440;
       if(!day||a>=1440||(+m[2])>59||(+m[4])>59){skip++;return;}
-      last={a:a,b:Math.min(b,1440),t:c2,all:false,db:[]};(out[day]=out[day]||[]).push(last);n++;
+      last={a:a,b:Math.min(b,1440),t:c2,all:false,db:[],who:''};(out[day]=out[day]||[]).push(last);n++;
     }
     if(!last)return;
     row.forEach(function(c){
       c=String(c||'');if(/all\s*crew/i.test(c))last.all=true;
       var re=/debrief\w*\s+on\s+[\d\/.\-]+\s+(\d{1,2})[:.]?(\d{2})\s*-\s*(\d{1,2})[:.]?(\d{2})/gi,x;
       while((x=re.exec(c)))last.db.push([toMin(x[1],x[2]),toMin(x[3],x[4])]);
+      if(/debrief/i.test(c))last.who+=' '+clean(c);
     });
   });
   return {days:out,n:n,skip:skip};
@@ -613,18 +614,27 @@ function cmMerge(base,lines){
   var add=lines.filter(function(l){var k=lineKey(l);if(have[k])return false;have[k]=1;return true;});
   return {add:add,txt:normC(base)?normC(base)+(add.length?'\n'+add.join('\n'):''):add.join('\n')};
 }
+/* debriefing only for people named in the «briefing for crew who didn't attend» column of that date:
+   a name word of ≥ 4 letters from VMA (surname or first name) found as a whole word there */
+var NOTNAME={DEBRIEF:1,DEBRIEFED:1,CREW:1,BRIDGE:1,TEAM:1,ENGINEER:1,CHIEF:1,OFFICER:1,OFFICERS:1};
+function named(p,E){
+  var txt=' '+E.map(function(e){return e.who||'';}).join(' ').toUpperCase().replace(/[^A-Z\u00C0-\u024F]+/g,' ')+' ';
+  return String(p.name||'').toUpperCase().replace(/[^A-Z\u00C0-\u024F]+/g,' ').split(' ').some(function(w){return w.length>=4&&!NOTNAME[w]&&txt.indexOf(' '+w+' ')>=0;});
+}
 function baseC(p){return p.cmd!=null?p.cmd:(p.day&&p.day.has?p.day.comment:'');}
 function cmBuild(){
   var E=cmDays()[DAY]||[];CMR=[];
   DATA.people.forEach(function(p){
     if(!shown(p)||!p.day||p.err||(!p.day.has&&!p.draft))return;
     var L=cmLines(cur(p),E);if(!L)return;
-    var grp=!E.length?'none':L.some(function(l){return l.db;})?'db':'sch';
+    var nm=named(p,E),unk=[];
+    if(!nm&&E.length)L=L.filter(function(l){if(l.db){unk.push(l.tm);return false;}return true;});
+    var grp=!E.length?'none':L.some(function(l){return l.db;})?'db':L.length?'sch':'unk';
     var lines=grp==='none'?L.map(function(l){return l.tm;}):L.map(function(l){return l.t;});
     var mg=cmMerge(baseC(p),lines);
     var ed=editable(p);
-    CMR.push({p:p,grp:grp,add:mg.add,txt:mg.txt,on:ed&&grp!=='none'&&mg.add.length>0,ed:false,far:L.some(function(l){return l.far;}),ro:!ed,
-      orange:L.map(function(l){return l.tm||lineKey(l.t);}).join(', ')});
+    CMR.push({p:p,grp:grp,unk:unk,add:mg.add,txt:mg.txt,on:ed&&grp!=='none'&&grp!=='unk'&&mg.add.length>0,ed:false,far:L.some(function(l){return l.far;}),ro:!ed,
+      orange:L.map(function(l){return l.tm||lineKey(l.t);}).concat(unk).join(', ')});
   });
   var W=[];E.forEach(function(e){if(!e.all)return;
     var miss=DATA.people.filter(function(p){return shown(p)&&p.day&&!p.err&&(p.day.has||p.draft)&&!orMin(cur(p),e.a,e.b);});
@@ -648,15 +658,16 @@ async function cmGo(){
 }
 function renderCm(){
   var E=cmDays()[DAY]||[],k=Object.keys(cmDays()).sort(),pv=cmNav(-1),nx=cmNav(1);
-  var G={sch:'По расписанию',db:'Debriefing (оранжевое вне расписания)',none:'Дня нет в таблице — впишите сами'};
-  var sec=['sch','db','none'].map(function(g){
+  var G={sch:'По расписанию',db:'Debriefing (имя есть в таблице в колонке debrief)',unk:'Оранжевое вне расписания, в debrief имени нет — проверьте часы',none:'Дня нет в таблице — впишите сами'};
+  var sec=['sch','db','unk','none'].map(function(g){
     var rs=CMR.filter(function(r){return r.grp===g;});if(!rs.length)return '';
     return '<tr><td colspan="4" style="background:#F4F6F8"><b>'+G[g]+' — '+rs.length+'</b></td></tr>'+rs.map(function(r){
       var p=r.p,note=[];
       if(r.ro)note.push('день закрыт в VMA');
-      if(!r.add.length)note.push('уже есть');
+      if(!r.add.length&&g!=='unk')note.push('уже есть');
       if(p.draft)note.push('есть черновик часов — запишутся и часы');
       if(g==='db'&&r.far)note.push('в таблице debrief в другое время');
+      if(r.unk.length)note.push('вне расписания '+r.unk.join(', ')+' — не вписано: в debrief этого имени нет');
       return '<tr><td><input type="checkbox" class="ck" data-cx="'+esc(p.id)+'"'+(r.on?' checked':'')+(r.ro||BUSY?' disabled':'')+'></td>'+
         '<td><b>'+esc(p.rank)+'</b> '+esc(p.name)+'<div style="font-size:12px;color:#B54708">оранжевое: '+esc(r.orange)+'</div></td>'+
         '<td><textarea data-cp="'+esc(p.id)+'" style="width:300px;height:'+(36+16*Math.min(6,r.txt.split('\n').length))+'px"'+(r.ro||BUSY?' disabled':'')+'>'+esc(r.txt)+'</textarea></td>'+
